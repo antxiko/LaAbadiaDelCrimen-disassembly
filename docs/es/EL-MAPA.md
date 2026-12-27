@@ -5,7 +5,7 @@ Tres plantas, dibujadas con las tablas de alturas que usa el juego para saber po
 - El color es la altura del suelo. Una raya fina es un escalón; una gruesa, un salto que no se puede pasar.
 - **A, B, C y D** son las escaleras entre plantas.
 - Los números en rojo son las puertas.
-- La línea blanca es el camino más corto desde la entrada hasta el Finis Africae, **con el espejo ya abierto**. Va por el centro de Guillermo, que ocupa dos casillas de ancho.
+- La línea blanca es el camino más corto desde la entrada hasta el Finis Africae. Va por el centro de Guillermo, que ocupa dos casillas de ancho.
 
 ## La planta baja
 
@@ -31,7 +31,9 @@ Tres plantas, dibujadas con las tablas de alturas que usa el juego para saber po
 
 El laberinto no tiene paredes: son **pasarelas a distinta altura**, y solo se cambia de una a otra por los escalones, y de frente.
 
-Hemos andado la línea blanca con las teclas, de la escalera D al Finis Africae: **tres minutos, 41 giros y casi la mitad de la lámpara**. El espejo lo hemos abierto antes nosotros; jugando, hay que decir la clave.
+Hemos andado la línea blanca con las teclas, de la escalera D al Finis Africae: **tres minutos, 41 giros y casi la mitad de la lámpara**. Al llegar al espejo hay que decir la clave: cerrado, no se pasa.
+
+También lo hemos sacado al revés, sin el plano: preguntando al juego, desde cada sitio de la biblioteca, hacia dónde deja andar. Sale el mismo camino: **477 casillas** desde el pie de la escalera.
 
 ![a oscuras](../imagenes/a_oscuras.gif)
 

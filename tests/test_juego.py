@@ -36,11 +36,13 @@ class Pantallas(unittest.TestCase):
     def test_el_laberinto_con_las_teclas(self):
         """La linea blanca del plano, desde debajo de la escalera D, en el scriptorium, hasta el Finis Africae, andada solo con las teclas.
 
-        El espejo se abre antes con la rutina del juego. En cada sitio, la altura de Guillermo es la del plano."""
+        El espejo esta cerrado: se llega ante el, se dice la clave con Q y R y se sigue. En cada sitio, la altura de Guillermo es la del plano.
+        tools/anda_biblioteca.py lo saca al reves: pregunta al juego en cada sitio y el camino mas corto tambien son 477 casillas."""
         g = P.partida()
         P.vueltas(g, 3)
+        E.al_dia(g, 6, 0)
         E.lampara(g)
-        g.llama(0x2868)
+        g.mem[0x22FD] = 1                                     # la clave es IXX: el escalon de abajo
         r = planos.ruta(planos.anda_todo(), (2, 0x18, 0x65))
         r = r[r.index((1, 0x4B, 0x25)):]
         for ficha, x, y in ((P.GUILLERMO, 0x4B, 0x25), (P.ADSO, 0x4B, 0x23)):
@@ -55,7 +57,16 @@ class Pantallas(unittest.TestCase):
             sitios.append((g.mem[0x2579], g.mem[0x257A], g.mem[0x257B]))
         c.vueltas = vueltas
         q = [(x, y) for _f, x, y in r]
-        self.assertEqual(len(E.persigue(c, [a for a, b in zip(q, [None] + q) if a != b])), 47)
+        q = [a for a, b in zip(q, [None] + q) if a != b]
+        self.assertEqual(len(q) - 1, 477)
+        k = q.index((0x22, 0x6D))
+        E.persigue(c, q[:k + 1])
+        self.assertEqual((g.mem[0x2579], g.mem[0x257A], g.mem[0x22CD]), (0x22, 0x6D, 1))
+        c.vueltas(10, "arriba")
+        self.assertEqual(g.mem[0x2579], 0x22)                 # cerrado no se pasa
+        c.vueltas(3, "Q", "R")
+        self.assertEqual((g.mem[0x22CD], g.mem[0x3367]), (0, 0))
+        E.persigue(c, q[k:])
         self.assertEqual((g.mem[0x2579], g.mem[0x257A], g.mem[P.PANTALLA]), (0x18, 0x65, 0x73))
         for x, y, z in sitios:
             f = planos.nivel(z)

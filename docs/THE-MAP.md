@@ -5,7 +5,7 @@ Three floors, drawn from the height tables the game uses to know where you can w
 - The colour is the height of the floor. A thin line is a step; a thick one, a drop you cannot cross.
 - **A, B, C and D** are the stairs between floors.
 - The numbers in red are the doors.
-- The white line is the shortest way from the entrance to the Finis Africae, **with the mirror already open**. It follows the middle of William, who is two squares wide.
+- The white line is the shortest way from the entrance to the Finis Africae. It follows the middle of William, who is two squares wide.
 
 ## The ground floor
 
@@ -31,7 +31,9 @@ Three floors, drawn from the height tables the game uses to know where you can w
 
 The labyrinth has no walls: it is made of **walkways at different heights**, and you can only change from one to another by the steps, facing them.
 
-We have walked the white line with the keys, from staircase D to the Finis Africae: **three minutes, 41 turns and nearly half the lamp**. We opened the mirror beforehand; when playing, you have to give the password.
+We have walked the white line with the keys, from staircase D to the Finis Africae: **three minutes, 41 turns and nearly half the lamp**. At the mirror you have to give the password: while it is closed there is no way through.
+
+We also worked it out the other way round, without the plan: asking the game, from every spot in the library, which way it lets you walk. The same way comes out: **477 squares** from the foot of the staircase.
 
 ![in the dark](imagenes/a_oscuras.gif)
 
