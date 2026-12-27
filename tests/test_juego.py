@@ -34,20 +34,39 @@ class Pantallas(unittest.TestCase):
 
 
     def test_el_laberinto_con_las_teclas(self):
-        """La linea blanca del plano, de la escalera al Finis Africae, andada en el juego."""
+        """La linea blanca del plano, desde debajo de la escalera D, en el scriptorium, hasta el Finis Africae, andada solo con las teclas.
+
+        El espejo se abre antes con la rutina del juego. En cada sitio, la altura de Guillermo es la del plano."""
         g = P.partida()
         P.vueltas(g, 3)
         E.lampara(g)
         g.llama(0x2868)
-        r = [(x, y) for f, x, y in planos.ruta(planos.anda_todo(), (2, 0x18, 0x65)) if f == 2][3:]
-        self.assertEqual(r[0], (0x5F, 0x23))
-        P.pon(g, P.GUILLERMO, *r[0], 0x16 + int(planos.Z[2][r[0][1], r[0][0]]), 2)
-        P.pon(g, P.ADSO, 0x5F, 0x24, 0x16 + int(planos.Z[2][0x24, 0x5F]), 2)
+        r = planos.ruta(planos.anda_todo(), (2, 0x18, 0x65))
+        r = r[r.index((1, 0x4B, 0x25)):]
+        for ficha, x, y in ((P.GUILLERMO, 0x4B, 0x25), (P.ADSO, 0x4B, 0x23)):
+            P.pon(g, ficha, x, y, 0x0B + int(planos.Z[1][y, x]))
         P.vueltas(g, 4)
         c = E.Camara(g, 10 ** 9)
-        self.assertEqual(len(E.persigue(c, r)), 41)
+        sitios = []
+        antes = c.vueltas
+
+        def vueltas(*a, **k):
+            antes(*a, **k)
+            sitios.append((g.mem[0x2579], g.mem[0x257A], g.mem[0x257B]))
+        c.vueltas = vueltas
+        q = [(x, y) for _f, x, y in r]
+        self.assertEqual(len(E.persigue(c, [a for a, b in zip(q, [None] + q) if a != b])), 47)
         self.assertEqual((g.mem[0x2579], g.mem[0x257A], g.mem[P.PANTALLA]), (0x18, 0x65, 0x73))
+        for x, y, z in sitios:
+            f = planos.nivel(z)
+            self.assertLessEqual(abs(planos.BASE[f] + int(planos.Z[f][y, x]) - z), 1, (hex(x), hex(y)))
         self.assertLess(g.mem[0x3357] | g.mem[0x3358] << 8, 768)
+
+    def test_la_linea_no_pisa_los_muros(self):
+        """Por donde pasa la linea, las cuatro casillas del cuerpo se diferencian en un escalon como mucho."""
+        for f, x, y in planos.ruta(planos.anda_todo(), (2, 0x18, 0x65)):
+            c = planos.Z[f][y - 1:y + 1, x - 1:x + 1]
+            self.assertLessEqual(int(c.max() - c.min()), 1, (f, hex(x), hex(y)))
 
 
 class Secretos(unittest.TestCase):

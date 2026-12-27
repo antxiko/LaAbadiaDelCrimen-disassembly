@@ -227,7 +227,7 @@ def dibuja(f, v, pasos, camino, idioma, c):
     for q in list(camino) + [None]:
         if q and q[0] == f:
             a, b = p(q[1], q[2])
-            tramo.append((a + c // 2, b + c // 2))
+            tramo.append((a, b))                              # el centro del cuerpo: ocupa tambien la casilla de antes, en X y en Y
         elif len(tramo) > 1:
             d.line(tramo, fill=TINTA, width=c // 2 + 2, joint="curve")
             d.line(tramo, fill=(255, 255, 255), width=max(2, c // 4), joint="curve")
