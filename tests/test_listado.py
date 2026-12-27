@@ -72,6 +72,13 @@ class Listados(unittest.TestCase):
             ins = [x for x in lee("src", m + ".asm").splitlines() if re.match(r"^\t(?!defb|defw|org).*;[0-9a-f]{4}", x)]
             self.assertEqual([x for x in ins if not re.search(r";[0-9a-f]{4}\s+;", x)], [], m)
 
+    def test_los_comentarios_dicen_algo(self):
+        """Ninguno se queda en "vuelve", "lo aparta" o "avanza en la tabla": dice que, de donde o para que."""
+        import contexto
+        for m in ORG:
+            t = [ln.split(" ", 2)[2] for ln in lee("src", m + ".notes").splitlines() if ln.startswith("C ")]
+            self.assertEqual([x for x in t if contexto.generico(x) or x == contexto.PONE], [], m)
+
     def test_ninguna_rutina_llamada_sin_nombre(self):
         for m in ORG:
             self.assertEqual(re.findall(r"call L_[0-9A-F]{4}", lee("src", m + ".asm")), [], m)

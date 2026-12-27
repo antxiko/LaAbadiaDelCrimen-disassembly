@@ -297,7 +297,7 @@ L 0x38DB espera_camara Guarda el numero que va detras de la llamada
 L 0x38E9 apunta_seguido La ficha del personaje al que sigue la camara
 L 0x3911 gasta_lampara Gasta la lampara en la biblioteca a oscuras
 L 0x393F mira_amanecer Avisa cuando la noche se acaba
-L 0x395C apaga_y_huye Jorge apaga la lampara y se va con el libro
+L 0x395C apaga_y_huye Todo a oscuras: Jorge le quita el libro a Guillermo y se va
 B 0x397D =====  El final  =====
 L 0x397D cuanto_has_resuelto El tanto por ciento de la aventura
 L 0x39C5 todo_resuelto El cien por cien
@@ -576,7 +576,7 @@ C 0x04df uno mas
 C 0x04e3 bastante cerca: se queda quieto
 C 0x04e8 el lado, al bit que toca
 C 0x04fa 0xFE: esta vez no se ha buscado
-C 0x0501 busca una vuelta si y otra no
+C 0x0501 Guillermo esta a medio paso?
 C 0x0509 el bit 6 de la celda: la marca de la meta
 C 0x0518 la planta en la que esta
 C 0x051c la altura, sin la orientacion
@@ -665,7 +665,7 @@ C 0x0837 la misma planta?
 C 0x0844 la columna
 C 0x0845 la fila
 C 0x0846 en 16 bits
-C 0x084b x 8
+C 0x084b lo que ocupan ocho casillas de cada fila
 C 0x084c la columna
 C 0x084d x 8 mas la columna
 C 0x084f x 24 mas la columna
@@ -838,9 +838,9 @@ C 0x1615 la variable del largo
 C 0x1619 la variable del ancho
 C 0x161b uno mas
 C 0x161f la variable del largo
-C 0x1621 uno menos
+C 0x1621 0xFF es -1: el largo, uno menos
 C 0x1625 la variable del ancho
-C 0x1627 uno menos
+C 0x1627 0xFF es -1: el ancho, uno menos
 C 0x162d lo que valia
 C 0x162f mas C
 C 0x1633 la variable del ancho
@@ -1001,7 +1001,7 @@ C 0x1ba2 esta a medio paso?
 C 0x1bcb veinte bytes por dibujo
 C 0x1bd3 0xFE: no se ve
 C 0x1bd7 ya no hay que repintarlo
-C 0x1bd9 el siguiente
+C 0x1bd9 veinte bytes mas: el dibujo que sigue
 C 0x1bdf 0xFE: Adso no se ve
 C 0x1be5 lleva la lampara?
 C 0x1be8 0xBC: figura especial, la luz
@@ -1095,7 +1095,7 @@ C 0x1d35 lo que habia en A
 C 0x1d39 la columna
 C 0x1d3a la fila
 C 0x1d3b 16 bits
-C 0x1d40 x 8
+C 0x1d40 lo que ocupan ocho casillas de cada fila
 C 0x1d41 la columna
 C 0x1d42 x 8 mas la columna
 C 0x1d44 x 24 mas la columna
@@ -1356,7 +1356,7 @@ C 0x2ac4 del reves
 C 0x2ac7 el de la izquierda
 C 0x2ac8 del reves
 C 0x2acc hacia la izquierda
-C 0x2acf uno menos
+C 0x2acf una pareja de bytes menos
 C 0x2ad7 la linea siguiente
 C 0x2ad9 un byte atras
 C 0x2ada y su final
@@ -1426,7 +1426,7 @@ C 0x2cd5 el bit del primer objeto
 C 0x2ce1 lo lleva alguien?
 C 0x2ceb lo tiene este?
 C 0x2cee siete bytes por personaje
-C 0x2cf1 el siguiente
+C 0x2cf1 siete bytes mas: el personaje que sigue
 C 0x2cf4 de lo que lleva
 C 0x2cf5 al principio de su linea
 C 0x2cf6 donde esta su ficha
@@ -1451,7 +1451,7 @@ C 0x2dd8 75 bytes
 C 0x2dde el sentido contrario: del almacen a la tabla
 C 0x2de7 veinte bytes por dibujo
 C 0x2def 0xFE: no se ve
-C 0x2df1 el siguiente
+C 0x2df1 veinte bytes mas: el dibujo que sigue
 C 0x2df8 quince bytes por ficha
 C 0x2e47 las casillas de esta fila
 C 0x2e48 la altura de esta casilla
@@ -1461,7 +1461,7 @@ C 0x2e4e una columna mas
 C 0x2e52 la rampa en Y
 C 0x2e54 la fila siguiente
 C 0x2e68 en DE
-C 0x2e6a x 24
+C 0x2e6a la fila x 24: ya son las 24 casillas
 C 0x2e6f la celda de esa fila
 C 0x2e72 la columna
 C 0x2e76 24 columnas
@@ -1521,9 +1521,9 @@ C 0x2f55 el alto que queda
 C 0x2f56 la columna
 C 0x2f57 la fila
 C 0x2f58 16 bits
-C 0x2f5d x 8
+C 0x2f5d lo que ocupan ocho casillas de cada fila
 C 0x2f5e en DE
-C 0x2f60 x 24
+C 0x2f60 la fila x 24: ya son las 24 casillas
 C 0x2f6a la celda
 C 0x2f6b 24 casillas por fila
 C 0x2f71 las casillas de la fila
@@ -1553,7 +1553,7 @@ C 0x2e59 la fila
 C 0x2e5d 24 filas
 C 0x2e61 la fila, ya buena
 C 0x2e62 en 16 bits
-C 0x2e67 x 8
+C 0x2e67 lo que ocupan ocho casillas de cada fila
 C 0x2f7f la linea dentro de la letra
 C 0x2f80 una mas
 C 0x2f81 es la nueva
@@ -1794,8 +1794,8 @@ C 0x3705 la parte de abajo
 C 0x3712 la lleva Adso?
 C 0x3717 o se ha usado algo
 C 0x3718 en total
-C 0x371e cero
-C 0x371f cero
+C 0x371e la cuenta de lo gastado, a cero, byte bajo
+C 0x371f la cuenta de lo gastado, a cero, byte alto
 C 0x3729 Adso, sin la lampara
 C 0x372e ni ganas de cogerla
 C 0x373d tiene la llave?
@@ -1977,7 +1977,7 @@ C 0x3cd7 la septima lista
 C 0x3cdb sin marca
 C 0x3ce0 un ret: solo probar
 C 0x3ce8 solo la altura
-C 0x3cf5 cero
+C 0x3cf5 C a cero: aun no se sabe en que caso esta
 C 0x3cfa la distancia en X
 C 0x3cfd positiva
 C 0x3cff se marca el signo
@@ -2167,7 +2167,7 @@ C 0x411e a la parte alta
 C 0x4120 la linea
 C 0x4121 16 bits
 C 0x4125 en DE
-C 0x4126 x 8
+C 0x4126 la fila de losetas x 8, byte alto
 C 0x4128 x 24: 96 bytes por cada ocho lineas
 C 0x412a mas la columna
 C 0x412b el fondo, desde su esquina
@@ -2364,7 +2364,7 @@ C 0x4549 la zona de montaje
 C 0x4556 el ancho
 C 0x4559 menos uno
 C 0x455d el alto
-C 0x455f entre 8
+C 0x455f el alto entre 8: las filas de losetas
 C 0x4561 son las filas
 C 0x456d las losetas de esta fila
 C 0x456e dos capas: atras y delante
@@ -2554,7 +2554,7 @@ C 0x49a9 una menos
 C 0x49ad solo en la suya
 C 0x49ae en D
 C 0x49af la mascara
-C 0x49b0 al reves
+C 0x49b0 la mascara, al reves: las paginas que no se tocan
 C 0x49b1 en H
 C 0x49b2 las subranuras que hay
 C 0x49b5 se leen del reves
@@ -2612,7 +2612,7 @@ C 0x4b6d cinco bytes por objeto
 C 0x4b70 el final
 C 0x4b72 se acabo?
 C 0x4b74 el bit 0: ya se puede coger
-C 0x4b76 el siguiente
+C 0x4b76 cinco bytes mas: el objeto que sigue
 C 0x4b99 los que puede coger y no lleva
 C 0x4ba3 el byte alto
 C 0x4ba7 el bit 0: quien roba a otros
@@ -2652,7 +2652,7 @@ C 0x4ce5 la zona de montaje
 C 0x4cf2 ocho mas
 C 0x4cf4 la letra de al lado
 C 0x4cf5 en L
-C 0x4cfd vuelve
+C 0x4cfd vuelve a la letra de la izquierda
 C 0x4cfe a la letra de antes
 C 0x4d00 en L
 C 0x4d0d la llave del pasadizo
@@ -2687,7 +2687,7 @@ C 0x4dc7 hacia donde mira, al reves
 C 0x4dc9 en L
 C 0x4dcf que objeto es
 C 0x4dd0 su bit
-C 0x4dd3 uno menos
+C 0x4dd3 un objeto menos: es este?
 C 0x4dd8 el bit del siguiente
 C 0x4ddc los demas
 C 0x4ddd sin ese
@@ -2695,7 +2695,7 @@ C 0x4de4 los demas
 C 0x4de5 sin ese
 C 0x4dec los dibujos de los objetos
 C 0x4df4 que objeto es
-C 0x4df5 uno menos
+C 0x4df5 un objeto menos: es este?
 C 0x4df8 veinte bytes por dibujo
 C 0x4dfd cinco por objeto
 C 0x4e1e un byte atras: hacia donde mira
@@ -2923,7 +2923,7 @@ C 0x522b como si fueran teclas
 C 0x5239 lo de ahora
 C 0x523a lo que estaba suelto antes
 C 0x523b guarda lo de ahora
-C 0x523c al reves
+C 0x523c al reves: unos donde estaba suelta
 C 0x523d en B
 C 0x523f lo recien pulsado que siga
 C 0x5240 y lo nuevo
@@ -2973,7 +2973,7 @@ C 0x53de en HL
 C 0x53df al acabar, vuelve a leer
 C 0x53ea a la rutina de la orden
 C 0x53fa las envolventes, desde el principio
-C 0x5408 cero
+C 0x5408 B a cero
 C 0x540f tono y octava
 C 0x5416 el bit 7: con ruido
 C 0x5435 el tono y la octava
@@ -3258,12 +3258,12 @@ C 0x21f7 menos uno
 C 0x21f9 menos uno
 C 0x21fa se guarda
 C 0x21ff de vuelta
-C 0x2220 cero
+C 0x2220 C a cero, para juntar ahi la orden
 C 0x2222 en C, el bit
 C 0x2228 un uno solo: ya es orden
 C 0x2233 y otro bit
 C 0x2236 lo mete en C
-C 0x2242 cero
+C 0x2242 C a cero: sin orden todavia
 C 0x3d9f mira ya hacia ahi?
 C 0x48a2 a la rutina de la BIOS
 C 0x4f43 el alto
@@ -3300,3 +3300,330 @@ D 0xCD00 0xCE00 pila La pila, y la cola de buscar caminos
 D 0xCE00 0xCF00 ordenes_de_todos Las ordenes de andar de cada monje: 48 bytes por cabeza
 D 0xCF00 0xF0B5 programas_de_pantallas Las 116 pantallas: el largo y sus piezas
 D 0xF0B5 0xF100 huecos_8 Restos
+C 0x042c cero: vuelve a contar
+C 0x079f 0, para comparar con quien es; se escribe aqui el que busca
+C 0x07b8 ocho bytes hasta la fila siguiente de la tabla
+C 0x088e cero, que es un nop: la rutina sigue con todos
+C 0x08e9 cero, que es un nop: sin repintar, de momento
+C 0x09c5 cero, que es un nop: vuelve a dibujar de verdad
+C 0x09d2 cero: no se ve
+C 0x0aac cero, que es un nop: sin repintar
+C 0x0aec la direccion de la ficha, byte bajo
+C 0x0af3 su X
+C 0x0c03 guarda la loseta nueva y sus tamanios
+C 0x0c04 guarda donde esta la casilla
+C 0x0c0e la loseta que estaba delante
+C 0x0c0f pasa detras
+C 0x0c15 la profundidad X nueva, delante
+C 0x0c24 la profundidad Y nueva, delante
+C 0x0fc1 los bits altos, abajo: el ancho
+C 0x0fc2 los bits altos, abajo: el ancho
+C 0x0fc3 los bits altos, abajo: el ancho
+C 0x0fcf los bits altos, abajo: el largo
+C 0x0fd0 los bits altos, abajo: el largo
+C 0x0fd1 los bits altos, abajo: el largo
+C 0x0ff9 la direccion de las losetas, que se escribe aqui
+C 0x155c sin altura no hay profundidad: se queda a cero
+C 0x155d la altura, entre 2
+C 0x15ec cero: del derecho
+C 0x1630 la variable, con su valor nuevo
+C 0x1681 y a empezar otra vuelta
+C 0x169f hacia donde se mueve: el byte de detras de la llamada
+C 0x16f7 lo que valia la variable
+C 0x1704 la variable, con su valor nuevo
+C 0x19fd sale con 0: la planta baja
+C 0x1a02 sale con 0x16: la biblioteca
+C 0x1a10 sin girar: las coordenadas valen tal cual
+C 0x1a59 guarda la marca de que se ha copiado
+C 0x1ae9 guarda donde queda la copia: la recoge en HL para voltearla
+C 0x1c54 cero, que es un nop: la luz sin desplazar
+C 0x1c74 guarda los dibujos del marco: de ahi salen los colores
+C 0x1cfb por encima de la rejilla
+C 0x1d02 por debajo de la rejilla
+C 0x1d07 a la izquierda de la rejilla
+C 0x1d0e a la derecha de la rejilla
+C 0x1d37 fuera de la rejilla no se mira nada
+C 0x1d4e lo que se suma por columna, byte bajo
+C 0x1d53 lo que se suma por columna, byte alto
+C 0x1d58 lo que se suma por fila, byte bajo
+C 0x1d5d lo que se suma por fila, byte alto
+C 0x1d62 donde empieza el cuadro, byte bajo
+C 0x1d71 guarda las filas que quedan
+C 0x1d72 la altura de la casilla, y si hay alguien
+C 0x1d7f lo que hay que sumar para la casilla de al lado, que se escribe aqui
+C 0x1d86 lo que hay que sumar para la fila siguiente, que se escribe aqui
+C 0x1ec2 no pasa por encima de otro
+C 0x1ec5 no pasa por encima de Adso
+C 0x1ed6 no estan al mismo nivel: no avanza
+C 0x1ee4 0xFF es -1: un escalon abajo?
+C 0x1ee6 ni sube ni baja un escalon: no se puede pasar
+C 0x1f18 0xFF es -1: un escalon abajo?
+C 0x1f1d ni igual, ni uno arriba, ni uno abajo: no se puede pasar
+C 0x203c a la izquierda de lo que se ve
+C 0x2046 por encima de lo que se ve
+C 0x2067 queda por delante de todo
+C 0x206a queda por delante de todo
+C 0x207c se sale por la izquierda
+C 0x2088 cero: lo mas atras del todo
+C 0x2160 la direccion, byte bajo
+C 0x2161 dentro de la instruccion que la usa
+C 0x2164 la direccion, byte alto
+C 0x2165 dentro de la instruccion que la usa
+C 0x2198 no le quedan ordenes
+C 0x21da cero: al mismo nivel
+C 0x222a un uno: andar recto
+C 0x2748 guarda el dato que se va a escribir
+C 0x2757 guarda A, que no se toca
+C 0x2896 guarda por donde va
+C 0x289e se ha acabado el sitio: sin acarreo
+C 0x28b7 el teclado, byte por byte
+C 0x2904 la Q no esta pulsada
+C 0x290a la R no esta pulsada
+C 0x2911 en el escalon de IXX
+C 0x2915 en el de XIX
+C 0x2919 en el de XXI
+C 0x29ae la lista de teclas, que se escribe aqui
+C 0x29bf cero: no hay ninguna pulsada
+C 0x29ca guarda si estaba pulsada
+C 0x29f8 la fila del teclado
+C 0x2aac guarda B y C: el alto y el ancho
+C 0x2ac6 el byte de la izquierda
+C 0x2acb el de la derecha, ya del reves
+C 0x2ad4 lo que ocupa una linea, que se escribe aqui
+C 0x2b63 sin las teclas de los programadores, siempre sale por aqui
+C 0x2b72 el hueco 0 no vale
+C 0x2b89 cero: los cuatro primeros bytes, la vuelta de antes que no existe
+C 0x2bcd el hueco 0 no vale
+C 0x2ca8 esa es
+C 0x2d5c por debajo del fondo
+C 0x2d79 dos ceros: se acabaron las tablas
+C 0x2e39 guarda la altura
+C 0x2e3a la instruccion de la rampa en X
+C 0x2e3f la instruccion de la rampa en Y
+C 0x2e5c por encima de la rejilla
+C 0x2e60 guarda la posicion
+C 0x2e75 a la izquierda de la rejilla
+C 0x2eae forma 0: se acaba
+C 0x2f72 la altura, en toda la fila
+C 0x2f7e aqui hubo algo que quitaron
+C 0x2f91 los bits salen por la derecha
+C 0x2fd5 la altura y la forma del bloque
+C 0x303f guarda cuantas quedan
+C 0x3084 lo que va antes del guion no tiene dibujo
+C 0x3154 0xFF: se acabo la frase?
+C 0x31a5 guarda el bit que sale: medio byte
+C 0x3480 que variable es
+C 0x34ac el byte que sigue
+C 0x3517 el operando
+C 0x3523 menor de 0x80: es el propio numero
+C 0x358d cero: que es quitar las conexiones
+C 0x358e lo pone en la instruccion: con acarreo o sin el
+C 0x388e Jorge va a hablar
+C 0x3892 Jorge esta hablando
+C 0x3896 Jorge ya ha hablado
+C 0x38af todavia no ha esperado bastante
+C 0x38d1 si no es Guillermo, sin sonido de pasos
+C 0x38dc cuantas vueltas esperar
+C 0x39a3 cero: por debajo de 5 no puntua
+C 0x3ad8 solo una de cada 16 vueltas
+C 0x3ba1 cero, que es un nop: a buscar de verdad
+C 0x3bce la primera fila
+C 0x3bd1 la primera fila, ya vista
+C 0x3c06 cero, para restar sin acarreo
+C 0x3c60 ya se habia mirado
+C 0x3c7f no estan al mismo nivel: no cabe
+C 0x3d45 cero, que es un nop: la busqueda, como estaba
+C 0x3e0c la casilla de la cola, que se escribe aqui
+C 0x3ec7 0xFF es -1: un escalon abajo?
+C 0x3fd6 17: una fila abajo y una columna mas
+C 0x41f0 la linea de la figura por la que empieza, que se escribe aqui
+C 0x4239 la linea del rectangulo por la que empieza, que se escribe aqui
+C 0x4299 el ancho de la figura, que se escribe aqui
+C 0x42d4 cuanto hay antes de la luz, que se escribe aqui
+C 0x4321 cuanto hay despues de la luz, que se escribe aqui
+C 0x4454 el ancho del montaje, que se escribe aqui
+C 0x457d la profundidad de esta figura, que se escribe aqui
+C 0x4580 la profundidad de la anterior, que se escribe aqui
+C 0x4694 lo que separa dos losetas en el fondo, que se escribe aqui
+C 0x46c2 lo que avanza en la pantalla, que se escribe aqui
+C 0x02ce x 2: cada sitio son tres bytes
+C 0x0624 Y entre 16: la fila de la pantalla
+C 0x0626 Y entre 16: la fila de la pantalla
+C 0x0628 Y entre 16: la fila de la pantalla
+C 0x062a Y entre 16: la fila de la pantalla
+C 0x062c X entre 16: la columna de la pantalla
+C 0x062e X entre 16: la columna de la pantalla
+C 0x0630 X entre 16: la columna de la pantalla
+C 0x0632 X entre 16: la columna de la pantalla
+C 0x07e5 la pantalla del que busca: entre 16
+C 0x07e7 la pantalla del que busca: entre 16
+C 0x07e9 la pantalla del que busca: entre 16
+C 0x07eb la pantalla del que busca: entre 16
+C 0x07ed la pantalla del otro: entre 16
+C 0x07ef la pantalla del otro: entre 16
+C 0x07f1 la pantalla del otro: entre 16
+C 0x07f3 la pantalla del otro: entre 16
+C 0x0877 el bit de mas a la izquierda, al acarreo
+C 0x0bec la columna, x 2
+C 0x0bee la columna, x 4
+C 0x1cef x 8: cada fila de la tabla son ocho bytes
+C 0x1cf0 x 8: cada fila de la tabla son ocho bytes
+C 0x1cf1 x 8: cada fila de la tabla son ocho bytes
+C 0x29a6 x 4: cuatro teclas por direccion
+C 0x29a7 x 4: cuatro teclas por direccion
+C 0x31a3 el bit bajo de la columna, al acarreo: que medio byte es
+C 0x3493 x 2: cada variable es una direccion
+C 0x3587 el bit de esta puerta, al acarreo
+C 0x3998 el logro siguiente, al acarreo
+C 0x3d11 x 4: cuatro bytes por caso
+C 0x3d12 x 4: cuatro bytes por caso
+C 0x3f9e cero, para restar sin acarreo
+C 0x3fe9 hay muro por ese lado: no se pasa
+C 0x3ff6 ya se habia mirado esa pantalla
+C 0x4074 0xFF: se acabaron las figuras
+C 0x408b hay alguna que repintar?
+C 0x40a1 ha habido cambios en esta pasada?
+C 0x40a6 la profundidad de una
+C 0x40aa la profundidad de la otra
+C 0x40b4 guarda la que va mas atras, que queda debajo
+C 0x411f guarda la columna, en bytes del fondo
+C 0x424d entre 2: el acarreo dice si empieza en medio byte
+C 0x4285 lo que ya hay en el montaje
+C 0x428a el fondo, con la figura encima
+C 0x4290 para ver el bit alto de la mascara que toca
+C 0x4291 0xF0: sigue en el mismo byte
+C 0x4304 cuatro medios bytes por bit
+C 0x436a 0xFF: se acabaron las figuras
+C 0x439e cero: de momento no se salta nada
+C 0x43ad queda debajo de la zona de juego: no se ve
+C 0x43b6 se sale entera por arriba: no se ve
+C 0x43dd el ancho x 8: lo que ocupa una fila de losetas
+C 0x43de el ancho x 8: lo que ocupa una fila de losetas
+C 0x43df el ancho x 8: lo que ocupa una fila de losetas
+C 0x43e6 queda a la derecha: no se ve
+C 0x43f1 se sale entera por la izquierda: no se ve
+C 0x4408 de vuelta a medios bytes, redondeado
+C 0x4442 un byte del montaje
+C 0x44be el alto del otro ya llegaba
+C 0x44c7 el bit que toca del multiplicador, al acarreo
+C 0x44cb guarda el multiplicando, ya desplazado
+C 0x44cf el multiplicando, x 2
+C 0x450c cabe: el alto o ancho es el de la figura
+C 0x451b cabe: el alto o ancho es el de la figura
+C 0x451c justo: el alto o ancho es el de la figura
+C 0x4523 ret o nop: segun convenga, quita la marca o no
+C 0x4527 fuera del fondo no hay marca que quitar
+C 0x4579 sin loseta en esta capa, a la otra
+C 0x4610 la espiral ha llegado a los bordes
+C 0x4681 si hay loseta detras, la pinta
+C 0x4688 si hay loseta delante, la pinta
+C 0x46cf guarda donde se pinta
+C 0x46e2 lo que hay en el montaje, medio izquierdo
+C 0x46e7 la loseta encima, medio izquierdo
+C 0x46e9 lo que hay en el montaje, medio derecho
+C 0x46ee la loseta encima, medio derecho
+C 0x4710 guarda las veces que quedan
+C 0x4720 no se acaba de pulsar TAB
+C 0x4726 sin CTRL no hace nada
+C 0x47ad se ha cortado con CTRL y STOP
+C 0x47dc se ha cortado con CTRL y STOP
+C 0x47e0 se ha cortado con CTRL y STOP
+C 0x47e1 0xFF: es la marca de las partidas?
+C 0x47e3 no es una partida guardada
+C 0x47ec se ha cortado con CTRL y STOP
+C 0x4813 la suma no sale: no toca la partida que habia
+C 0x4823 cero, para empezar a sumar
+C 0x48cd la ranura es ampliada: antes hay que poner la subranura
+C 0x4927 guarda la ranura
+C 0x4930 la mascara, a la pagina siguiente
+C 0x4931 la mascara, a la pagina siguiente
+C 0x4933 hasta la pagina que toca
+C 0x494b guarda la ranura
+C 0x4977 guarda si habia interrupciones
+C 0x4988 no las habia: vuelve sin ellas
+C 0x498f guarda la ranura
+C 0x4995 guarda la ranura
+C 0x49aa hasta la subranura que toca
+C 0x4a7f 0xFF: fin del texto
+C 0x4a81 fin del texto: sigue el codigo de detras
+C 0x4ab1 ya hay alguien hablando: esta frase no se dice
+C 0x4ad7 la frase 0 es la primera: no hay que saltar ninguna
+C 0x4ae5 lee la palabra
+C 0x4ae7 0xFF: fin de esa frase
+C 0x4b73 ha mirado todos los objetos
+C 0x4b7c 0xFF: no hay mas personajes
+C 0x4b7e ha mirado a todos los personajes
+C 0x4b85 -1: ya no tiene que esperar
+C 0x4bbb el bit del objeto que toca, al acarreo
+C 0x4c05 lo que llevaba el otro, byte bajo
+C 0x4c09 sin ese objeto
+C 0x4c0d lo que llevaba el otro, byte alto
+C 0x4c11 sin ese objeto
+C 0x4c4e 0xFF: no hay mas objetos
+C 0x4c79 quedan huecos que pintar?
+C 0x4c7a ya estan todos los que habia que pintar
+C 0x4ccb guarda las dos parejas de bytes
+C 0x4cce el primer byte de la pareja
+C 0x4cd5 el segundo byte de la pareja
+C 0x4d3b no se pulsa el espacio
+C 0x4d47 el objeto que sigue, al acarreo
+C 0x4d57 -1: ya no tiene que esperar
+C 0x4d59 aun tiene que esperar para dejar otra cosa
+C 0x4dbb la altura a la que esta
+C 0x4dc6 hacia donde mira el que lo deja
+C 0x4dca guarda la altura y el giro del objeto
+C 0x4dd6 el bit del objeto que toca
+C 0x4e1f hacia donde mira
+C 0x4e27 su X
+C 0x4e30 su Y
+C 0x4e38 su altura
+C 0x4e41 el espejo ya esta abierto: no refleja nada
+C 0x4e70 si se ve, ya esta dibujado
+C 0x4e80 no es la pantalla del espejo
+C 0x4e86 no es la pantalla del espejo
+C 0x4ea7 esta demasiado alto para reflejarse
+C 0x4eab no esta en la planta de la biblioteca
+C 0x4eb2 no esta delante del espejo
+C 0x4eb5 no esta delante del espejo
+C 0x4ebb no esta delante del espejo
+C 0x4ebe no esta delante del espejo
+C 0x4f66 el letrero ya esta entero
+C 0x4ffb esta hora no se acaba por tiempo
+C 0x5002 aun le queda tiempo a la hora
+C 0x5062 que cifra es: 0, nada; 1, la V; 2, la I
+C 0x51d3 el canal esta ocupado: no lo interrumpe
+C 0x533f el canal no suena
+C 0x5342 el canal esta callado
+C 0x5345 es un silencio
+C 0x53bb el canal no suena
+C 0x53d6 lo que viene en la partitura
+C 0x53f0 0xFF: fin de la partitura
+C 0x5411 lo que dura la nota
+C 0x541a el tono del ruido
+C 0x543a un silencio: no hay tono que poner
+C 0x545e es un silencio: sin envolventes
+C 0x5463 el canal esta callado: sin envolventes
+C 0x547d aun no toca mover el tono
+C 0x54b3 cuantas veces, o una marca
+C 0x54d6 cuanto sube o baja el periodo
+C 0x54db cada cuantas interrupciones
+C 0x54ee aun no toca mover el volumen
+C 0x5503 el volumen lo lleva la envolvente del PSG
+C 0x551d cuantas veces, o una marca
+C 0x5546 el periodo de la envolvente, byte bajo
+C 0x554b el periodo de la envolvente, byte alto
+C 0x5550 cuanto dura
+C 0x5567 cuanto sube o baja el volumen
+C 0x556c cada cuantas interrupciones
+C 0x55bd esta orden no hace nada
+C 0x55c7 octava 0: tal como viene de la tabla
+C 0x55c9 octava 1: tal como viene de la tabla
+C 0x55ca el periodo entre 2: una octava mas aguda
+C 0x1cc1 el papel, en los bits bajos
+C 0x1cc2 el papel, en los bits bajos
+C 0x1cc3 el papel, en los bits bajos
+C 0x4bec su altura
+C 0x4bde el propio personaje puede quitar cosas a otro?
+C 0x3d25 x 2: lo que se suma ocupa dos bytes
+C 0x4703 un ret aqui si no hay bancos; si no, el banco 1
+C 0x4708 un ret aqui si no hay bancos; si no, el banco 5

@@ -29,7 +29,9 @@ Three floors, drawn from the height tables the game uses to know where you can w
 
 [The plan at full size](imagenes/plano_alta_en.png)
 
-The labyrinth has no walls: it is made of **walkways at different heights**, and you can only change from one to another by the steps.
+The labyrinth has no walls: it is made of **walkways at different heights**, and you can only change from one to another by the steps, facing them.
+
+We have walked the white line with the keys, from staircase D to the Finis Africae: **three minutes, 41 turns and nearly half the lamp**.
 
 ![in the dark](imagenes/a_oscuras.gif)
 

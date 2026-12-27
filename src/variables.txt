@@ -1,5 +1,5 @@
 # las variables del juego: direccion y que guarda
-0500 a donde miraba Guillermo la vuelta anterior
+0500 el paso de Guillermo, para buscar camino solo cuando lo ha acabado
 0103 los sitios a los que podria ir, en fichas de tres bytes
 0113 por que sitio de la lista va
 0b06 por donde va el programa de la pantalla

@@ -19,17 +19,17 @@ arranca:		; Lo que ejecuta BLOAD: pone el interprete en su sitio y salta
 	call 0005fh		;a002   ; BIOS CHGMOD - Switches to given screen mode | cambia de pantalla
 	ld a,08bh		;a005   ; la ranura 3-2, por si no se busca
 	ld (0f37fh),a		;a007   ; el interprete, dentro de este mismo BIN
-	di			;a00a   ; sin interrupciones
+	di			;a00a   ; sin interrupciones mientras: el interprete, que se copia
 	ld hl,0a088h		;a00b   ; el interprete, que se copia a 0xF180
 	ld de,0f180h		;a00e   ; a la zona alta
 	ld bc,001feh		;a011   ; 510 bytes
-	ldir		;a014   ; lo copia
+	ldir		;a014   ; copia el interprete, que se copia en: a la zona alta
 	ld a,0c9h		;a016   ; un ret
 	ld (0fd9fh),a		;a018   ; el gancho de la interrupcion, apagado
 	call prepara_ranuras		;a01b   ; busca RAM para las paginas 1 y 0
 	ld sp,0f17eh		;a01e   ; la pila debajo del interprete
 	ld hl,00000h		;a021   ; si algo vuelve, reinicia el ordenador
-	push hl			;a024   ; lo aparta
+	push hl			;a024   ; guarda HL: se saca mas adelante, en otra parte
 	ld hl,0f1a3h		;a025   ; la lista de la carga
 	ld (0f1e1h),hl		;a028   ; por donde empieza
 	jp 0f180h		;a02b   ; y al interprete
@@ -48,11 +48,11 @@ prepara_ranuras:		; Busca RAM para las paginas 1 y 0
 	ld hl,0a07ah		;a04b   ; resto
 	ld (0001ch),a		;a04e   ; en 0x001C
 	ld (0001dh),hl		;a051   ; con su direccion
-	ret			;a054   ; vuelve
+	ret			;a054   ; fin de prepara_ranuras
 busca_ram:		; Busca una ranura con RAM en la pagina de H; acarreo si no hay
 	ld b,010h		;a055   ; 16 vueltas
 prueba_ranura:		; Prueba una ranura, de la ultima a la primera
-	push bc			;a057   ; lo aparta
+	push bc			;a057   ; guarda BC mientras llama a la BIOS
 	ld a,b			;a058   ; la ranura
 	dec a			;a059   ; desde cero
 	cp 004h		;a05a   ; las cuatro primeras son sin ampliar
@@ -65,12 +65,12 @@ escribe_y_lee:		; Escribe 0xAA y mira si se queda
 	ld a,(0a079h)		;a068   ; la ranura que se prueba
 	call 0000ch		;a06b   ; BIOS RDSLT - Reads the value of an address in another slot | lee un byte de otra ranura
 	cp 0aah		;a06e   ; se ha quedado?
-	pop bc			;a070   ; lo recupera
+	pop bc			;a070   ; BC otra vez: la ranura que se prueba
 	ld a,(0a079h)		;a071   ; la ranura que se prueba
-	ret z			;a074   ; si es, vuelve
-	djnz prueba_ranura		;a075   ; y asi hasta acabar
-	scf			;a077   ; acarreo: asi avisa a quien llama
-	ret			;a078   ; vuelve
+	ret z			;a074   ; se ha quedado escrito: ahi hay RAM
+	djnz prueba_ranura		;a075   ; repite desde 0xA057, 16 vueltas: la ranura
+	scf			;a077   ; acarreo: escribe_y_lee dice que no
+	ret			;a078   ; sale con acarreo de escribe_y_lee
 
 ; ----------------------------------------------------------------------
 ; DATOS ranura_probada: La ranura que se prueba

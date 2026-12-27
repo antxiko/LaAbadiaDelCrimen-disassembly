@@ -17,6 +17,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, "tools"))
 from z80trace import Tracer  # noqa: E402
 import expresiones as EX  # noqa: E402
+from contexto import Contexto, generico  # noqa: E402
 
 S, W = os.path.join(RAIZ, "src"), os.path.join(RAIZ, "work")
 ORG = {"cargador": 0xA000, "interprete": 0xF180, "juego": 0x0100, "pergamino": 0x8000, "final": 0x8000}
@@ -136,13 +137,12 @@ def automatico(mod, rut, va, datos):
     for x, a in prop.items():
         suyo.setdefault(a, x)
 
-    def sitio(w):
-        return va.get(w) or datos.get(w) or rut.get(w)
-
     for i, a in enumerate(mod.ins):
         op, n, c = mod.b(a), mod.t.ilen(a), None
         op2 = mod.b(a, 1) if n > 1 else 0
         w = mod.w(a, 1) if n == 3 and op not in (0xDD, 0xFD) else (mod.w(a, 2) if n == 4 and (op == 0xED or op2 in (0x21, 0x22, 0x2A)) else None)
+        if w is not None and w < 0x100 and op in (0x01, 0x11, 0x21) and mod.m == "juego":
+            w = None                                          # es un numero, no una direccion
         seq = bytes(mod.raw[a - mod.org:a - mod.org + 8])
         if mod.m == "juego":
             c = EX.comenta(a)
@@ -335,11 +335,20 @@ def procesa():
         t = dict(hecho[de][3])
         t.update(hecho[de][2])
         h = hereda(hecho[m][0], hecho[de][0], t)
-        h.update(hecho[m][3])
+        h.update({x: c for x, c in hecho[m][3].items() if x not in h or not generico(c)})
         hecho[m][3] = h
     hecho["final"][3] = {**{a: c for a, c in hecho["pergamino"][3].items() if a in hecho["final"][0].k}, **hecho["final"][3]}
     for m in hecho:
-        hecho[m][3].update(hecho[m][2])
+        mod, L, com, todo = hecho[m]
+        todo.update(com)
+        r = {int(p[1], 16): (p[2], corta(p[3]) if len(p) > 3 else "") for p in (x.split(" ", 3) for x in L) if p[0] == "L"}
+        fijos = {a: d for a, (_n, d) in r.items()}
+        fijos.update({int(p[1], 16): corta(p[4]) for p in (x.split(" ", 4) for x in L) if p[0] == "D"})
+        if m == "juego":
+            fijos.update(va)
+        for _ in range(2):                                    # la segunda vuelta aprovecha lo que ha dicho la primera
+            todo.update(Contexto(mod, {a: n for a, (n, _d) in r.items()}, {a: d for a, (_n, d) in r.items()}, todo, com, fijos).pasa())
+    hecho["final"][3].update({a: c for a, c in hecho["pergamino"][3].items() if a in hecho["final"][0].k})   # es el mismo codigo
     return hecho
 
 

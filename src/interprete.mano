@@ -53,7 +53,7 @@ C 0xf27a la linea siguiente, como en el Spectrum
 C 0xf27f una letra menos
 C 0xf286 2048 bytes mas
 C 0xf289 el tercio siguiente
-C 0xf28a uno menos
+C 0xf28a un tercio menos
 C 0xf294 motor en marcha
 C 0xf2b4 siete colores
 C 0xf2c5 es el que se busca?
@@ -64,3 +64,24 @@ C 0xf2f1 la pagina 0
 C 0xf2f4 la ranura de la RAM
 C 0xf2fb la pagina 0
 C 0xf2fe BIOS: la ranura de la ROM
+C 0xf1e5 que pantalla
+C 0xf227 cero: el byte bajo de la direccion
+C 0xf231 el color de una letra, como lo guarda el Spectrum
+C 0xf277 una linea de la letra
+C 0xf2d6 se ha cortado con CTRL y STOP
+C 0xf322 guarda la ranura
+C 0xf32b la mascara, a la pagina siguiente
+C 0xf32c la mascara, a la pagina siguiente
+C 0xf32e hasta la pagina que toca
+C 0xf346 guarda la ranura
+C 0xf34c guarda la ranura
+C 0xf361 hasta la subranura que toca
+C 0xf244 el color del MSX
+C 0xf245 la tinta va en los cuatro bits altos
+C 0xf246 la tinta va en los cuatro bits altos
+C 0xf247 la tinta va en los cuatro bits altos
+C 0xf248 la tinta va en los cuatro bits altos
+C 0xf24d el papel, en los bits bajos
+C 0xf24e el papel, en los bits bajos
+C 0xf254 el color del MSX, para el papel
+C 0xf2dd en su sitio

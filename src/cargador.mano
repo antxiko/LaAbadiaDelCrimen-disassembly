@@ -35,3 +35,4 @@ C 0xa05a las cuatro primeras son sin ampliar
 C 0xa05e el bit 7: ampliada
 C 0xa063 lo que escribe
 C 0xa06e se ha quedado?
+C 0xa074 se ha quedado escrito: ahi hay RAM

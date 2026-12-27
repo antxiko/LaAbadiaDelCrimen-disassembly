@@ -29,7 +29,9 @@ Tres plantas, dibujadas con las tablas de alturas que usa el juego para saber po
 
 [El plano a tamaño real](../imagenes/plano_alta_es.png)
 
-El laberinto no tiene paredes: son **pasarelas a distinta altura**, y solo se cambia de una a otra por los escalones.
+El laberinto no tiene paredes: son **pasarelas a distinta altura**, y solo se cambia de una a otra por los escalones, y de frente.
+
+Hemos andado la línea blanca con las teclas, de la escalera D al Finis Africae: **tres minutos, 41 giros y casi la mitad de la lámpara**.
 
 ![a oscuras](../imagenes/a_oscuras.gif)
 

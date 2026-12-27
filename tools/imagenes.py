@@ -195,9 +195,19 @@ def main(c):
     print("materiales:", n, " construye:", construye(0x22, os.path.join(c, "construye.gif")))
 
 
+def plano_de_la_huida(c):
+    """La biblioteca, con el camino de la persecucion final."""
+    v, pasos, _p = planos.recorre()
+    r = [(2, x, y) for x, y in planos.camino(2, (0x12, 0x69), lambda a, b: planos.pantalla(2, a, b) == 0x67 and 0x16 + planos.Z[2][b, a] < 30)]
+    for i in ("es", "en"):
+        im = planos.dibuja(2, v, pasos, r, i, 20).resize((1000, 1000), Image.LANCZOS)
+        im.quantize(96, dither=Image.Dither.NONE).save(os.path.join(c, "plano_huida%s.png" % ("" if i == "es" else "_en")), optimize=True)
+
+
 def planos_a(c):
-    v, pasos, padre = planos.recorre()
-    camino = planos.ruta(padre, (2, 0x14, 0x64))
+    plano_de_la_huida(c)
+    v, pasos, _p = planos.recorre()
+    camino = planos.ruta(planos.anda_todo(), (2, 0x18, 0x65))
     for idioma in ("es", "en"):
         for f, n in enumerate(("baja", "media", "alta")):
             im = planos.dibuja(f, v, pasos, camino, idioma, (12, 20, 20)[f])

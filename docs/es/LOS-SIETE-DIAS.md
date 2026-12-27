@@ -55,7 +55,30 @@ La primera y la séptima letra de *quatuor* son la **Q** y la **R**. Hay que apr
 
 *Sin guantes, sí.*
 
-Jorge apaga la lámpara y huye con el libro. **Hay que alcanzarlo a oscuras** en la pantalla 67:
+## La persecución a oscuras
+
+De pronto todo se apaga: Jorge te quita el libro y huye. **Se esconde en la pantalla 67**, y hay que ponerse a su altura, abajo del todo.
+
+Desde donde cogiste el libro, mirando a la mesa. Gira hacia el lado que dice y anda esos pasos:
+
+| | |
+|---|---|
+| La habitación secreta | derecha 7, izquierda 4, derecha 12 |
+| La del espejo | derecha 2, izquierda 2, derecha 8, izquierda 8, izquierda 10, izquierda 8, derecha 4, izquierda 2, derecha 4 |
+| **A oscuras** | **izquierda 2, derecha 46, izquierda 9** |
+
+![el plano de la huida](../imagenes/plano_huida.png)
+
+*El camino, en el plano de la biblioteca.*
+
+- **Escucha tus pasos.** Suenan solo cuando avanzas, una vez por paso. Si aprietas y no se oye nada, tienes delante una pared o a Adso: la flecha abajo lo aparta.
+- La habitación secreta, la del espejo y la 67 **se ven aunque no haya luz**. Lo oscuro de verdad es la parte de en medio.
+- El círculo de luz va con Adso, no contigo.
+- La lámpara dura 1.536 vueltas del juego dentro de la biblioteca. El camino gasta 169: **si vienes con la lámpara muy usada, se acaba** y pierdes.
+
+![la persecución](../imagenes/huida.gif)
+
+*El camino entero, andado solo con las teclas: 64 segundos hasta «se está comiendo el libro, maestro».*
 
 ![el final](../imagenes/final.gif)
 

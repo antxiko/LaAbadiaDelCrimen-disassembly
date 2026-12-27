@@ -89,23 +89,63 @@ def ruta(padre, fin):
 
 
 def camino(f, ini, fin):
-    """Por casillas, para un cuerpo de 2 x 2, dentro de una planta. fin: una funcion que dice si ya vale."""
+    """Por casillas, para un cuerpo de 2 x 2, dentro de una planta. fin: una funcion que dice si ya vale.
+
+    Como en el juego (0x1F14): las dos casillas de delante tienen que estar a la misma altura, asi que los escalones solo se toman de frente."""
     z = Z[f]
 
-    def cabe(x, y):
-        h = [z[y - j, x - i] for j in (0, 1) for i in (0, 1)]
-        return pantalla(f, x, y) and pantalla(f, x - 1, y - 1) and max(h) - min(h) <= 1
+    def cabe(x, y, eje):
+        """eje 0: se mueve en X; eje 1: en Y."""
+        if not (pantalla(f, x, y) and pantalla(f, x - 1, y - 1)):
+            return False
+        a, b, c, d = (int(z[y - j, x - i]) for j, i in ((0, 0), (1, 0), (0, 1), (1, 1)))
+        return (a == b and c == d and abs(a - c) <= 1) if eje == 0 else (a == c and b == d and abs(a - b) <= 1)
     padre, q = {ini: None}, deque([ini])
     while q:
         p = q.popleft()
         if fin(*p):
-            return [(x, y) for _f, x, y in ruta({(0,) + k: v and (0,) + v for k, v in padre.items()}, (0,) + p)]
+            r = []
+            while p is not None:
+                r.append(p)
+                p = padre[p]
+            return r[::-1]
         for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            n = p[0] + a, p[1] + b
-            if n not in padre and cabe(*n) and abs(z[n[1], n[0]] - z[p[1], p[0]]) <= 1:
+            n, eje = (p[0] + a, p[1] + b), 0 if a else 1
+            if n not in padre and cabe(*n, eje) and cabe(*p, eje) and abs(z[n[1], n[0]] - z[p[1], p[0]]) <= 1:
                 padre[n] = p
                 q.append(n)
     return None
+
+
+def cabe(f, x, y, eje):
+    """Si el cuerpo de 2 x 2 puede estar ahi moviendose en X (eje 0) o en Y (eje 1)."""
+    if not (pantalla(f, x, y) and pantalla(f, x - 1, y - 1)):
+        return False
+    z = Z[f]
+    a, b, c, d = (int(z[y - j, x - i]) for j, i in ((0, 0), (1, 0), (0, 1), (1, 1)))
+    return (a == b and c == d and abs(a - c) <= 1) if eje == 0 else (a == c and b == d and abs(a - b) <= 1)
+
+
+def anda_todo(ini=ENTRADA):
+    """Desde la entrada, con el cuerpo entero y por las tres plantas: de donde se llega a cada sitio."""
+    padre, q = {ini: None}, deque([ini])
+    while q:
+        p = q.popleft()
+        f, x, y = p
+        h = BASE[f] + int(Z[f][y, x])
+        g = nivel(h)
+        if g != f and abs(BASE[g] + int(Z[g][y, x]) - h) <= 1:
+            n = (g, x, y)
+            if n not in padre:
+                padre[n] = p
+                q.append(n)
+            continue
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n, eje = (f, x + a, y + b), 0 if a else 1
+            if n not in padre and cabe(*n, eje) and cabe(*p, eje) and abs(int(Z[f][y + b, x + a]) - int(Z[f][y, x])) <= 1:
+                padre[n] = p
+                q.append(n)
+    return padre
 
 
 PAL = [(58, 76, 112), (60, 104, 150), (62, 138, 170), (72, 166, 160), (98, 184, 132), (146, 196, 104), (194, 204, 92), (232, 200, 84), (240, 174, 80),
@@ -218,8 +258,8 @@ def dibuja(f, v, pasos, camino, idioma, c):
 def main():
     s = sys.argv[1]
     os.makedirs(s, exist_ok=True)
-    v, pasos, padre = recorre()
-    camino = ruta(padre, (2, 0x14, 0x64))
+    v, pasos, _p = recorre()
+    camino = ruta(anda_todo(), (2, 0x18, 0x65))
     for idioma in ("es", "en"):
         for f, n in enumerate(("baja", "media", "alta")):
             dibuja(f, v, pasos, camino, idioma, (12, 20, 20)[f]).save(os.path.join(s, "plano_%s_%s.png" % (n, idioma)), optimize=True)

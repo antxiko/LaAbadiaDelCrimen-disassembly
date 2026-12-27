@@ -144,7 +144,7 @@ C 0xa406 a la izquierda otra vez
 C 0xa414 la linea
 C 0xa415 cuatro mas
 C 0xa417 la nueva
-C 0xa419 uno menos
+C 0xa419 el doblez, un punto menos
 C 0xa41f cero: el final
 C 0xa421 lo que lleva
 C 0xa424 cuatro por letra
@@ -386,3 +386,47 @@ D 0xACCB 0xB66B trazos Los trazos de las letras: cada byte, un punto; 0xF0 a 0xF
 D 0xB66B 0xB7EB resto_msdos Resto: los mensajes del COMMAND.COM del MS-DOS, el del PC de los programadores
 D 0xB7EB 0xB9F8 huecos_3 Restos y ceros
 D 0xB9F8 0xC000 resto_fuente Resto: un trozo del codigo fuente del cargador, con sus comentarios
+C 0xa2f8 guarda A mientras prepara el VDP
+C 0xa313 guarda el dato
+C 0xa32a la linea de esta letra
+C 0xa33c el medio byte de la izquierda
+C 0xa342 el medio byte de la derecha
+C 0xa369 el borde de arriba, por donde ha pasado la hoja
+C 0xa377 el borde de arriba, por donde ha pasado la hoja
+C 0xa39b el borde derecho, medio izquierdo
+C 0xa3a1 el borde derecho, medio derecho
+C 0xa3fb el borde izquierdo, medio izquierdo
+C 0xa401 el borde izquierdo, medio derecho
+C 0xa438 el borde de abajo
+C 0xa457 se ha pulsado el espacio: deja de escribir
+C 0xa4d2 un punto a la derecha
+C 0xa533 aun cabe otra linea en la hoja
+C 0xa553 la otra mitad del byte
+C 0xa554 la otra mitad del byte
+C 0xa555 la otra mitad del byte
+C 0xa556 la otra mitad del byte
+C 0xa56a el bit que sigue de la direccion
+C 0xa5a3 en la copia de 0x4000
+C 0xa5b1 no ha salido de la letra
+C 0xa5b8 la columna entre 8: la letra
+C 0xa5ba la columna entre 8: la letra
+C 0xa5bc la columna entre 8: la letra
+C 0xa5be guarda el ultimo bit
+C 0xa5bf x 8: donde empieza la letra
+C 0xa5c1 x 8: donde empieza la letra
+C 0xa5c3 x 8: donde empieza la letra
+C 0xa6af la fila del teclado
+C 0xa77a guarda DE, que lleva el dibujo
+C 0xa77b la columna entre 4: cuatro puntos por byte en el Amstrad
+C 0xa77d la columna entre 4: cuatro puntos por byte en el Amstrad
+C 0xa781 guarda la columna
+C 0xa7b4 sin acarreo: el byte alto no cambia
+C 0xa7ca en la copia de 0x4000
+C 0xa7d7 en la copia de 0x4000
+C 0xa7de guarda si ha llegado al borde
+C 0xa7fa en la copia de 0x4000
+C 0xa89f guarda BC, que lo usa quien se interrumpio
+C 0xa4d6 lo que ya habia en ese byte
+C 0xa4d8 en la copia de 0x4000
+C 0xa650 las teclas recien pulsadas de esa fila
+C 0xa653 las teclas recien pulsadas, al dia

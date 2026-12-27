@@ -93,7 +93,7 @@ DATA_conexiones_alta:
 malaquias:		; Decide y mueve a Malaquias
 	ld iy,02595h		;026d   ; la ficha de Malaquias
 	ld ix,0337bh		;0271   ; los sitios de Malaquias
-	xor a			;0275   ; cero
+	xor a			;0275   ; A a cero, para 1: este personaje no se mueve
 	ld (0336ch),a		;0276   ; guarda 1: este personaje no se mueve
 	call l_malaquias		;0279   ; que hace Malaquias
 	ld c,03fh		;027c   ; puede pasar por todas las puertas
@@ -105,7 +105,7 @@ malaquias:		; Decide y mueve a Malaquias
 abad:		; Decide y mueve al abad
 	ld iy,025a4h		;028e   ; la ficha del abad
 	ld ix,03399h		;0292   ; los sitios del abad
-	xor a			;0296   ; cero
+	xor a			;0296   ; A a cero, para 1: este personaje no se mueve
 	ld (0336ch),a		;0297   ; guarda 1: este personaje no se mueve
 	call l_abad		;029a   ; que hace el abad
 	ld c,03fh		;029d   ; puede pasar por todas las puertas
@@ -117,11 +117,11 @@ mueve_personaje:		; Si no tiene ordenes pendientes, busca camino hasta donde qui
 	bit 7,(iy+009h)		;02ac   ; mira el bit 7: ordenes ya sacadas del byte
 	jp z,sigue_andando		;02b0   ; si: todavia le quedan ordenes de andar
 	ld a,(0336ch)		;02b3   ; 1: este personaje no se mueve
-	and a			;02b6   ; es cero?
-	ret nz			;02b7   ; si no es, vuelve
-	push ix		;02b8   ; lo aparta
+	and a			;02b6   ; es cero? (1: este personaje no se mueve)
+	ret nz			;02b7   ; sale de mueve_personaje si no es cero: 1: este personaje no se mueve
+	push ix		;02b8   ; guarda IX: se saca mas adelante, en otra parte
 	ld a,(ix-001h)		;02ba   ; a donde va
-	cp 0ffh		;02bd   ; 0xFF: se acaba la lista
+	cp 0ffh		;02bd   ; es 0xFF? (a donde va)
 	jr z,a_guillermo		;02bf   ; si: el destino es Guillermo
 	cp 0feh		;02c1   ; 0xFE: va a donde este el abad
 	jr z,al_abad		;02c3   ; si: el destino es el abad
@@ -130,34 +130,34 @@ mueve_personaje:		; Si no tiene ordenes pendientes, busca camino hasta donde qui
 	cp 0fch		;02c9   ; 0xFC: va a por el pergamino
 	jr z,al_pergamino		;02cb   ; si: el destino es el pergamino
 	ld c,a			;02cd   ; un numero: es uno de sus sitios
-	add a,a			;02ce   ; x 2
+	add a,a			;02ce   ; x 2: cada sitio son tres bytes
 	add a,c			;02cf   ; x 3, lo que ocupa cada sitio
 	ld c,a			;02d0   ; el desplazamiento en la tabla
 	ld b,000h		;02d1   ; la parte alta
-	add ix,bc		;02d3   ; la ficha siguiente
-	push ix		;02d5   ; lo aparta
-	pop hl			;02d7   ; lo recupera
-	push hl			;02d8   ; lo aparta
+	add ix,bc		;02d3   ; IX + BC
+	push ix		;02d5   ; IX pasa a HL
+	pop hl			;02d7   ; y ya esta en HL
+	push hl			;02d8   ; guarda HL: hace falta para otra cosa (los sitios a los que podria ir)
 	ld de,00103h		;02d9   ; los sitios a los que podria ir, en fichas de tres bytes
 	ldi		;02dc   ; X
 	ldi		;02de   ; Y
 	ldi		;02e0   ; altura y orientacion
 	ld a,0ffh		;02e2   ; marca de fin: un solo destino
-	ld (de),a			;02e4   ; lo escribe en DE
-	pop hl			;02e5   ; lo recupera
+	ld (de),a			;02e4   ; lo guarda en los sitios a los que podria ir, en fichas de tres bytes
+	pop hl			;02e5   ; HL otra vez: atras, a la X
 	dec hl			;02e6   ; atras, a la X
 	dec hl			;02e7   ; y a la ficha entera
 	ld de,00104h		;02e8   ; de respaldo, la segunda ficha
-	jr junto_a_alguien_1		;02eb   ; sigue en junto_a_alguien
+	jr junto_a_alguien_1		;02eb   ; adelante, a 0x0314: una casilla por cada lado
 busca_y_llega:		; Busca el camino al primer sitio de la lista; si ya esta, lo apunta
 	call busca_camino		;02ed   ; lleva al personaje de IY al sitio de IX
-	pop ix		;02f0   ; lo recupera
+	pop ix		;02f0   ; saca IX, que se guardo antes de llegar aqui
 	ld a,(022f7h)		;02f2   ; como ha acabado la busqueda del camino
 	cp 0fdh		;02f5   ; 0xFD: ya estaba alli
-	ret nz			;02f7   ; si no es, vuelve
+	ret nz			;02f7   ; sale de busca_y_llega si no es igual (0xFD: ya estaba alli)
 	ld a,(ix-001h)		;02f8   ; a donde va
 	ld (ix-003h),a		;02fb   ; a donde ha llegado
-	ret			;02fe   ; vuelve
+	ret			;02fe   ; fin de busca_y_llega
 al_pergamino:		; El destino es el pergamino
 	ld hl,02558h		;02ff   ; el pergamino
 	jr junto_a_alguien		;0302   ; prepara las cuatro casillas que rodean a quien se busca
@@ -172,21 +172,21 @@ a_guillermo:		; El destino es Guillermo
 junto_a_alguien:		; Prepara las cuatro casillas que rodean a quien se busca
 	ld de,00101h		;0311   ; la lista, un poco mas adelante
 junto_a_alguien_1:
-	push iy		;0314   ; lo aparta
+	push iy		;0314   ; guarda IY mientras llama a cuatro_lados
 	call cuatro_lados		;0316   ; una casilla por cada lado, empezando por el que mira
 	ld ix,00103h		;0319   ; los sitios a los que podria ir, en fichas de tres bytes
 	ld (00113h),ix		;031d   ; guarda por que sitio de la lista va
 	ld a,(ix+000h)		;0321   ; X del sitio
-	cp 0ffh		;0324   ; 0xFF: se acaba la lista
-	pop iy		;0326   ; lo recupera
+	cp 0ffh		;0324   ; es 0xFF? (X del sitio)
+	pop iy		;0326   ; IY otra vez, como en 0x0314
 	jr nz,busca_y_llega		;0328   ; no: busca el camino al primer sitio de la lista
-	pop ix		;032a   ; lo recupera
-	ret			;032c   ; vuelve
+	pop ix		;032a   ; saca IX, que se guardo antes de llegar aqui
+	ret			;032c   ; fin de junto_a_alguien
 cuatro_lados:		; Una casilla por cada lado, empezando por el que mira
-	push hl			;032d   ; lo aparta
-	pop ix		;032e   ; lo recupera
-	push de			;0330   ; lo aparta
-	pop iy		;0331   ; lo recupera
+	push hl			;032d   ; HL pasa a IX
+	pop ix		;032e   ; y ya esta en IX
+	push de			;0330   ; DE pasa a IY
+	pop iy		;0331   ; y ya esta en IY
 	ld b,(ix+001h)		;0333   ; Y del sitio
 	call un_lado		;0336   ; apunta la casilla de ese lado, si se puede pisar
 	inc b			;0339   ; el lado siguiente
@@ -199,11 +199,11 @@ un_lado:		; Apunta la casilla de ese lado, si se puede pisar
 	ld a,b			;0345   ; el lado
 	and 003h		;0346   ; solo cuatro
 	ld b,a			;0348   ; se queda con el
-	add a,a			;0349   ; x 2
-	call hl_mas_a		;034a   ; HL + A
+	add a,a			;0349   ; x 2: solo cuatro
+	call hl_mas_a		;034a   ; HL + A, sin tocar otros registros: cuanto hay que moverse por cada lado
 	ld a,b			;034d   ; el lado otra vez
-	rrca			;034e   ; los bits bajos, arriba
-	rrca			;034f   ; los bits bajos, arriba
+	rrca			;034e   ; los bits bajos, arriba: el lado otra vez
+	rrca			;034f   ; los bits bajos, arriba: el lado otra vez
 	xor 080h		;0350   ; al reves: que le mire a la cara
 	and 0c0h		;0352   ; solo la orientacion
 	or (ix+004h)		;0354   ; junto a la altura
@@ -212,21 +212,21 @@ un_lado:		; Apunta la casilla de ese lado, si se puede pisar
 	ld (iy+004h),a		;035b   ; altura
 	ld a,(ix+002h)		;035e   ; altura del sitio, y hacia donde mirar
 	add a,(hl)			;0361   ; mas el desplazamiento
-	inc hl			;0362   ; avanza en la tabla
+	inc hl			;0362   ; HL al byte siguiente: mas el desplazamiento
 	ld (iy+002h),a		;0363   ; X
 	ld a,(ix+003h)		;0366   ; la Y
 	add a,(hl)			;0369   ; mas el desplazamiento
 	ld (iy+003h),a		;036a   ; Y
-	push ix		;036d   ; lo aparta
-	push bc			;036f   ; lo aparta
+	push ix		;036d   ; guarda IX mientras llama a celda_del_suelo
+	push bc			;036f   ; guarda BC mientras llama a celda_del_suelo
 	call celda_del_suelo		;0370   ; en IX, la celda de la rejilla donde esta
-	pop bc			;0373   ; lo recupera
+	pop bc			;0373   ; BC otra vez: altura
 	ld (iy+004h),c		;0374   ; altura
 	ld a,(ix+000h)		;0377   ; X del sitio
-	pop ix		;037a   ; lo recupera
+	pop ix		;037a   ; IX otra vez: sin la marca de personaje
 	jr c,lado_bueno		;037c   ; si: vale
 	and 0efh		;037e   ; sin la marca de personaje
-	push bc			;0380   ; lo aparta
+	push bc			;0380   ; guarda BC mientras llama a planta
 	ld c,a			;0381   ; la altura de esa casilla
 	ld a,(ix+004h)		;0382   ; la altura de quien se busca
 	call planta		;0385   ; en B, la altura a la que empieza su planta
@@ -234,20 +234,20 @@ un_lado:		; Apunta la casilla de ese lado, si se puede pisar
 	sub c			;0389   ; la diferencia de altura
 	inc a			;038a   ; entre -1 y 4 vale
 	cp 006h		;038b   ; tan alta o tan baja no
-	pop bc			;038d   ; lo recupera
+	pop bc			;038d   ; BC otra vez: X
 	jr c,lado_bueno		;038e   ; si: vale
 	ld (iy+002h),0ffh		;0390   ; X
-	ret			;0394   ; vuelve
+	ret			;0394   ; fin de un_lado
 lado_bueno:		; Vale: pasa a la siguiente de la lista
-	inc iy		;0395   ; el siguiente
-	inc iy		;0397   ; el siguiente
-	inc iy		;0399   ; el siguiente
+	inc iy		;0395   ; IY al byte siguiente: X
+	inc iy		;0397   ; IY al byte siguiente: X
+	inc iy		;0399   ; IY al byte siguiente: X
 	ld (iy+002h),0ffh		;039b   ; X
-	ret			;039f   ; vuelve
+	ret			;039f   ; fin de lado_bueno
 berengario:		; Decide y mueve a Berengario, a Bernardo Gui o a Jorge
 	ld iy,025b3h		;03a0   ; la ficha de Berengario
 	ld ix,033bah		;03a4   ; los sitios de Berengario
-	xor a			;03a8   ; cero
+	xor a			;03a8   ; A a cero, para 1: este personaje no se mueve
 	ld (0336ch),a		;03a9   ; guarda 1: este personaje no se mueve
 	call l_berengario		;03ac   ; que hace Berengario
 	ld c,03fh		;03af   ; puede pasar por todas las puertas
@@ -259,7 +259,7 @@ berengario:		; Decide y mueve a Berengario, a Bernardo Gui o a Jorge
 severino:		; Decide y mueve a Severino, o a Jorge al final
 	ld iy,025c2h		;03c1   ; la ficha de Severino
 	ld ix,033d2h		;03c5   ; los sitios de Severino
-	xor a			;03c9   ; cero
+	xor a			;03c9   ; A a cero, para 1: este personaje no se mueve
 	ld (0336ch),a		;03ca   ; guarda 1: este personaje no se mueve
 	call l_severino		;03cd   ; que hace Severino, o Jorge en el final
 	ld c,02fh		;03d0   ; no puede pasar por el pasadizo de la cocina
@@ -270,13 +270,13 @@ severino:		; Decide y mueve a Severino, o a Jorge al final
 	jp mueve_personaje		;03df   ; si no tiene ordenes pendientes, busca camino hasta donde quiere ir
 sigue_andando:		; Todavia le quedan ordenes de andar
 	ld a,(02302h)		;03e2   ; 0xFF: alguien se ha movido
-	cp 0ffh		;03e5   ; 0xFF: se acaba la lista
+	cp 0ffh		;03e5   ; es 0xFF? (0xFF: alguien se ha movido)
 	jp nz,borra_ordenes		;03e7   ; no: olvida el camino que llevaba
-	ret			;03ea   ; vuelve
+	ret			;03ea   ; fin de sigue_andando
 adso:		; Decide y mueve a Adso
 	ld iy,02586h		;03eb   ; la ficha de Adso
 	ld ix,033e4h		;03ef   ; los sitios de Adso
-	xor a			;03f3   ; cero
+	xor a			;03f3   ; A a cero, para 1: este personaje no se mueve
 	ld (0336ch),a		;03f4   ; guarda 1: este personaje no se mueve
 	call l_adso		;03f7   ; que hace Adso
 	ld c,03ch		;03fa   ; solo las puertas de siempre
@@ -285,38 +285,38 @@ adso:		; Decide y mueve a Adso
 	call mueve_y_dibuja		;0402   ; un paso del personaje de la tabla HL
 	ld ix,033e4h		;0405   ; los sitios de Adso
 	ld a,(033e3h)		;0409   ; a donde va Adso
-	cp 0ffh		;040c   ; 0xFF: se acaba la lista
+	cp 0ffh		;040c   ; es 0xFF? (a donde va Adso)
 	jp nz,mueve_personaje		;040e   ; no: si no tiene ordenes pendientes, busca camino hasta donde quiere ir
 	ld a,(0335fh)		;0411   ; a quien sigue la camara
 	cp 002h		;0414   ; la camara no sigue a los dos primeros
-	ret nc			;0416   ; si pasa, vuelve
+	ret nc			;0416   ; sale de adso si es mayor o igual (la camara no sigue a los dos primeros)
 	bit 7,(iy+009h)		;0417   ; mira el bit 7: ordenes ya sacadas del byte
 	jr nz,adso_sigue		;041b   ; no: adso va detras de Guillermo o le deja sitio
 	ld hl,022ebh		;041d   ; cuenta de vueltas sin moverse
 	ld a,(02302h)		;0420   ; 0xFF: alguien se ha movido
-	cp 0ffh		;0423   ; 0xFF: se acaba la lista
-	ret z			;0425   ; si es, vuelve
-	ld a,(hl)			;0426   ; lo lee de HL
+	cp 0ffh		;0423   ; es 0xFF? (0xFF: alguien se ha movido)
+	ret z			;0425   ; sale de adso si es igual (0xFF: alguien se ha movido)
+	ld a,(hl)			;0426   ; lee cuenta de vueltas sin moverse
 	inc a			;0427   ; una mas
-	ld (hl),a			;0428   ; lo escribe en HL
+	ld (hl),a			;0428   ; lo guarda en cuenta de vueltas sin moverse
 	cp 00ah		;0429   ; a las diez vueltas parado olvida el camino
-	ret c			;042b   ; si no llega, vuelve
-	xor a			;042c   ; cero
-	ld (hl),a			;042d   ; lo escribe en HL
+	ret c			;042b   ; sale de adso si es menor (a las diez vueltas parado olvida)
+	xor a			;042c   ; cero: vuelve a contar
+	ld (hl),a			;042d   ; lo guarda en cuenta de vueltas sin moverse
 borra_ordenes:		; Olvida el camino que llevaba
 	ld l,(iy+00ch)		;042e   ; sus ordenes
 	ld h,(iy+00dh)		;0431   ; sus ordenes, byte alto
 	ld (hl),010h		;0434   ; 0x10: ninguna orden
 	ld (iy+009h),000h		;0436   ; ordenes ya sacadas del byte
 	ld (iy+00bh),000h		;043a   ; por que byte de ordenes va
-	ret			;043e   ; vuelve
+	ret			;043e   ; fin de borra_ordenes
 adso_sigue:		; Adso va detras de Guillermo o le deja sitio
 	ld a,017h		;043f   ; CTRL, para que Adso se quede quieto: anulada
 	call tecla		;0441   ; Z si la tecla A no esta pulsada
 	call tecla_de_programador		;0444   ; siempre Z
-	ret nz			;0447   ; si no es, vuelve
+	ret nz			;0447   ; sale de adso_sigue si tecla_de_programador vuelve con NZ
 	ld iy,02586h		;0448   ; la ficha de Adso
-	xor a			;044c   ; cero
+	xor a			;044c   ; A a cero, para como ha acabado la busqueda del camino
 	ld (022f7h),a		;044d   ; guarda como ha acabado la busqueda del camino
 	call celda_del_suelo		;0450   ; en IX, la celda de la rejilla donde esta
 	jp c,adso_otra_pantalla		;0453   ; si: guillermo esta en otra pantalla
@@ -327,14 +327,14 @@ adso_sigue:		; Adso va detras de Guillermo o le deja sitio
 	call mira_delante_sin		;0461   ; mira las alturas de delante sin restar la suya
 	ld iy,02586h		;0464   ; la ficha de Adso
 	ld hl,02307h		;0468   ; la altura de la casilla de delante
-	ld a,(hl)			;046b   ; lo lee de HL
-	inc hl			;046c   ; avanza en la tabla
+	ld a,(hl)			;046b   ; lee la altura de la casilla de delante
+	inc hl			;046c   ; HL al byte siguiente: alguna altura rara delante
 	or (hl)			;046d   ; alguna altura rara delante
-	inc hl			;046e   ; avanza en la tabla
-	inc hl			;046f   ; avanza en la tabla
-	inc hl			;0470   ; avanza en la tabla
+	inc hl			;046e   ; HL al byte siguiente de la altura de la casilla de delante
+	inc hl			;046f   ; HL al byte siguiente de la altura de la casilla de delante
+	inc hl			;0470   ; HL al byte siguiente: y la de al lado
 	or (hl)			;0471   ; y la de al lado
-	inc hl			;0472   ; avanza en la tabla
+	inc hl			;0472   ; HL al byte siguiente: y la de mas alla
 	or (hl)			;0473   ; y la de mas alla
 	bit 5,a		;0474   ; 0x20: es la marca de Adso, estorba
 	jp nz,aparta_de_guillermo		;0476   ; no: adso se aparta hacia el lado contrario
@@ -364,8 +364,8 @@ adso_aparta:		; Mira si Adso esta en medio y si hay que apartarlo
 	ld c,(iy+00eh)		;04bc   ; la marca que deja en el suelo
 	call pon_en_el_suelo		;04bf   ; escribe C en las cuatro casillas que ocupa
 	ld a,(022f7h)		;04c2   ; como ha acabado la busqueda del camino
-	and a			;04c5   ; es cero?
-	ret z			;04c6   ; si es, vuelve
+	and a			;04c5   ; es cero? (como ha acabado la busqueda del camino)
+	ret z			;04c6   ; sale de adso_aparta si es cero: como ha acabado la busqueda del camino
 	ld c,004h		;04c7   ; tres pasos si va en diagonal
 	bit 7,(iy+005h)		;04c9   ; mira el bit 7: si va por una escalera, y como
 	jr nz,adso_cerca		;04cd   ; no: si el camino es corto no hace falta andar
@@ -381,7 +381,7 @@ adso_aparta:		; Mira si Adso esta en medio y si hay que apartarlo
 adso_cerca:		; Si el camino es corto no hace falta andar
 	ld a,(03b63h)		;04e0   ; pasos del camino
 	cp c			;04e3   ; bastante cerca: se queda quieto
-	ret c			;04e4   ; si no llega, vuelve
+	ret c			;04e4   ; sale de adso_cerca si es menor (bastante cerca: se queda quieto)
 	ld a,(03b62h)		;04e5   ; de que lado ha llegado la busqueda
 	ld c,a			;04e8   ; el lado, al bit que toca
 	call gira_sin_andar		;04e9   ; pasa el camino a ordenes, pero solo un paso
@@ -390,7 +390,7 @@ adso_otra_pantalla:		; Guillermo esta en otra pantalla: lo busca por el plano
 	ld ix,02579h		;04ef   ; X de Guillermo
 	call busca_camino		;04f3   ; lleva al personaje de IY al sitio de IX
 	jp c,adso		;04f6   ; si: decide y mueve a Adso
-	ret			;04f9   ; vuelve
+	ret			;04f9   ; fin de adso_otra_pantalla
 
 ; ----------------------------------------------------------------------
 ; =====  Buscar el camino, primero por pantallas y despues por casillas  =====
@@ -398,15 +398,15 @@ adso_otra_pantalla:		; Guillermo esta en otra pantalla: lo busca por el plano
 busca_camino:		; Lleva al personaje de IY al sitio de IX
 	ld a,0feh		;04fa   ; 0xFE: esta vez no se ha buscado
 	ld (022f7h),a		;04fc   ; guarda como ha acabado la busqueda del camino
-	ld a,000h		;04ff   ; el numero lo pone el programa sobre la marcha
-	and 001h		;0501   ; busca una vuelta si y otra no
-	ret nz			;0503   ; si no es, vuelve
+	ld a,000h		;04ff   ; el numero se escribe aqui desde 0x1B3E: la ficha de Guillermo
+	and 001h		;0501   ; Guillermo esta a medio paso?
+	ret nz			;0503   ; si: sale de busca_camino
 	ld a,(022eah)		;0504   ; ya se ha buscado un camino en esta vuelta
-	and a			;0507   ; es cero?
-	ret nz			;0508   ; si no es, vuelve
+	and a			;0507   ; es cero? (ya se ha buscado un camino en esta vuelta)
+	ret nz			;0508   ; sale de busca_camino si no es cero: ya se ha buscado un camino en esta vuelta
 	ld a,076h		;0509   ; el bit 6 de la celda: la marca de la meta
 	ld (03feeh),a		;050b   ; lo escribe dentro de la instruccion de 0x3FEB
-	xor a			;050e   ; cero
+	xor a			;050e   ; A a cero, para como ha acabado la busqueda del camino
 	ld (022f7h),a		;050f   ; guarda como ha acabado la busqueda del camino
 	ld a,(iy+004h)		;0512   ; altura
 	call planta		;0515   ; en B, la altura a la que empieza su planta
@@ -416,7 +416,7 @@ busca_camino:		; Lleva al personaje de IY al sitio de IX
 	call planta		;051e   ; en B, la altura a la que empieza su planta
 	ld a,e			;0521   ; la planta de los dos
 	ld hl,0013dh		;0522   ; las conexiones de la planta baja
-	and a			;0525   ; es cero?
+	and a			;0525   ; es cero? (la planta de los dos)
 	jr z,misma_planta		;0526   ; si: elige las conexiones de la planta
 	ld hl,001edh		;0528   ; las de la planta media
 	cp 00bh		;052b   ; es la media?
@@ -435,14 +435,14 @@ otra_planta:		; Busca la escalera que sube o la que baja
 	and 0f0h		;0542   ; la fila del plano
 	ld e,a			;0544   ; en los bits altos
 	ld a,(iy+002h)		;0545   ; X
-	rrca			;0548   ; entre 16
-	rrca			;0549   ; entre 16
-	rrca			;054a   ; entre 16
-	rrca			;054b   ; entre 16
+	rrca			;0548   ; entre 16: X
+	rrca			;0549   ; entre 16: X
+	rrca			;054a   ; entre 16: X
+	rrca			;054b   ; entre 16: X
 	and 00fh		;054c   ; la columna del plano
 	or e			;054e   ; la pantalla, en un byte
-	call hl_mas_a		;054f   ; HL + A
-	ld a,(hl)			;0552   ; lo lee de HL
+	call hl_mas_a		;054f   ; HL + A, sin tocar otros registros: lo mismo, la biblioteca
+	ld a,(hl)			;0552   ; lee lo mismo, la biblioteca
 	and c			;0553   ; tiene esa escalera?
 	ld a,c			;0554   ; que escalera
 	jr nz,en_la_escalera		;0555   ; no: ya esta en la pantalla de la escalera
@@ -459,14 +459,14 @@ busca_escalera:		; El camino por pantallas hasta una que tenga escalera
 	ld a,076h		;056e   ; como estaba: el bit 6
 	ld (03feeh),a		;0570   ; lo escribe dentro de la instruccion de 0x3FEB
 	ld a,(022f7h)		;0573   ; como ha acabado la busqueda del camino
-	and a			;0576   ; es cero?
-	ret z			;0577   ; si es, vuelve
-	ex de,hl			;0578   ; cambia DE por HL
+	and a			;0576   ; es cero? (como ha acabado la busqueda del camino)
+	ret z			;0577   ; sale de busca_escalera si es cero: como ha acabado la busqueda del camino
+	ex de,hl			;0578   ; HL pasa a DE, y al reves
 	jp camino_de_pantallas		;0579   ; busca por pantallas y sale por el lado que toca
 en_la_escalera:		; Ya esta en la pantalla de la escalera
 	cp 010h		;057c   ; sube?
 	ld a,00dh		;057e   ; la altura a la que empieza la de arriba
-	jr z,en_la_escalera_1		;0580   ; si: sigue en en_la_escalera
+	jr z,en_la_escalera_1		;0580   ; si: adelante, a 0x0584: monta aparte la rejilla de la pantalla
 	ld a,001h		;0582   ; o la de abajo
 en_la_escalera_1:
 	ld (00592h),a		;0584   ; lo escribe dentro de la instruccion de 0x0591
@@ -474,15 +474,15 @@ en_la_escalera_1:
 	ld hl,0c6f4h		;058a   ; la rejilla aparte
 	ld bc,00240h		;058d   ; 24 x 24
 marca_escalera:		; Marca como meta las casillas a la altura de la otra planta
-	ld a,(hl)			;0590   ; lo lee de HL
-	cp 000h		;0591   ; el numero lo pone el programa sobre la marcha
-	jr nz,marca_escalera_1		;0593   ; no: sigue en marca_escalera
+	ld a,(hl)			;0590   ; lee la rejilla aparte
+	cp 000h		;0591   ; el numero se escribe aqui desde 0x0584
+	jr nz,marca_escalera_1		;0593   ; no: adelante, a 0x0597
 	set 6,(hl)		;0595   ; meta: por aqui se cambia de planta
 marca_escalera_1:
-	inc hl			;0597   ; avanza en la tabla
-	dec bc			;0598   ; uno menos
-	ld a,b			;0599   ; a cero?
-	or c			;059a   ; a cero?
+	inc hl			;0597   ; HL al byte siguiente de la rejilla aparte
+	dec bc			;0598   ; BC, una vuelta menos
+	ld a,b			;0599   ; queda algo en BC?
+	or c			;059a   ; cero si los dos bytes de BC lo son
 	jr nz,marca_escalera		;059b   ; no: marca como meta las casillas a la altura de la otra planta
 	ld (022f5h),bc		;059d   ; guarda la casilla de salida
 	call un_solo_sitio		;05a1   ; deja en la lista un solo destino
@@ -502,18 +502,18 @@ compara_pantalla:		; Mira si ya esta en la pantalla de destino
 	jr nz,pantallas_distintas		;05bd   ; no: pasa el destino a numero de pantalla
 	ld a,0fdh		;05bf   ; 0xFD: ya esta en el sitio
 	ld (022f7h),a		;05c1   ; guarda como ha acabado la busqueda del camino
-	ld a,b			;05c4   ; a cero?
-	or c			;05c5   ; a cero?
+	ld a,b			;05c4   ; BC es cero? (como ha acabado la busqueda del camino)
+	or c			;05c5   ; cero si los dos bytes de BC lo son
 	jr nz,misma_pantalla		;05c6   ; no: esta en la misma pantalla
 mira_hacia:		; Ya ha llegado: se gira hacia donde toca
 	ld a,(ix+002h)		;05c8   ; altura del sitio, y hacia donde mirar
-	rlca			;05cb   ; los bits altos, abajo
-	rlca			;05cc   ; los bits altos, abajo
+	rlca			;05cb   ; los bits altos, abajo: altura del sitio, y hacia donde mirar
+	rlca			;05cc   ; los bits altos, abajo: altura del sitio, y hacia donde mirar
 	and 003h		;05cd   ; solo la orientacion
 	ld c,a			;05cf   ; la pedida, a comparar
 	ld a,(iy+001h)		;05d0   ; hacia donde mira
 	cp c			;05d3   ; mira ya hacia ahi?
-	ret z			;05d4   ; si es, vuelve
+	ret z			;05d4   ; si: sale de mira_hacia
 	call a_cero_ordenes		;05d5   ; empieza una lista de ordenes nueva
 	call orden_de_girar		;05d8   ; la orden de girar hacia la derecha o la izquierda
 	ld hl,01000h		;05db   ; la orden de acabar: un 1 al final
@@ -522,54 +522,54 @@ mira_hacia:		; Ya ha llegado: se gira hacia donde toca
 a_cero_ordenes:		; Empieza una lista de ordenes nueva
 	ld (iy+009h),000h		;05e3   ; ordenes ya sacadas del byte
 	ld (iy+00bh),000h		;05e7   ; por que byte de ordenes va
-	ret			;05eb   ; vuelve
+	ret			;05eb   ; fin de a_cero_ordenes
 misma_pantalla:		; Esta en la misma pantalla: camino por casillas
-	xor a			;05ec   ; cero
+	xor a			;05ec   ; A a cero, para como ha acabado la busqueda del camino
 	ld (022f7h),a		;05ed   ; guarda como ha acabado la busqueda del camino
-	push hl			;05f0   ; lo aparta
+	push hl			;05f0   ; guarda HL mientras llama a rejilla_del_personaje
 	call rejilla_del_personaje		;05f1   ; monta aparte la rejilla de la pantalla del personaje
-	pop hl			;05f4   ; lo recupera
+	pop hl			;05f4   ; HL otra vez: resta la esquina
 	call dentro_de_rejilla		;05f5   ; resta la esquina
 	ld (022f5h),hl		;05f8   ; guarda la casilla de salida
 	jp camino_hasta_casilla		;05fb   ; busca por casillas hasta una casilla
 su_pantalla:		; En HL, la pantalla en la que esta: X e Y entre 16
 	ld a,(iy+002h)		;05fe   ; X
-	rrca			;0601   ; entre 16
-	rrca			;0602   ; entre 16
-	rrca			;0603   ; entre 16
-	rrca			;0604   ; entre 16
+	rrca			;0601   ; entre 16: X
+	rrca			;0602   ; entre 16: X
+	rrca			;0603   ; entre 16: X
+	rrca			;0604   ; entre 16: X
 	and 00fh		;0605   ; la columna del plano
 	ld l,a			;0607   ; en L
 	ld a,(iy+003h)		;0608   ; Y
-	rrca			;060b   ; entre 16
-	rrca			;060c   ; entre 16
-	rrca			;060d   ; entre 16
-	rrca			;060e   ; entre 16
+	rrca			;060b   ; entre 16: Y
+	rrca			;060c   ; entre 16: Y
+	rrca			;060d   ; entre 16: Y
+	rrca			;060e   ; entre 16: Y
 	and 00fh		;060f   ; la fila del plano
 	ld h,a			;0611   ; en H
-	ret			;0612   ; vuelve
+	ret			;0612   ; fin de su_pantalla
 limpia_plano:		; Quita del plano las marcas de la busqueda
 	ld hl,0013dh		;0613   ; el plano de la planta baja, y seguido los otros
 	ld bc,00130h		;0616   ; 304 bytes
 limpia_plano_1:
-	ld a,(hl)			;0619   ; lo lee de HL
+	ld a,(hl)			;0619   ; lee por que lados se puede salir de cada pantalla
 	and 03fh		;061a   ; sin los bits 6 y 7
-	ld (hl),a			;061c   ; lo escribe en HL
-	inc hl			;061d   ; avanza en la tabla
-	dec bc			;061e   ; uno menos
-	ld a,b			;061f   ; a cero?
-	or c			;0620   ; a cero?
-	jr nz,limpia_plano_1		;0621   ; no: sigue en limpia_plano
-	ret			;0623   ; vuelve
+	ld (hl),a			;061c   ; lo guarda en por que lados se puede salir de cada pantalla
+	inc hl			;061d   ; HL al byte siguiente de por que lados se puede salir de cada
+	dec bc			;061e   ; BC, una vuelta menos
+	ld a,b			;061f   ; queda algo en BC?
+	or c			;0620   ; cero si los dos bytes de BC lo son
+	jr nz,limpia_plano_1		;0621   ; no: atras, a 0x0619: sin los bits 6 y 7
+	ret			;0623   ; fin de limpia_plano
 pantallas_distintas:		; Pasa el destino a numero de pantalla
-	srl h		;0624   ; entre 16
-	srl h		;0626   ; entre 16
-	srl h		;0628   ; entre 16
-	srl h		;062a   ; entre 16
-	srl l		;062c   ; entre 16
-	srl l		;062e   ; entre 16
-	srl l		;0630   ; entre 16
-	srl l		;0632   ; entre 16
+	srl h		;0624   ; Y entre 16: la fila de la pantalla
+	srl h		;0626   ; Y entre 16: la fila de la pantalla
+	srl h		;0628   ; Y entre 16: la fila de la pantalla
+	srl h		;062a   ; Y entre 16: la fila de la pantalla
+	srl l		;062c   ; X entre 16: la columna de la pantalla
+	srl l		;062e   ; X entre 16: la columna de la pantalla
+	srl l		;0630   ; X entre 16: la columna de la pantalla
+	srl l		;0632   ; X entre 16: la columna de la pantalla
 camino_de_pantallas:		; Busca por pantallas y sale por el lado que toca
 	ld (022f3h),hl		;0634   ; guarda la casilla de destino
 	call su_pantalla		;0637   ; en HL, la pantalla en la que esta
@@ -577,26 +577,26 @@ camino_de_pantallas:		; Busca por pantallas y sale por el lado que toca
 	call busca_por_pantallas		;063d   ; lo mismo, por el plano de pantallas
 	call limpia_plano		;0640   ; quita del plano las marcas de la busqueda
 	ld a,(022f7h)		;0643   ; como ha acabado la busqueda del camino
-	and a			;0646   ; es cero?
-	ret z			;0647   ; si es, vuelve
+	and a			;0646   ; es cero? (como ha acabado la busqueda del camino)
+	ret z			;0647   ; sale de camino_de_pantallas si es cero: como ha acabado la busqueda del camino
 	ld a,(03b62h)		;0648   ; de que lado ha llegado la busqueda
-	add a,a			;064b   ; x 4
-	add a,a			;064c   ; x 4
+	add a,a			;064b   ; x 4: de que lado ha llegado la busqueda
+	add a,a			;064c   ; x 4: de que lado ha llegado la busqueda
 	ld hl,007fah		;064d   ; por que borde hay que salir
-	add a,l			;0650   ; HL + A
-	ld l,a			;0651   ; HL + A
-	adc a,h			;0652   ; HL + A
-	sub l			;0653   ; HL + A
-	ld h,a			;0654   ; HL + A
-	ld e,(hl)			;0655   ; de la tabla, byte bajo
-	inc hl			;0656   ; avanza en la tabla
-	ld d,(hl)			;0657   ; de la tabla, byte alto
+	add a,l			;0650   ; HL + A, sin tocar otros registros: por cada lado
+	ld l,a			;0651   ; L, ya sumado
+	adc a,h			;0652   ; el acarreo pasa a H
+	sub l			;0653   ; sin contar L dos veces
+	ld h,a			;0654   ; H, ya sumado: HL listo
+	ld e,(hl)			;0655   ; E, byte bajo de la direccion leida
+	inc hl			;0656   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;0657   ; D, byte alto: deja en la lista un solo destino
 	ld (0066bh),de		;0658   ; lo escribe dentro de la instruccion de 0x066A
-	inc hl			;065c   ; avanza en la tabla
+	inc hl			;065c   ; HL al byte siguiente, que es el que toca
 	call un_solo_sitio		;065d   ; deja en la lista un solo destino
-	ld e,(hl)			;0660   ; de la tabla, byte bajo
-	inc hl			;0661   ; avanza en la tabla
-	ld d,(hl)			;0662   ; de la tabla, byte alto
+	ld e,(hl)			;0660   ; E, byte bajo: la casilla de salida
+	inc hl			;0661   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;0662   ; D, byte alto: la casilla de salida
 	ld (022f5h),de		;0663   ; guarda la casilla de salida
 	call rejilla_del_personaje		;0667   ; monta aparte la rejilla de la pantalla del personaje
 	call 00000h		;066a   ; BIOS CHKRAM - Tests RAM and sets RAM slot for the system  [alias: STARTUP, RESET, BOOT] | marca el borde de la rejilla: 0x08C9 o parecida
@@ -616,15 +616,15 @@ camino_hasta_casilla:		; Busca por casillas hasta una casilla
 mira_resultado:		; Si no hay camino, prueba con el sitio siguiente
 	ld (03db5h),hl		;068d   ; guarda donde acaba el camino
 	ld a,(022f7h)		;0690   ; como ha acabado la busqueda del camino
-	and a			;0693   ; es cero?
+	and a			;0693   ; es cero? (como ha acabado la busqueda del camino)
 	jr nz,camino_hecho		;0694   ; no: lo encontro
 	ld ix,(00113h)		;0696   ; por que sitio de la lista va
-	inc ix		;069a   ; el siguiente
-	inc ix		;069c   ; el siguiente
-	inc ix		;069e   ; el siguiente
+	inc ix		;069a   ; IX al byte siguiente: por que sitio de la lista va
+	inc ix		;069c   ; IX al byte siguiente: por que sitio de la lista va
+	inc ix		;069e   ; IX al byte siguiente: por que sitio de la lista va
 	ld (00113h),ix		;06a0   ; guarda por que sitio de la lista va
 	ld a,(ix+000h)		;06a4   ; X del sitio
-	cp 0ffh		;06a7   ; 0xFF: se acaba la lista
+	cp 0ffh		;06a7   ; es 0xFF? (X del sitio)
 	jr z,deja_rejilla		;06a9   ; si: vuelve a la rejilla de la pantalla que se ve
 	call limpia_marcas		;06ab   ; quita de la rejilla las marcas de la busqueda
 	ld l,(ix+000h)		;06ae   ; X del sitio
@@ -637,19 +637,19 @@ mira_resultado:		; Si no hay camino, prueba con el sitio siguiente
 	ld a,(iy+003h)		;06be   ; Y
 	xor h			;06c1   ; cambia la Y?
 	or c			;06c2   ; o las dos
-	push af			;06c3   ; lo aparta
+	push af			;06c3   ; guarda A y banderas mientras llama a mira_hacia
 	call z,mira_hacia		;06c4   ; ya ha llegado
-	pop af			;06c7   ; lo recupera
+	pop af			;06c7   ; A y banderas otra vez: como ha acabado la busqueda del camino
 	jr z,deja_rejilla		;06c8   ; si: vuelve a la rejilla de la pantalla que se ve
-	xor a			;06ca   ; cero
+	xor a			;06ca   ; A a cero, para como ha acabado la busqueda del camino
 	ld (022f7h),a		;06cb   ; guarda como ha acabado la busqueda del camino
 	call dentro_de_rejilla		;06ce   ; resta la esquina
 	ld (022f5h),hl		;06d1   ; guarda la casilla de salida
 	jr camino_hasta_casilla		;06d4   ; busca por casillas hasta una casilla
 deja_rejilla:		; Vuelve a la rejilla de la pantalla que se ve
 	call rejilla_de_la_camara		;06d6   ; la rejilla de alturas de siempre, la de la pantalla que se ve
-	and a			;06d9   ; es cero?
-	ret			;06da   ; vuelve
+	and a			;06d9   ; sale sin acarreo, y con Z si A es cero
+	ret			;06da   ; sale con Z si A es cero, y sin acarreo de deja_rejilla
 camino_hecho:		; Lo encontro: lo pasa a ordenes
 	ld a,001h		;06db   ; una busqueda por vuelta, que cuesta mucho
 	ld (022eah),a		;06dd   ; guarda ya se ha buscado un camino en esta vuelta
@@ -658,14 +658,14 @@ camino_hecho:		; Lo encontro: lo pasa a ordenes
 rejilla_de_la_camara:		; La rejilla de alturas de siempre, la de la pantalla que se ve
 	ld hl,07480h		;06e6   ; la rejilla de la pantalla que se ve
 	ld (022cbh),hl		;06e9   ; guarda la rejilla de alturas en uso, de 24 x 24
-	push iy		;06ec   ; lo aparta
+	push iy		;06ec   ; guarda IY mientras llama a esquina_de_rejilla
 	ld iy,022b4h		;06ee   ; la ficha de la camara
 	call esquina_de_rejilla		;06f2   ; la esquina de la rejilla
 	ld a,(iy+004h)		;06f5   ; altura
 	ld (022fbh),a		;06f8   ; guarda la altura de la planta que se ve
-	pop iy		;06fb   ; lo recupera
-	scf			;06fd   ; acarreo: asi avisa a quien llama
-	ret			;06fe   ; vuelve
+	pop iy		;06fb   ; IY otra vez, como en 0x06EC
+	scf			;06fd   ; acarreo: rejilla_de_la_camara dice que no
+	ret			;06fe   ; sale con acarreo de rejilla_de_la_camara
 esquina_de_rejilla:		; La esquina de la rejilla: la pantalla y cuatro casillas mas
 	ld a,(iy+002h)		;06ff   ; X
 	and 0f0h		;0702   ; el principio de la pantalla
@@ -679,20 +679,20 @@ esquina_de_rejilla:		; La esquina de la rejilla: la pantalla y cuatro casillas m
 	call planta		;0716   ; en B, la altura a la que empieza su planta
 	ld a,b			;0719   ; la planta
 	ld (022fbh),a		;071a   ; guarda la altura de la planta que se ve
-	ret			;071d   ; vuelve
+	ret			;071d   ; fin de esquina_de_rejilla
 limpia_marcas:		; Quita de la rejilla las marcas de la busqueda
 	ld bc,00240h		;071e   ; 24 x 24
 	ld hl,(022cbh)		;0721   ; la rejilla de alturas en uso, de 24 x 24
 limpia_marcas_1:
-	ld a,(hl)			;0724   ; lo lee de HL
+	ld a,(hl)			;0724   ; lee la rejilla de alturas en uso, de 24 x 24
 	and 03fh		;0725   ; sin los bits 6 y 7
-	ld (hl),a			;0727   ; lo escribe en HL
-	inc hl			;0728   ; avanza en la tabla
-	dec bc			;0729   ; uno menos
-	ld a,b			;072a   ; a cero?
-	or c			;072b   ; a cero?
-	jr nz,limpia_marcas_1		;072c   ; no: sigue en limpia_marcas
-	ret			;072e   ; vuelve
+	ld (hl),a			;0727   ; lo guarda en la rejilla de alturas en uso, de 24 x 24
+	inc hl			;0728   ; HL al byte siguiente de la rejilla de alturas en uso, de 24 x 24
+	dec bc			;0729   ; BC, una vuelta menos
+	ld a,b			;072a   ; queda algo en BC?
+	or c			;072b   ; cero si los dos bytes de BC lo son
+	jr nz,limpia_marcas_1		;072c   ; no: atras, a 0x0724: sin los bits 6 y 7
+	ret			;072e   ; fin de limpia_marcas
 rejilla_del_personaje:		; Monta aparte la rejilla de la pantalla del personaje
 	ld de,0c6f4h		;072f   ; la rejilla aparte, para no estropear la otra
 	ld (022cbh),de		;0732   ; guarda la rejilla de alturas en uso, de 24 x 24
@@ -707,7 +707,7 @@ rejilla_del_personaje:		; Monta aparte la rejilla de la pantalla del personaje
 	call pantalla_vecina		;074b   ; con acarreo si las dos coordenadas son de pantallas vecinas
 	ld c,a			;074e   ; y en Y
 	jr nc,pone_la_camara		;074f   ; no: mira si la pantalla que se ve esta al lado
-	push bc			;0751   ; lo aparta
+	push bc			;0751   ; guarda BC mientras llama a planta
 	ld a,(iy+004h)		;0752   ; altura
 	call planta		;0755   ; en B, la altura a la que empieza su planta
 	ld c,b			;0758   ; la planta de este
@@ -715,63 +715,63 @@ rejilla_del_personaje:		; Monta aparte la rejilla de la pantalla del personaje
 	call planta		;075c   ; en B, la altura a la que empieza su planta
 	ld a,b			;075f   ; la de Guillermo
 	cp c			;0760   ; la misma?
-	pop bc			;0761   ; lo recupera
+	pop bc			;0761   ; BC otra vez: X de la pantalla que se ve
 	jr z,pone_obstaculos		;0762   ; si: pone en esa rejilla a los personajes y las puertas
 pone_la_camara:		; Mira si la pantalla que se ve esta al lado
 	ld a,(022b6h)		;0764   ; X de la pantalla que se ve
 	ld c,(iy+002h)		;0767   ; X
 	call pantalla_vecina		;076a   ; con acarreo si las dos coordenadas son de pantallas vecinas
 	ld b,a			;076d   ; esta al lado en X
-	ret nc			;076e   ; si pasa, vuelve
+	ret nc			;076e   ; sale de pone_la_camara si no hay acarreo: con acarreo si las dos coordenadas son
 	ld a,(022b7h)		;076f   ; Y de la pantalla que se ve
 	ld c,(iy+003h)		;0772   ; Y
 	call pantalla_vecina		;0775   ; con acarreo si las dos coordenadas son de pantallas vecinas
 	ld c,a			;0778   ; y en Y
-	ret nc			;0779   ; si pasa, vuelve
-	push bc			;077a   ; lo aparta
+	ret nc			;0779   ; sale de pone_la_camara si no hay acarreo: con acarreo si las dos coordenadas son
+	push bc			;077a   ; guarda BC mientras llama a planta
 	ld a,(iy+004h)		;077b   ; altura
 	call planta		;077e   ; en B, la altura a la que empieza su planta
 	ld a,(022b8h)		;0781   ; planta que se ve
 	cp b			;0784   ; la misma planta?
-	pop bc			;0785   ; lo recupera
-	ret nz			;0786   ; si no es, vuelve
+	pop bc			;0785   ; BC otra vez: la tabla de personajes, sin Guillermo
+	ret nz			;0786   ; sale de pone_la_camara si no es cero: planta que se ve
 pone_obstaculos:		; Pone en esa rejilla a los personajes y las puertas
 	ld (007a0h),iy		;0787   ; lo escribe dentro de la instruccion de 0x079F
 	ld hl,02114h		;078b   ; la tabla de personajes, sin Guillermo
 	ld a,b			;078e   ; la distancia en X, mas uno
 	cp 001h		;078f   ; misma columna?
 	ld b,005h		;0791   ; 5 vueltas
-	jr nz,pone_obstaculos_1		;0793   ; no: sigue en pone_obstaculos
+	jr nz,pone_obstaculos_1		;0793   ; no: adelante, a 0x079E: 0
 	ld a,c			;0795   ; la distancia en Y, mas uno
 	cp 001h		;0796   ; misma fila?
-	jr nz,pone_obstaculos_1		;0798   ; no: sigue en pone_obstaculos
+	jr nz,pone_obstaculos_1		;0798   ; no: adelante, a 0x079E: 0
 	ld hl,0210ah		;079a   ; la tabla con Guillermo
 	inc b			;079d   ; uno mas
 pone_obstaculos_1:
-	push bc			;079e   ; lo aparta
-	ld bc,00000h		;079f   ; el numero lo pone el programa sobre la marcha
-	ld e,(hl)			;07a2   ; de la tabla, byte bajo
-	inc hl			;07a3   ; avanza en la tabla
-	ld d,(hl)			;07a4   ; de la tabla, byte alto
-	inc hl			;07a5   ; avanza en la tabla
+	push bc			;079e   ; guarda BC mientras llama a pon_en_el_suelo
+	ld bc,00000h		;079f   ; 0, para comparar con quien es; se escribe aqui el que busca
+	ld e,(hl)			;07a2   ; E, byte bajo de la tabla con Guillermo
+	inc hl			;07a3   ; HL al byte siguiente de la tabla con Guillermo
+	ld d,(hl)			;07a4   ; D, byte alto de la tabla con Guillermo
+	inc hl			;07a5   ; HL al byte siguiente de la tabla con Guillermo
 	ld a,d			;07a6   ; byte alto
 	xor b			;07a7   ; es el mismo?
-	jr nz,pone_obstaculos_2		;07a8   ; no: sigue en pone_obstaculos
+	jr nz,pone_obstaculos_2		;07a8   ; no: adelante, a 0x07AE: 0x10: marca de personaje
 	ld a,e			;07aa   ; y byte bajo
 	xor c			;07ab   ; es el mismo?
-	jr z,pone_obstaculos_3		;07ac   ; si: sigue en pone_obstaculos
+	jr z,pone_obstaculos_3		;07ac   ; si: adelante, a 0x07B8: ocho bytes hasta la fila siguiente
 pone_obstaculos_2:
-	push hl			;07ae   ; lo aparta
-	push de			;07af   ; lo aparta
-	pop iy		;07b0   ; lo recupera
+	push hl			;07ae   ; guarda HL mientras llama a pon_en_el_suelo
+	push de			;07af   ; DE pasa a IY
+	pop iy		;07b0   ; y ya esta en IY
 	ld c,010h		;07b2   ; 0x10: marca de personaje
 	call pon_en_el_suelo		;07b4   ; escribe C en las cuatro casillas que ocupa
-	pop hl			;07b7   ; lo recupera
+	pop hl			;07b7   ; HL otra vez: ocho bytes hasta la fila siguiente
 pone_obstaculos_3:
-	ld bc,00008h		;07b8   ; rst 8
+	ld bc,00008h		;07b8   ; ocho bytes hasta la fila siguiente de la tabla
 	add hl,bc			;07bb   ; la fila siguiente de la tabla
-	pop bc			;07bc   ; lo recupera
-	djnz pone_obstaculos_1		;07bd   ; y asi hasta acabar
+	pop bc			;07bc   ; BC otra vez: las puertas
+	djnz pone_obstaculos_1		;07bd   ; repite desde 0x079E, B vueltas: 0
 	ld iy,02525h		;07bf   ; las puertas
 	ld de,00005h		;07c3   ; cinco bytes por puerta
 pone_obstaculos_4:
@@ -779,27 +779,27 @@ pone_obstaculos_4:
 	bit 6,(iy+001h)		;07c8   ; mira el bit 6: giro del dibujo y permisos
 	call nz,levanta_puerta		;07cc   ; pone en el suelo la altura de la puerta, para que no se pase
 	ld de,00005h		;07cf   ; cinco bytes por puerta
-	add iy,de		;07d2   ; la ficha siguiente
+	add iy,de		;07d2   ; IY, 5 mas: a lo que sigue
 	ld a,(iy+000h)		;07d4   ; estado: bit 7, lo lleva alguien
-	cp 0ffh		;07d7   ; 0xFF: se acaba la lista
-	jr nz,pone_obstaculos_4		;07d9   ; no: sigue en pone_obstaculos
+	cp 0ffh		;07d7   ; es 0xFF? (estado: bit 7, lo lleva alguien)
+	jr nz,pone_obstaculos_4		;07d9   ; no: atras, a 0x07C6: 15: una puerta cerrada no se pasa
 	ld iy,(007a0h)		;07db   ; el que estaba buscando
 	ld c,000h		;07df   ; 0: el no se estorba
 	call pon_en_el_suelo		;07e1   ; escribe C en las cuatro casillas que ocupa
-	ret			;07e4   ; vuelve
+	ret			;07e4   ; fin de pone_obstaculos
 pantalla_vecina:		; Con acarreo si las dos coordenadas son de pantallas vecinas
-	srl c		;07e5   ; entre 16
-	srl c		;07e7   ; entre 16
-	srl c		;07e9   ; entre 16
-	srl c		;07eb   ; entre 16
-	srl a		;07ed   ; entre 16
-	srl a		;07ef   ; entre 16
-	srl a		;07f1   ; entre 16
-	srl a		;07f3   ; entre 16
+	srl c		;07e5   ; la pantalla del que busca: entre 16
+	srl c		;07e7   ; la pantalla del que busca: entre 16
+	srl c		;07e9   ; la pantalla del que busca: entre 16
+	srl c		;07eb   ; la pantalla del que busca: entre 16
+	srl a		;07ed   ; la pantalla del otro: entre 16
+	srl a		;07ef   ; la pantalla del otro: entre 16
+	srl a		;07f1   ; la pantalla del otro: entre 16
+	srl a		;07f3   ; la pantalla del otro: entre 16
 	sub c			;07f5   ; la distancia entre pantallas
 	inc a			;07f6   ; mas uno
 	cp 003h		;07f7   ; 0, 1 o 2: la misma o la de al lado
-	ret			;07f9   ; vuelve
+	ret			;07f9   ; sale con las banderas de esa comparacion de pantalla_vecina
 
 ; ----------------------------------------------------------------------
 ; DATOS bordes_de_meta: Por cada lado: que borde se marca y desde donde se
@@ -824,8 +824,8 @@ marca_borde:		; Marca dieciseis celdas seguidas como meta
 marca_celda:		; Una celda
 	set 6,(hl)		;0816   ; el bit 6: es la meta
 	add hl,de			;0818   ; la siguiente
-	djnz marca_celda		;0819   ; y asi hasta acabar
-	ret			;081b   ; vuelve
+	djnz marca_celda		;0819   ; repite desde 0x0816, 16 vueltas: el bit 6: es la meta
+	ret			;081b   ; fin de marca_celda
 marca_derecha:		; La meta es el borde de la derecha
 	ld bc,00074h		;081c   ; la columna 20 de la fila 4
 marca_columna:		; Una columna de dieciseis celdas
@@ -842,33 +842,33 @@ celda_del_suelo:		; En IX, la celda de la rejilla donde esta; acarreo si cae fue
 	call planta		;0831   ; en B, la altura a la que empieza su planta
 	ld a,(022fbh)		;0834   ; la altura de la planta que se ve
 	cp b			;0837   ; la misma planta?
-	scf			;0838   ; acarreo: asi avisa a quien llama
-	ret nz			;0839   ; si no es, vuelve
+	scf			;0838   ; acarreo: celda_del_suelo dice que no
+	ret nz			;0839   ; sale de celda_del_suelo si no es cero: la altura de la planta que se ve
 	ld l,(iy+002h)		;083a   ; X
 	ld h,(iy+003h)		;083d   ; Y
 	call dentro_de_rejilla		;0840   ; resta la esquina
-	ret c			;0843   ; si no llega, vuelve
+	ret c			;0843   ; sale de celda_del_suelo si dentro_de_rejilla vuelve con C
 celda_de_hl:		; En IX, la celda de la columna L y la fila H
 	ld a,l			;0844   ; la columna
 	ld l,h			;0845   ; la fila
 	ld h,000h		;0846   ; en 16 bits
-	add hl,hl			;0848   ; x 8
-	add hl,hl			;0849   ; x 8
-	add hl,hl			;084a   ; x 8
-	ld d,h			;084b   ; x 8
+	add hl,hl			;0848   ; x 8: en 16 bits
+	add hl,hl			;0849   ; x 8: en 16 bits
+	add hl,hl			;084a   ; x 8: en 16 bits
+	ld d,h			;084b   ; lo que ocupan ocho casillas de cada fila
 	add a,l			;084c   ; la columna
 	ld e,a			;084d   ; x 8 mas la columna
-	add hl,hl			;084e   ; x 2
+	add hl,hl			;084e   ; x 2: x 8 mas la columna
 	add hl,de			;084f   ; x 24 mas la columna
 	ld ix,(022cbh)		;0850   ; la rejilla de alturas en uso, de 24 x 24
-	ex de,hl			;0854   ; cambia DE por HL
-	add ix,de		;0855   ; la ficha siguiente
-	and a			;0857   ; es cero?
-	ret			;0858   ; vuelve
+	ex de,hl			;0854   ; HL pasa a DE: la rejilla de alturas en uso, de 24 x 24
+	add ix,de		;0855   ; IX + DE
+	and a			;0857   ; sale sin acarreo, y con Z si A es cero
+	ret			;0858   ; sale con Z si A es cero, y sin acarreo de celda_de_hl
 mete_ordenes:		; Mete en su lista B bits de HL: las ordenes de andar van de bit en bit
 	ld a,(iy+009h)		;0859   ; ordenes ya sacadas del byte
 	cp 008h		;085c   ; lleno?
-	jr nz,mete_ordenes_1		;085e   ; no: sigue en mete_ordenes
+	jr nz,mete_ordenes_1		;085e   ; no: adelante, a 0x0877: el bit de mas a la izquierda, al acarreo
 	ld (iy+009h),000h		;0860   ; ordenes ya sacadas del byte
 	ld a,(iy+00bh)		;0864   ; por que byte de ordenes va
 	add a,(iy+00ch)		;0867   ; sus ordenes
@@ -878,14 +878,14 @@ mete_ordenes:		; Mete en su lista B bits de HL: las ordenes de andar van de bit 
 	ld d,a			;086f   ; con el acarreo
 	inc (iy+00bh)		;0870   ; por que byte de ordenes va
 	ld a,(iy+00ah)		;0873   ; byte de ordenes en curso
-	ld (de),a			;0876   ; lo escribe en DE
+	ld (de),a			;0876   ; lo guarda donde apunta DE: byte de ordenes en curso
 mete_ordenes_1:
-	add hl,hl			;0877   ; x 2
+	add hl,hl			;0877   ; el bit de mas a la izquierda, al acarreo
 	rl (iy+00ah)		;0878   ; 2 byte de ordenes en curso
 	inc (iy+009h)		;087c   ; ordenes ya sacadas del byte
 	dec b			;087f   ; un bit menos
 	jr nz,mete_ordenes		;0880   ; no: mete en su lista B bits de HL
-	ret			;0882   ; vuelve
+	ret			;0882   ; fin de mete_ordenes
 
 ; ----------------------------------------------------------------------
 ; =====  Las puertas y los objetos  =====
@@ -895,9 +895,9 @@ pinta_un_objeto:		; Coloca el dibujo de un solo objeto
 	ld (l08d4h),a		;0885   ; lo escribe dentro de la instruccion de 0x08D4
 	ld hl,coloca_objeto		;0888   ; como se coloca un objeto
 	call coloca_dibujos		;088b   ; recorre la tabla de IY y coloca cada dibujo
-	xor a			;088e   ; cero
+	xor a			;088e   ; cero, que es un nop: la rutina sigue con todos
 	ld (l08d4h),a		;088f   ; lo escribe dentro de la instruccion de 0x08D4
-	ret			;0892   ; vuelve
+	ret			;0892   ; fin de pinta_un_objeto
 pinta_objetos:		; Coloca los dibujos de los objetos
 	ld hl,coloca_objeto		;0893   ; como se coloca un objeto
 	ld ix,0245ch		;0896   ; los dibujos de los objetos
@@ -911,65 +911,65 @@ coloca_dibujos:		; Recorre la tabla de IY y coloca cada dibujo
 	ld (008bah),hl		;08ab   ; lo escribe dentro de la instruccion de 0x08B9
 coloca_dibujos_1:
 	ld a,(iy+000h)		;08ae   ; estado: bit 7, lo lleva alguien
-	cp 0ffh		;08b1   ; 0xFF: se acaba la lista
-	ret z			;08b3   ; si es, vuelve
+	cp 0ffh		;08b1   ; es 0xFF? (estado: bit 7, lo lleva alguien)
+	ret z			;08b3   ; sale de coloca_dibujos si es igual (estado: bit 7, lo lleva alguien)
 	call si_se_ve		;08b4   ; mira si cae en la pantalla que se ve
-	push ix		;08b7   ; lo aparta
+	push ix		;08b7   ; guarda IX mientras llama a dibuja_puerta
 	call nc,dibuja_puerta		;08b9   ; el dibujo de una puerta segun su giro
-	pop ix		;08bc   ; lo recupera
+	pop ix		;08bc   ; IX otra vez: columna
 	ld a,(ix+001h)		;08be   ; columna
 	ld (ix+003h),a		;08c1   ; columna de antes
 	ld a,(ix+002h)		;08c4   ; linea
 	ld (ix+004h),a		;08c7   ; linea de antes
 	ld bc,00005h		;08ca   ; cinco bytes por ficha
-	add iy,bc		;08cd   ; la ficha siguiente
+	add iy,bc		;08cd   ; IY, 5 mas: a lo que sigue
 	ld bc,00014h		;08cf   ; veinte bytes por dibujo
-	add ix,bc		;08d2   ; la ficha siguiente
+	add ix,bc		;08d2   ; IX, 20 mas: a lo que sigue
 L_08D4:
 	nop			;08d4   ; aqui pone el ret para hacer uno solo
-	jr coloca_dibujos_1		;08d5   ; sigue en coloca_dibujos
+	jr coloca_dibujos_1		;08d5   ; atras, a 0x08AE: estado: bit 7, lo lleva alguien
 abre_puertas:		; Abre y cierra las puertas segun quien tengan delante
 	ld ix,023d0h		;08d7   ; los dibujos de las puertas
 	ld iy,02525h		;08db   ; las puertas
-	xor a			;08df   ; cero
+	xor a			;08df   ; A a cero, para si hay que voltear los dibujos de las puertas
 	ld (022f0h),a		;08e0   ; guarda si hay que voltear los dibujos de las puertas
 abre_puertas_1:
 	ld a,(iy+000h)		;08e3   ; estado: bit 7, lo lleva alguien
-	cp 0ffh		;08e6   ; 0xFF: se acaba la lista
-	ret z			;08e8   ; si es, vuelve
-	xor a			;08e9   ; cero
+	cp 0ffh		;08e6   ; es 0xFF? (estado: bit 7, lo lleva alguien)
+	ret z			;08e8   ; sale de abre_puertas si es igual (estado: bit 7, lo lleva alguien)
+	xor a			;08e9   ; cero, que es un nop: sin repintar, de momento
 	ld (0096fh),a		;08ea   ; lo escribe dentro de la instruccion de 0x096E
-	push ix		;08ed   ; lo aparta
+	push ix		;08ed   ; guarda IX mientras llama a mira_puerta
 	call mira_puerta		;08ef   ; abre si llega quien tiene permiso, y cierra cuando se va
-	pop ix		;08f2   ; lo recupera
+	pop ix		;08f2   ; IX otra vez: mira si cae en la pantalla que se ve
 	call si_se_ve		;08f4   ; mira si cae en la pantalla que se ve
-	push ix		;08f7   ; lo aparta
+	push ix		;08f7   ; guarda IX mientras llama a dibuja_puerta
 	call nc,dibuja_puerta		;08f9   ; el dibujo de una puerta segun su giro
-	pop ix		;08fc   ; lo recupera
+	pop ix		;08fc   ; IX otra vez: no 0: hay pantalla nueva
 	ld a,(022f9h)		;08fe   ; no 0: hay pantalla nueva
-	and a			;0901   ; es cero?
-	jr nz,abre_puertas_2		;0902   ; no: sigue en abre_puertas
+	and a			;0901   ; es cero? (no 0: hay pantalla nueva)
+	jr nz,abre_puertas_2		;0902   ; no: adelante, a 0x091F: cinco bytes por puerta
 	ld a,(ix+000h)		;0904   ; estado del dibujo
 	cp 0feh		;0907   ; 0xFE: no se ve
-	jr z,abre_puertas_2		;0909   ; si: sigue en abre_puertas
+	jr z,abre_puertas_2		;0909   ; si: adelante, a 0x091F: cinco bytes por puerta
 	bit 7,a		;090b   ; hay que repintarla?
-	jr z,abre_puertas_2		;090d   ; si: sigue en abre_puertas
-	push ix		;090f   ; lo aparta
+	jr z,abre_puertas_2		;090d   ; si: adelante, a 0x091F: cinco bytes por puerta
+	push ix		;090f   ; guarda IX mientras llama a s_puerta_cierra y s_puerta_abre
 	bit 6,(iy+001h)		;0911   ; mira el bit 6: giro del dibujo y permisos
-	push af			;0915   ; lo aparta
+	push af			;0915   ; guarda A y banderas mientras llama a s_puerta_cierra
 	call nz,s_puerta_cierra		;0916   ; el sonido de la otra puerta
-	pop af			;0919   ; lo recupera
+	pop af			;0919   ; A y banderas otra vez: el sonido de una puerta
 	call z,s_puerta_abre		;091a   ; el sonido de una puerta
-	pop ix		;091d   ; lo recupera
+	pop ix		;091d   ; IX otra vez: cinco bytes por puerta
 abre_puertas_2:
 	ld bc,00005h		;091f   ; cinco bytes por puerta
-	add iy,bc		;0922   ; la ficha siguiente
+	add iy,bc		;0922   ; IY, 5 mas: a lo que sigue
 	ld bc,00014h		;0924   ; veinte bytes por dibujo
-	add ix,bc		;0927   ; la ficha siguiente
-	jr abre_puertas_1		;0929   ; sigue en abre_puertas
+	add ix,bc		;0927   ; IX, 20 mas: a lo que sigue
+	jr abre_puertas_1		;0929   ; atras, a 0x08E3: estado: bit 7, lo lleva alguien
 coloca_objeto:		; Coloca un objeto en su sitio, si no lo lleva nadie
 	bit 7,(iy+000h)		;092b   ; mira el bit 7: estado: bit 7, lo lleva alguien
-	ret nz			;092f   ; si no es, vuelve
+	ret nz			;092f   ; sale de coloca_objeto si no es cero: mira el bit 7: estado: bit 7, lo lleva alguien
 	set 7,c		;0930   ; que se repinte
 	ld (ix+000h),c		;0932   ; estado del dibujo
 	ld a,h			;0935   ; la linea
@@ -978,37 +978,37 @@ coloca_objeto:		; Coloca un objeto en su sitio, si no lo lleva nadie
 	ld a,l			;093b   ; la columna
 	sub 002h		;093c   ; dos mas a la izquierda
 	ld (ix+001h),a		;093e   ; columna
-	ret			;0941   ; vuelve
+	ret			;0941   ; fin de coloca_objeto
 dibuja_puerta:		; El dibujo de una puerta segun su giro
-	ex de,hl			;0942   ; cambia DE por HL
+	ex de,hl			;0942   ; HL pasa a DE, y al reves
 	call guarda_anterior		;0943   ; la posicion y el tamanio pasan a ser los de antes
-	push bc			;0946   ; lo aparta
+	push bc			;0946   ; guarda BC mientras llama a ajuste_puerta y gira
 	call ajuste_puerta		;0947   ; cuanto se mueve el dibujo segun el giro
 	ld hl,0011dh		;094a   ; ajustes del dibujo por orientacion
 	ld a,(iy+000h)		;094d   ; estado: bit 7, lo lleva alguien
 	and 003h		;0950   ; hacia donde mira
 	call gira		;0952   ; pasa la orientacion del plano a la de la pantalla
-	add a,a			;0955   ; x 8
-	add a,a			;0956   ; x 8
-	add a,a			;0957   ; x 8
-	call hl_mas_a		;0958   ; HL + A
-	ld a,(hl)			;095b   ; lo lee de HL
+	add a,a			;0955   ; x 8: pasa la orientacion del plano
+	add a,a			;0956   ; x 8: pasa la orientacion del plano
+	add a,a			;0957   ; x 8: pasa la orientacion del plano
+	call hl_mas_a		;0958   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;095b   ; lee el byte que toca: la columna
 	add a,e			;095c   ; la columna
 	add a,c			;095d   ; y la de la pantalla
 	ld (ix+001h),a		;095e   ; columna
-	inc hl			;0961   ; avanza en la tabla
-	ld a,(hl)			;0962   ; lo lee de HL
+	inc hl			;0961   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;0962   ; lee el byte que toca: y la linea
 	add a,d			;0963   ; y la linea
 	add a,b			;0964   ; mas lo que lleva
 	ld (ix+002h),a		;0965   ; linea
-	inc hl			;0968   ; avanza en la tabla
-	ld a,(hl)			;0969   ; lo lee de HL
-	pop bc			;096a   ; lo recupera
+	inc hl			;0968   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;0969   ; lee el byte que toca
+	pop bc			;096a   ; BC otra vez: la profundidad
 	add a,c			;096b   ; la profundidad
-	or 080h		;096c   ; el numero lo pone el programa sobre la marcha
-	or 000h		;096e   ; el numero lo pone el programa sobre la marcha
+	or 080h		;096c   ; el numero se escribe aqui desde 0x1B78
+	or 000h		;096e   ; el numero se escribe aqui desde 0x08EA y 0x0A80 y 0x0AAD: cero, que es un nop: sin repintar, de momento
 	ld (ix+000h),a		;0970   ; estado del dibujo
-	inc hl			;0973   ; avanza en la tabla
+	inc hl			;0973   ; HL al byte siguiente: si va del reves
 	ld a,(022f0h)		;0974   ; si hay que voltear los dibujos de las puertas
 	or (hl)			;0977   ; si va del reves
 	ld (022f0h),a		;0978   ; guarda si hay que voltear los dibujos de las puertas
@@ -1019,30 +1019,30 @@ dibuja_puerta:		; El dibujo de una puerta segun su giro
 	ld a,00fh		;0987   ; 15: cerrada
 levanta_puerta:		; Pone en el suelo la altura de la puerta, para que no se pase
 	call celda_de_puerta		;0989   ; la celda de la puerta y hacia donde se extiende
-	ret c			;098c   ; si no llega, vuelve
-	ex af,af'			;098d   ; los otros A y banderas
+	ret c			;098c   ; sale de levanta_puerta si celda_de_puerta vuelve con C
+	ex af,af'			;098d   ; guarda A en el otro juego: estado del dibujo
 	ld (ix+000h),a		;098e   ; estado del dibujo
-	add ix,bc		;0991   ; la ficha siguiente
+	add ix,bc		;0991   ; IX + BC
 	ld (ix+000h),a		;0993   ; estado del dibujo
-	add ix,bc		;0996   ; la ficha siguiente
+	add ix,bc		;0996   ; IX + BC
 	ld (ix+000h),a		;0998   ; estado del dibujo
-	ret			;099b   ; vuelve
+	ret			;099b   ; fin de levanta_puerta
 celda_de_puerta:		; La celda de la puerta y hacia donde se extiende
-	ex af,af'			;099c   ; los otros A y banderas
+	ex af,af'			;099c   ; guarda A en el otro juego: estado: bit 7, lo lleva alguien
 	ld a,(iy+000h)		;099d   ; estado: bit 7, lo lleva alguien
 	and 003h		;09a0   ; hacia donde mira
 	ld hl,009b4h		;09a2   ; hacia donde se extiende
-	add a,a			;09a5   ; x 2
-	call hl_mas_a		;09a6   ; HL + A
-	ld c,(hl)			;09a9   ; de la tabla, byte bajo
-	inc hl			;09aa   ; avanza en la tabla
-	ld b,(hl)			;09ab   ; de la tabla, byte alto
-	push de			;09ac   ; lo aparta
-	push bc			;09ad   ; lo aparta
+	add a,a			;09a5   ; x 2: hacia donde mira
+	call hl_mas_a		;09a6   ; HL + A, sin tocar otros registros: hacia donde se extiende la puerta en la rejilla
+	ld c,(hl)			;09a9   ; C, byte bajo de hacia donde se extiende la puerta
+	inc hl			;09aa   ; HL al byte siguiente de hacia donde se extiende la puerta
+	ld b,(hl)			;09ab   ; B, byte alto de hacia donde se extiende la puerta
+	push de			;09ac   ; guarda DE mientras llama a celda_del_suelo
+	push bc			;09ad   ; guarda BC mientras llama a celda_del_suelo
 	call celda_del_suelo		;09ae   ; en IX, la celda de la rejilla donde esta
-	pop bc			;09b1   ; lo recupera
-	pop de			;09b2   ; lo recupera
-	ret			;09b3   ; vuelve
+	pop bc			;09b1   ; BC otra vez, como en 0x09AD
+	pop de			;09b2   ; DE otra vez, como en 0x09AC
+	ret			;09b3   ; fin de celda_de_puerta
 
 ; ----------------------------------------------------------------------
 ; DATOS lados_de_puerta: Hacia donde se extiende la puerta en la rejilla
@@ -1060,23 +1060,23 @@ si_se_ve:		; Mira si cae en la pantalla que se ve
 	ld (02089h),a		;09be   ; lo escribe dentro de la instruccion de 0x2089
 	call prueba_si_se_ve		;09c1   ; lo calcula sin dibujar
 	ld c,a			;09c4   ; la profundidad que ha salido
-	xor a			;09c5   ; cero
+	xor a			;09c5   ; cero, que es un nop: vuelve a dibujar de verdad
 si_se_ve_1:
 	ld (02089h),a		;09c6   ; lo escribe dentro de la instruccion de 0x2089
-	ret			;09c9   ; vuelve
+	ret			;09c9   ; fin de si_se_ve
 prueba_si_se_ve:		; Lo calcula sin dibujar: si no se ve, no vuelve de aqui
 	call donde_se_dibuja		;09ca   ; de X, Y y altura a columna y linea de la pantalla
-	pop de			;09cd   ; lo recupera
+	pop de			;09cd   ; saca DE, que se guardo antes de llegar aqui
 	ld (ix+000h),0feh		;09ce   ; estado del dibujo
-	xor a			;09d2   ; cero
-	scf			;09d3   ; acarreo: asi avisa a quien llama
-	jr si_se_ve_1		;09d4   ; sigue en si_se_ve
+	xor a			;09d2   ; cero: no se ve
+	scf			;09d3   ; acarreo: prueba_si_se_ve dice que no
+	jr si_se_ve_1		;09d4   ; atras, a 0x09C6
 voltea_puertas:		; Voltea los dibujos de las puertas si hace falta
 	ld a,(022f0h)		;09d6   ; si hay que voltear los dibujos de las puertas
 	ld c,a			;09d9   ; como tienen que estar
 	ld a,(022b9h)		;09da   ; si los dibujos de las puertas estan del reves
 	xor c			;09dd   ; distinto de como estan?
-	ret z			;09de   ; si es, vuelve
+	ret z			;09de   ; si: sale de voltea_puertas
 	ld a,c			;09df   ; se apunta
 	ld (022b9h),a		;09e0   ; guarda si los dibujos de las puertas estan del reves
 	ld bc,02806h		;09e3   ; 6 bytes de ancho, 40 lineas
@@ -1086,22 +1086,22 @@ ajuste_puerta:		; Cuanto se mueve el dibujo segun el giro
 	ld hl,00a0dh		;09ec   ; ajustes de profundidad
 	ld a,003h		;09ef   ; la orientacion del plano
 	call gira		;09f1   ; pasa la orientacion del plano a la de la pantalla
-	add a,a			;09f4   ; x 4
-	add a,a			;09f5   ; x 4
-	call hl_mas_a		;09f6   ; HL + A
-	ld c,(hl)			;09f9   ; de la tabla, byte bajo
-	inc hl			;09fa   ; avanza en la tabla
-	ld b,(hl)			;09fb   ; de la tabla, byte alto
+	add a,a			;09f4   ; x 4: pasa la orientacion del plano
+	add a,a			;09f5   ; x 4: pasa la orientacion del plano
+	call hl_mas_a		;09f6   ; HL + A, sin tocar otros registros
+	ld c,(hl)			;09f9   ; C, byte bajo: profundidad en X
+	inc hl			;09fa   ; HL al byte siguiente, que es el que toca
+	ld b,(hl)			;09fb   ; B, byte alto: profundidad en X
 suma_ajuste:		; Suma el ajuste a su profundidad
-	inc hl			;09fc   ; avanza en la tabla
+	inc hl			;09fc   ; HL al byte siguiente: en X
 	ld a,(ix+012h)		;09fd   ; profundidad en X
 	add a,(hl)			;0a00   ; en X
 	ld (ix+012h),a		;0a01   ; profundidad en X
-	inc hl			;0a04   ; avanza en la tabla
+	inc hl			;0a04   ; HL al byte siguiente: en Y
 	ld a,(ix+013h)		;0a05   ; profundidad en Y
 	add a,(hl)			;0a08   ; en Y
 	ld (ix+013h),a		;0a09   ; profundidad en Y
-	ret			;0a0c   ; vuelve
+	ret			;0a0c   ; fin de suma_ajuste
 
 ; ----------------------------------------------------------------------
 ; DATOS ajuste_profundidad: Cuanto cambia la profundidad de la puerta segun el
@@ -1118,7 +1118,7 @@ DATA_ajuste_profundidad:
 mira_puerta:		; Abre si llega quien tiene permiso, y cierra cuando se va
 	ld a,(iy+001h)		;0a1d   ; giro del dibujo y permisos
 	bit 7,a		;0a20   ; no se abre nunca?
-	ret nz			;0a22   ; si no es, vuelve
+	ret nz			;0a22   ; si: sale de mira_puerta
 	ld e,(iy+002h)		;0a23   ; X
 	ld d,(iy+003h)		;0a26   ; Y
 	dec e			;0a29   ; dos casillas a cada lado
@@ -1128,7 +1128,7 @@ mira_puerta:		; Abre si llega quien tiene permiso, y cierra cuando se va
 	and 01fh		;0a2d   ; que llave necesita
 	ld c,a			;0a2f   ; se guarda
 	ld hl,03376h		;0a30   ; las puertas que se pueden abrir
-	ld a,(hl)			;0a33   ; lo lee de HL
+	ld a,(hl)			;0a33   ; lee las puertas que se pueden abrir
 	or 010h		;0a34   ; el bit 4: las que abre cualquiera
 	and c			;0a36   ; la que toca
 	ld c,a			;0a37   ; se guarda
@@ -1144,29 +1144,29 @@ mira_puerta:		; Abre si llega quien tiene permiso, y cierra cuando se va
 	inc e			;0a51   ; una casilla mas
 	inc d			;0a52   ; en los dos ejes
 mira_puerta_1:
-	ld a,(hl)			;0a53   ; lo lee de HL
-	inc hl			;0a54   ; avanza en la tabla
-	cp 0ffh		;0a55   ; 0xFF: se acaba la lista
+	ld a,(hl)			;0a53   ; lee las puertas que puede abrir Guillermo
+	inc hl			;0a54   ; HL al byte siguiente de las puertas que puede abrir Guillermo
+	cp 0ffh		;0a55   ; es 0xFF?
 	jr z,cierra_puerta		;0a57   ; si: la cierra, si no hay nadie en medio
 	and c			;0a59   ; puede abrirla este?
 	jr nz,quien_se_acerca		;0a5a   ; no: mira si esta a menos de cuatro casillas
-	inc hl			;0a5c   ; avanza en la tabla
-	inc hl			;0a5d   ; avanza en la tabla
-	jr mira_puerta_1		;0a5e   ; sigue en mira_puerta
+	inc hl			;0a5c   ; HL al byte siguiente de las puertas que puede abrir Guillermo
+	inc hl			;0a5d   ; HL al byte siguiente de las puertas que puede abrir Guillermo
+	jr mira_puerta_1		;0a5e   ; atras, a 0x0A53: puede abrirla este
 quien_se_acerca:		; Mira si esta a menos de cuatro casillas
 	call su_posicion		;0a60   ; X e Y del personaje que toca
 	sub e			;0a63   ; cerca en X?
 	cp 004h		;0a64   ; cuatro casillas
-	jr nc,mira_puerta_1		;0a66   ; no: sigue en mira_puerta
+	jr nc,mira_puerta_1		;0a66   ; no: atras, a 0x0A53: puede abrirla este
 	ld a,b			;0a68   ; la Y
 	sub d			;0a69   ; cerca?
 	cp 004h		;0a6a   ; cuatro casillas
-	jr nc,mira_puerta_1		;0a6c   ; no: sigue en mira_puerta
+	jr nc,mira_puerta_1		;0a6c   ; no: atras, a 0x0A53: puede abrirla este
 	bit 6,(iy+001h)		;0a6e   ; mira el bit 6: giro del dibujo y permisos
-	ret nz			;0a72   ; si no es, vuelve
+	ret nz			;0a72   ; sale de quien_se_acerca si no es cero: mira el bit 6: giro del dibujo y permisos
 	ld c,(iy+000h)		;0a73   ; estado: bit 7, lo lleva alguien
 	ld b,(iy+001h)		;0a76   ; giro del dibujo y permisos
-	exx			;0a79   ; los otros registros
+	exx			;0a79   ; cambia al otro juego de registros: pone el bit 6: giro del dibujo y permisos
 	set 6,(iy+001h)		;0a7a   ; pone el bit 6: giro del dibujo y permisos
 	ld a,080h		;0a7e   ; 0x80: repintar
 	ld (0096fh),a		;0a80   ; lo escribe dentro de la instruccion de 0x096E
@@ -1174,30 +1174,30 @@ quien_se_acerca:		; Mira si esta a menos de cuatro casillas
 	call levanta_puerta		;0a86   ; pone en el suelo la altura de la puerta, para que no se pase
 	dec (iy+000h)		;0a89   ; estado: bit 7, lo lleva alguien
 	bit 5,(iy+001h)		;0a8c   ; mira el bit 5: giro del dibujo y permisos
-	jr nz,quien_se_acerca_2		;0a90   ; no: sigue en quien_se_acerca
+	jr nz,quien_se_acerca_2		;0a90   ; no: adelante, a 0x0A98: la celda de la puerta y hacia donde
 quien_se_acerca_1:
 	inc (iy+000h)		;0a92   ; estado: bit 7, lo lleva alguien
 	inc (iy+000h)		;0a95   ; estado: bit 7, lo lleva alguien
 quien_se_acerca_2:
 	call celda_de_puerta		;0a98   ; la celda de la puerta y hacia donde se extiende
-	add ix,bc		;0a9b   ; la ficha siguiente
-	add ix,bc		;0a9d   ; la ficha siguiente
-	exx			;0a9f   ; los otros registros
+	add ix,bc		;0a9b   ; IX + BC
+	add ix,bc		;0a9d   ; IX + BC
+	exx			;0a9f   ; vuelve a los de antes: estado del dibujo
 	ld a,(ix+000h)		;0aa0   ; estado del dibujo
 	and 0f0h		;0aa3   ; hay alguien en medio?
-	ret z			;0aa5   ; si es, vuelve
+	ret z			;0aa5   ; no: sale de quien_se_acerca
 	ld (iy+000h),c		;0aa6   ; estado: bit 7, lo lleva alguien
 	ld (iy+001h),b		;0aa9   ; giro del dibujo y permisos
-	xor a			;0aac   ; cero
+	xor a			;0aac   ; cero, que es un nop: sin repintar
 	ld (0096fh),a		;0aad   ; lo escribe dentro de la instruccion de 0x096E
 	ld a,(iy+004h)		;0ab0   ; altura
 	jp levanta_puerta		;0ab3   ; pone en el suelo la altura de la puerta, para que no se pase
 cierra_puerta:		; La cierra, si no hay nadie en medio
 	bit 6,(iy+001h)		;0ab6   ; mira el bit 6: giro del dibujo y permisos
-	ret z			;0aba   ; si es, vuelve
+	ret z			;0aba   ; sale de cierra_puerta si es cero: mira el bit 6: giro del dibujo y permisos
 	ld c,(iy+000h)		;0abb   ; estado: bit 7, lo lleva alguien
 	ld b,(iy+001h)		;0abe   ; giro del dibujo y permisos
-	exx			;0ac1   ; los otros registros
+	exx			;0ac1   ; cambia al otro juego de registros: 0x80: repintar
 	ld a,080h		;0ac2   ; 0x80: repintar
 	ld (0096fh),a		;0ac4   ; lo escribe dentro de la instruccion de 0x096E
 	ld a,(iy+004h)		;0ac7   ; altura
@@ -1205,43 +1205,43 @@ cierra_puerta:		; La cierra, si no hay nadie en medio
 	res 6,(iy+001h)		;0acd   ; quita el bit 6: giro del dibujo y permisos
 	dec (iy+000h)		;0ad1   ; estado: bit 7, lo lleva alguien
 	bit 5,(iy+001h)		;0ad4   ; mira el bit 5: giro del dibujo y permisos
-	jr z,quien_se_acerca_2		;0ad8   ; si: sigue en quien_se_acerca
-	jr quien_se_acerca_1		;0ada   ; sigue en quien_se_acerca
+	jr z,quien_se_acerca_2		;0ad8   ; si: atras, a 0x0A98: la celda de la puerta y hacia donde
+	jr quien_se_acerca_1		;0ada   ; atras, a 0x0A92: estado: bit 7, lo lleva alguien
 cerca_y_con_llave:		; Con permiso y a menos de seis casillas
 	or (hl)			;0adc   ; los permisos de los dos
-	inc hl			;0add   ; avanza en la tabla
+	inc hl			;0add   ; HL al byte siguiente, para la proxima
 	and c			;0ade   ; le sirve la llave?
-	ret nz			;0adf   ; si no es, vuelve
+	ret nz			;0adf   ; si: sale de cerca_y_con_llave
 	call su_posicion		;0ae0   ; X e Y del personaje que toca
 	sub e			;0ae3   ; cerca en X?
 	cp 006h		;0ae4   ; seis casillas
-	ret nc			;0ae6   ; si pasa, vuelve
+	ret nc			;0ae6   ; sale de cerca_y_con_llave si es mayor o igual (seis casillas)
 	ld a,b			;0ae7   ; la Y
 	sub d			;0ae8   ; cerca?
 	cp 006h		;0ae9   ; seis casillas
-	ret			;0aeb   ; vuelve
+	ret			;0aeb   ; sale con las banderas de esa comparacion de cerca_y_con_llave
 su_posicion:		; X e Y del personaje que toca
-	ld a,(hl)			;0aec   ; lo lee de HL
-	inc hl			;0aed   ; avanza en la tabla
+	ld a,(hl)			;0aec   ; la direccion de la ficha, byte bajo
+	inc hl			;0aed   ; HL al byte siguiente: la direccion, byte alto
 	ld b,(hl)			;0aee   ; la direccion, byte alto
-	inc hl			;0aef   ; avanza en la tabla
-	push hl			;0af0   ; lo aparta
+	inc hl			;0aef   ; HL al byte siguiente, para la proxima
+	push hl			;0af0   ; guarda HL: hace falta para otra cosa (de su X)
 	ld l,a			;0af1   ; de su X
 	ld h,b			;0af2   ; en HL
-	ld a,(hl)			;0af3   ; lo lee de HL
-	inc hl			;0af4   ; avanza en la tabla
+	ld a,(hl)			;0af3   ; su X
+	inc hl			;0af4   ; HL al byte siguiente: la Y
 	ld b,(hl)			;0af5   ; la Y
-	pop hl			;0af6   ; lo recupera
-	ret			;0af7   ; vuelve
+	pop hl			;0af6   ; HL otra vez, como en 0x0AF0
+	ret			;0af7   ; fin de su_posicion
 un_solo_sitio:		; Deja en la lista un solo destino
 	ld de,00103h		;0af8   ; los sitios a los que podria ir, en fichas de tres bytes
 	ld (00113h),de		;0afb   ; guarda por que sitio de la lista va
-	inc de			;0aff   ; avanza el destino
-	inc de			;0b00   ; avanza el destino
-	inc de			;0b01   ; avanza el destino
+	inc de			;0aff   ; DE al byte siguiente de los sitios a los que podria ir
+	inc de			;0b00   ; DE al byte siguiente de los sitios a los que podria ir
+	inc de			;0b01   ; DE al byte siguiente de los sitios a los que podria ir
 	ld a,0ffh		;0b02   ; fin de la lista
-	ld (de),a			;0b04   ; lo escribe en DE
-	ret			;0b05   ; vuelve
+	ld (de),a			;0b04   ; lo guarda en los sitios a los que podria ir, en fichas de tres bytes
+	ret			;0b05   ; fin de un_solo_sitio
 
 ; ----------------------------------------------------------------------
 ; DATOS programa_en_curso: Por donde va el programa de la pantalla, y si esta
@@ -1277,46 +1277,46 @@ DATA_materiales:
 ; =====  Los decorados: cada pantalla es un programa  =====
 ; ----------------------------------------------------------------------
 hl_mas_a:		; HL + A
-	add a,l			;0bc9   ; HL + A
-	ld l,a			;0bca   ; HL + A
-	adc a,h			;0bcb   ; HL + A
-	sub l			;0bcc   ; HL + A
-	ld h,a			;0bcd   ; HL + A
-	ret			;0bce   ; vuelve
+	add a,l			;0bc9   ; HL + A, sin tocar otros registros
+	ld l,a			;0bca   ; L, ya sumado
+	adc a,h			;0bcb   ; el acarreo pasa a H
+	sub l			;0bcc   ; sin contar L dos veces
+	ld h,a			;0bcd   ; H, ya sumado: HL listo
+	ret			;0bce   ; fin de hl_mas_a
 pon_loseta:		; Pone una loseta en el fondo, con su profundidad
 	ld a,h			;0bcf   ; la fila
 	sub 008h		;0bd0   ; empieza en la 8
 	cp 014h		;0bd2   ; 20 filas de losetas
-	ret nc			;0bd4   ; si pasa, vuelve
+	ret nc			;0bd4   ; sale de pon_loseta si es mayor o igual (20 filas de losetas)
 	ld d,a			;0bd5   ; la fila, ya buena
 	ld a,l			;0bd6   ; la columna
 	sub 008h		;0bd7   ; empieza en la 8
 	cp 010h		;0bd9   ; 16 columnas
-	ret nc			;0bdb   ; si pasa, vuelve
+	ret nc			;0bdb   ; sale de pon_loseta si es mayor o igual (16 columnas)
 	ld e,a			;0bdc   ; la columna, ya buena
-	push hl			;0bdd   ; lo aparta
-	ex de,hl			;0bde   ; cambia DE por HL
+	push hl			;0bdd   ; guarda HL: se saca mas adelante, en otra parte
+	ex de,hl			;0bde   ; HL pasa a DE: la columna, ya buena
 	ld a,l			;0bdf   ; la fila
 	ld l,h			;0be0   ; en L
 	ld h,000h		;0be1   ; 16 bits
-	add hl,hl			;0be3   ; x 32
-	add hl,hl			;0be4   ; x 32
-	add hl,hl			;0be5   ; x 32
-	add hl,hl			;0be6   ; x 32
-	add hl,hl			;0be7   ; x 32
+	add hl,hl			;0be3   ; x 32: 16 bits
+	add hl,hl			;0be4   ; x 32: 16 bits
+	add hl,hl			;0be5   ; x 32: 16 bits
+	add hl,hl			;0be6   ; x 32: 16 bits
+	add hl,hl			;0be7   ; x 32: 16 bits
 	ld e,l			;0be8   ; fila x 32
 	ld d,h			;0be9   ; se guarda
-	add hl,hl			;0bea   ; x 2
+	add hl,hl			;0bea   ; x 2: se guarda
 	add hl,de			;0beb   ; fila x 96, lo que ocupa una fila
-	add a,a			;0bec   ; x 2
+	add a,a			;0bec   ; la columna, x 2
 	ld e,a			;0bed   ; la columna x 2
-	add a,a			;0bee   ; x 2
+	add a,a			;0bee   ; la columna, x 4
 	add a,e			;0bef   ; x 4 mas x 2: seis bytes por loseta
-	add a,l			;0bf0   ; HL + A
-	ld l,a			;0bf1   ; HL + A
-	adc a,h			;0bf2   ; HL + A
-	sub l			;0bf3   ; HL + A
-	ld h,a			;0bf4   ; HL + A
+	add a,l			;0bf0   ; HL + A, sin tocar otros registros
+	ld l,a			;0bf1   ; L, ya sumado
+	adc a,h			;0bf2   ; el acarreo pasa a H
+	sub l			;0bf3   ; sin contar L dos veces
+	ld h,a			;0bf4   ; H, ya sumado: HL listo
 	ld de,06d00h		;0bf5   ; el fondo
 	add hl,de			;0bf8   ; su sitio en el fondo
 	jp pon_en_capas		;0bf9   ; la loseta que habia pasa a la capa de atras
@@ -1324,50 +1324,50 @@ pon_sin_capas:		; Lo que queda puesto fuera del montaje: escribiria en otra zona
 	ld de,00780h		;0bfc   ; 1920 bytes: el fondo de atras
 	add hl,de			;0bff   ; desde el principio
 	ld (hl),c			;0c00   ; la loseta
-	pop hl			;0c01   ; lo recupera
-	ret			;0c02   ; vuelve
+	pop hl			;0c01   ; saca HL, que se guardo antes de llegar aqui
+	ret			;0c02   ; fin de pon_sin_capas
 pon_en_capas:		; La loseta que habia pasa a la capa de atras
-	push bc			;0c03   ; lo aparta
-	push hl			;0c04   ; lo aparta
-	inc hl			;0c05   ; avanza en la tabla
-	inc hl			;0c06   ; avanza en la tabla
+	push bc			;0c03   ; guarda la loseta nueva y sus tamanios
+	push hl			;0c04   ; guarda donde esta la casilla
+	inc hl			;0c05   ; HL al byte siguiente, para la proxima
+	inc hl			;0c06   ; HL al byte siguiente, para la proxima
 	ld d,h			;0c07   ; la capa de atras
 	ld e,l			;0c08   ; es donde ira la de antes
-	inc hl			;0c09   ; avanza en la tabla
-	ld c,(hl)			;0c0a   ; de la tabla, byte bajo
-	inc hl			;0c0b   ; avanza en la tabla
-	ld b,(hl)			;0c0c   ; de la tabla, byte alto
-	inc hl			;0c0d   ; avanza en la tabla
-	ld a,(hl)			;0c0e   ; lo lee de HL
-	ld (de),a			;0c0f   ; lo escribe en DE
-	inc de			;0c10   ; avanza el destino
+	inc hl			;0c09   ; HL al byte siguiente, que es el que toca
+	ld c,(hl)			;0c0a   ; C, byte bajo: la loseta que estaba delante
+	inc hl			;0c0b   ; HL al byte siguiente, que es el que toca
+	ld b,(hl)			;0c0c   ; B, byte alto: la loseta que estaba delante
+	inc hl			;0c0d   ; HL al byte siguiente: la loseta que estaba delante
+	ld a,(hl)			;0c0e   ; la loseta que estaba delante
+	ld (de),a			;0c0f   ; pasa detras
+	inc de			;0c10   ; DE al byte siguiente: la profundidad X nueva, delante
 	ld hl,01580h		;0c11   ; la profundidad de lo que se pinta
-	ld a,(hl)			;0c14   ; lo lee de HL
-	ld (de),a			;0c15   ; lo escribe en DE
+	ld a,(hl)			;0c14   ; lee la profundidad de lo que se pinta
+	ld (de),a			;0c15   ; la profundidad X nueva, delante
 	cp c			;0c16   ; va mas atras que la que se pone?
-	jr nc,pon_en_capas_1		;0c17   ; no: sigue en pon_en_capas
-	inc hl			;0c19   ; avanza en la tabla
-	ld a,(hl)			;0c1a   ; lo lee de HL
+	jr nc,pon_en_capas_1		;0c17   ; no: adelante, a 0x0C21: la profundidad Y nueva, delante
+	inc hl			;0c19   ; HL al byte siguiente de la profundidad de lo que se pinta
+	ld a,(hl)			;0c1a   ; lee la profundidad de lo que se pinta
 	dec hl			;0c1b   ; solo un byte
 	cp b			;0c1c   ; y en el otro eje
-	jr nc,pon_en_capas_1		;0c1d   ; no: sigue en pon_en_capas
+	jr nc,pon_en_capas_1		;0c1d   ; no: adelante, a 0x0C21: la profundidad Y nueva, delante
 	ld b,a			;0c1f   ; la profundidad de antes
 	ld c,(hl)			;0c20   ; en los dos ejes
 pon_en_capas_1:
-	inc hl			;0c21   ; avanza en la tabla
-	inc de			;0c22   ; avanza el destino
-	ld a,(hl)			;0c23   ; lo lee de HL
-	ld (de),a			;0c24   ; lo escribe en DE
-	inc de			;0c25   ; avanza el destino
-	pop hl			;0c26   ; lo recupera
+	inc hl			;0c21   ; HL al byte siguiente de la profundidad de lo que se pinta
+	inc de			;0c22   ; DE al byte siguiente: la profundidad Y nueva, delante
+	ld a,(hl)			;0c23   ; lee la profundidad de lo que se pinta
+	ld (de),a			;0c24   ; la profundidad Y nueva, delante
+	inc de			;0c25   ; DE al byte siguiente, para la proxima
+	pop hl			;0c26   ; HL otra vez: la profundidad X, que nunca baja
 	ld (hl),c			;0c27   ; la profundidad X, que nunca baja
-	inc hl			;0c28   ; avanza en la tabla
+	inc hl			;0c28   ; HL al byte siguiente: la Y
 	ld (hl),b			;0c29   ; la Y
-	ex de,hl			;0c2a   ; cambia DE por HL
-	pop bc			;0c2b   ; lo recupera
+	ex de,hl			;0c2a   ; HL pasa a DE: la Y
+	pop bc			;0c2b   ; BC otra vez: y la loseta nueva, delante
 	ld (hl),c			;0c2c   ; y la loseta nueva, delante
-	pop hl			;0c2d   ; lo recupera
-	ret			;0c2e   ; vuelve
+	pop hl			;0c2d   ; saca HL, que se guardo antes de llegar aqui
+	ret			;0c2e   ; fin de pon_en_capas
 
 ; ----------------------------------------------------------------------
 ; DATOS programas_1: Materiales: losetas y programas
@@ -1434,13 +1434,13 @@ DATA_programas_1:
 
 pinta_pantalla:		; Monta el decorado de la pantalla y lo ensenia
 	ld a,(00b08h)		;0f74   ; no 0: a oscuras en la biblioteca
-	and a			;0f77   ; es cero?
-	jr z,pinta_pantalla_1		;0f78   ; si: sigue en pinta_pantalla
+	and a			;0f77   ; es cero? (no 0: a oscuras en la biblioteca)
+	jr z,pinta_pantalla_1		;0f78   ; si: adelante, a 0x0F7C: vacia el fondo y llena la zona de juego
 	ld a,000h		;0f7a   ; el color de fondo: negro
 pinta_pantalla_1:
 	call borra_fondo		;0f7c   ; vacia el fondo y llena la zona de juego
 	ld ix,(00b06h)		;0f7f   ; por donde va el programa de la pantalla
-	inc ix		;0f83   ; el siguiente
+	inc ix		;0f83   ; IX al byte siguiente
 	ld hl,00c03h		;0f85   ; la rutina: la loseta que habia pasa a la capa de atras
 	ld (00bfah),hl		;0f88   ; lo escribe dentro de la instruccion de 0x0BF9
 	call banco_6		;0f8b   ; pone el banco 6 de la RAM en 0x8000, si lo hay
@@ -1449,32 +1449,32 @@ pinta_pantalla_1:
 	ld hl,00bfch		;0f94   ; como si ya no hubiera mas que hacer
 	ld (00bfah),hl		;0f97   ; lo escribe dentro de la instruccion de 0x0BF9
 	ld a,(00b08h)		;0f9a   ; no 0: a oscuras en la biblioteca
-	and a			;0f9d   ; es cero?
+	and a			;0f9d   ; es cero? (no 0: a oscuras en la biblioteca)
 	jp z,ensenia_fondo		;0f9e   ; si: ensenia el decorado en espiral, del centro hacia fuera
-	ret			;0fa1   ; vuelve
+	ret			;0fa1   ; fin de pinta_pantalla
 pieza_siguiente:		; Lee una pieza y ejecuta el programa de su material
 	ld a,(ix+000h)		;0fa2   ; la orden
-	cp 0ffh		;0fa5   ; 0xFF: se acaba la lista
-	ret z			;0fa7   ; si es, vuelve
+	cp 0ffh		;0fa5   ; es 0xFF? (la orden)
+	ret z			;0fa7   ; sale de pieza_siguiente si es igual (la orden)
 	and 0feh		;0fa8   ; el bit 0 solo dice si hay cuarto byte
 	ld hl,00b09h		;0faa   ; la tabla de materiales
-	add a,l			;0fad   ; HL + A
-	ld l,a			;0fae   ; HL + A
-	adc a,h			;0faf   ; HL + A
-	sub l			;0fb0   ; HL + A
-	ld h,a			;0fb1   ; HL + A
-	ld e,(hl)			;0fb2   ; de la tabla, byte bajo
-	inc hl			;0fb3   ; avanza en la tabla
-	ld d,(hl)			;0fb4   ; de la tabla, byte alto
+	add a,l			;0fad   ; HL + A, sin tocar otros registros: los 95 materiales
+	ld l,a			;0fae   ; L, ya sumado
+	adc a,h			;0faf   ; el acarreo pasa a H
+	sub l			;0fb0   ; sin contar L dos veces
+	ld h,a			;0fb1   ; H, ya sumado: HL listo
+	ld e,(hl)			;0fb2   ; E, byte bajo: X y largo
+	inc hl			;0fb3   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;0fb4   ; D, byte alto: X y largo
 	ld (00ffah),de		;0fb5   ; lo escribe dentro de la instruccion de 0x0FF9
 	ld a,(ix+001h)		;0fb9   ; X y largo
 	ld c,a			;0fbc   ; X y ancho
 	and 01fh		;0fbd   ; la X
 	ld l,a			;0fbf   ; en L
 	ld a,c			;0fc0   ; otra vez
-	rlca			;0fc1   ; los bits altos, abajo
-	rlca			;0fc2   ; los bits altos, abajo
-	rlca			;0fc3   ; los bits altos, abajo
+	rlca			;0fc1   ; los bits altos, abajo: el ancho
+	rlca			;0fc2   ; los bits altos, abajo: el ancho
+	rlca			;0fc3   ; los bits altos, abajo: el ancho
 	and 007h		;0fc4   ; el ancho
 	ld c,a			;0fc6   ; en C
 	ld a,(ix+002h)		;0fc7   ; Y y ancho
@@ -1482,66 +1482,66 @@ pieza_siguiente:		; Lee una pieza y ejecuta el programa de su material
 	and 01fh		;0fcb   ; la Y
 	ld h,a			;0fcd   ; en H
 	ld a,b			;0fce   ; otra vez
-	rlca			;0fcf   ; los bits altos, abajo
-	rlca			;0fd0   ; los bits altos, abajo
-	rlca			;0fd1   ; los bits altos, abajo
+	rlca			;0fcf   ; los bits altos, abajo: el largo
+	rlca			;0fd0   ; los bits altos, abajo: el largo
+	rlca			;0fd1   ; los bits altos, abajo: el largo
 	and 007h		;0fd2   ; el largo
 	ld b,a			;0fd4   ; en B
 	ld de,00000h		;0fd5   ; sin profundidad, de momento
 	ld (01580h),de		;0fd8   ; guarda la profundidad de lo que se pinta
 	ld a,(ix+000h)		;0fdc   ; la orden
-	inc ix		;0fdf   ; el siguiente
-	inc ix		;0fe1   ; el siguiente
-	inc ix		;0fe3   ; el siguiente
+	inc ix		;0fdf   ; IX al byte siguiente
+	inc ix		;0fe1   ; IX al byte siguiente: la orden
+	inc ix		;0fe3   ; IX al byte siguiente: la orden
 	and 001h		;0fe5   ; hay cuarto byte?
 	ld a,0ffh		;0fe7   ; 0xFF: no hay
-	jr z,pieza_siguiente_1		;0fe9   ; si: sigue en pieza_siguiente
+	jr z,pieza_siguiente_1		;0fe9   ; si: adelante, a 0x0FF0: el cuarto byte de la pieza
 	ld a,(ix+000h)		;0feb   ; la orden
-	inc ix		;0fee   ; el siguiente
+	inc ix		;0fee   ; IX al byte siguiente
 pieza_siguiente_1:
 	ld (0157fh),a		;0ff0   ; guarda el cuarto byte de la pieza
-	push hl			;0ff3   ; lo aparta
+	push hl			;0ff3   ; guarda HL: se saca mas adelante, en otra parte
 	ld hl,pieza_siguiente		;0ff4   ; la rutina: lee una pieza y ejecuta el programa de su material
 	ex (sp),hl			;0ff7   ; al acabar vuelve a leer otra pieza
-	push hl			;0ff8   ; lo aparta
-	ld hl,00000h		;0ff9   ; el numero lo pone el programa sobre la marcha
-	ld e,(hl)			;0ffc   ; de la tabla, byte bajo
-	inc hl			;0ffd   ; avanza en la tabla
-	ld d,(hl)			;0ffe   ; de la tabla, byte alto
-	inc hl			;0fff   ; avanza en la tabla
+	push hl			;0ff8   ; guarda HL: se saca mas adelante, en otra parte
+	ld hl,00000h		;0ff9   ; la direccion de las losetas, que se escribe aqui
+	ld e,(hl)			;0ffc   ; E, byte bajo de la direccion de las losetas
+	inc hl			;0ffd   ; HL al byte siguiente de la direccion de las losetas
+	ld d,(hl)			;0ffe   ; D, byte alto de la direccion de las losetas
+	inc hl			;0fff   ; HL al byte siguiente de la direccion de las losetas
 	ex (sp),hl			;1000   ; la primera palabra: sus doce losetas
 	jp pon_material		;1001   ; copia las doce losetas del material y ejecuta su programa
 pantalla_negra:		; Llena de negro la zona de juego
 	ld a,000h		;1004   ; negro
 	jr llena_zona_juego		;1006   ; llena de A la zona de juego y le pone el color de la hora
 borra_fondo:		; Vacia el fondo y llena la zona de juego
-	push af			;1008   ; lo aparta
+	push af			;1008   ; guarda A y banderas: el bucle lo gasta
 	ld hl,06d00h		;1009   ; el fondo
 	ld de,06d01h		;100c   ; y el byte que sigue
 	ld (hl),000h		;100f   ; a cero
 	ld bc,0077fh		;1011   ; 1920 bytes: 20 filas de 16 losetas
-	ldir		;1014   ; lo copia
-	pop af			;1016   ; lo recupera
+	ldir		;1014   ; copia el fondo en: y el byte que sigue
+	pop af			;1016   ; A y banderas otra vez: 5120 puntos: 20 lineas de letras de 256
 llena_zona_juego:		; Llena de A la zona de juego y le pone el color de la hora
 	ld bc,01400h		;1017   ; 5120 puntos: 20 lineas de letras de 256
 	ld (llena_zona_juego_1+1),a		;101a   ; lo escribe dentro de la instruccion de 0x1023
 	ld hl,00000h		;101d   ; el principio de la pantalla
 	call vram_escribir		;1020   ; prepara la VRAM para escribir en HL
 llena_zona_juego_1:
-	ld a,000h		;1023   ; el numero lo pone el programa sobre la marcha
+	ld a,000h		;1023   ; el numero se escribe aqui desde 0x101A: 5120 puntos: 20 lineas de letras de 256
 	out (098h),a		;1025   ; a la VRAM
-	dec bc			;1027   ; uno menos
-	ld a,b			;1028   ; a cero?
-	or c			;1029   ; a cero?
-	jr nz,llena_zona_juego_1		;102a   ; no: sigue en llena_zona_juego
+	dec bc			;1027   ; BC, una vuelta menos
+	ld a,b			;1028   ; queda algo en BC?
+	or c			;1029   ; cero si los dos bytes de BC lo son
+	jr nz,llena_zona_juego_1		;102a   ; no: atras, a 0x1023: a la VRAM
 	ld a,(022c2h)		;102c   ; la hora del dia
 	dec a			;102f   ; la hora, menos una
 	cp 005h		;1030   ; de prima a visperas es de dia
-	push af			;1032   ; lo aparta
+	push af			;1032   ; guarda A y banderas mientras llama a color_de_dia
 	call c,color_de_dia		;1033   ; el color de la pantalla de dia
-	pop af			;1036   ; lo recupera
+	pop af			;1036   ; A y banderas otra vez: el color de la pantalla de noche
 	call nc,color_de_noche		;1037   ; el color de la pantalla de noche
-	ret			;103a   ; vuelve
+	ret			;103a   ; fin de llena_zona_juego
 
 ; ----------------------------------------------------------------------
 ; DATOS programas_2: Materiales: losetas y programas
@@ -1573,15 +1573,15 @@ DATA_programas_2:
 
 
 pon_material:		; Copia las doce losetas del material y ejecuta su programa
-	push bc			;115e   ; lo aparta
-	push hl			;115f   ; lo aparta
-	ex de,hl			;1160   ; cambia DE por HL
+	push bc			;115e   ; guarda BC mientras llama a profundidad
+	push hl			;115f   ; guarda HL: el bucle lo gasta
+	ex de,hl			;1160   ; HL pasa a DE, y al reves
 	ld de,01571h		;1161   ; las losetas del material
 	ld bc,0000ch		;1164   ; doce
-	ldir		;1167   ; lo copia
-	pop hl			;1169   ; lo recupera
+	ldir		;1167   ; copia BC bytes de HL a DE en: las losetas del material
+	pop hl			;1169   ; HL otra vez: la profundidad de la pieza
 	call profundidad		;116a   ; la profundidad de la pieza, segun su cuarto byte
-	pop bc			;116d   ; lo recupera
+	pop bc			;116d   ; BC otra vez, como en 0x115E
 	jp ejecuta_material		;116e   ; ejecuta el programa del material
 
 ; ----------------------------------------------------------------------
@@ -1658,9 +1658,9 @@ DATA_programas_3:
 
 
 profundidad:		; La profundidad de la pieza, segun su cuarto byte
-	cp 0ffh		;155a   ; 0xFF: se acaba la lista
-	ret z			;155c   ; si es, vuelve
-	srl a		;155d   ; entre 2
+	cp 0ffh		;155a   ; es 0xFF?
+	ret z			;155c   ; sin altura no hay profundidad: se queda a cero
+	srl a		;155d   ; la altura, entre 2
 	add a,h			;155f   ; mas la fila
 	ld d,a			;1560   ; la primera suma
 	add a,l			;1561   ; mas la columna
@@ -1671,7 +1671,7 @@ profundidad:		; La profundidad de la pieza, segun su cuarto byte
 	sub l			;1568   ; menos la columna
 	ld d,a			;1569   ; la profundidad en Y
 	ld (01580h),de		;156a   ; guarda la profundidad de lo que se pinta
-	ret			;156e   ; vuelve
+	ret			;156e   ; fin de profundidad
 
 ; ----------------------------------------------------------------------
 ; DATOS variables_decorado: Las dieciseis variables de los programas, de 0x61
@@ -1700,33 +1700,33 @@ ejecuta_material:		; Ejecuta el programa del material
 	ld (0157dh),bc		;15bc   ; guarda por donde van las variables del decorado
 orden_siguiente:		; Lee la orden siguiente y salta a su rutina
 	ld a,(ix+000h)		;15c0   ; lee la orden
-	inc ix		;15c3   ; el siguiente
+	inc ix		;15c3   ; IX al byte siguiente
 	cpl			;15c5   ; del reves: 0xFF es la 0
-	add a,a			;15c6   ; x 2
-	push hl			;15c7   ; lo aparta
+	add a,a			;15c6   ; x 2: del reves: 0xFF es la 0
+	push hl			;15c7   ; guarda HL mientras llama a hl_mas_a
 	ld hl,01582h		;15c8   ; la tabla de ordenes
-	call hl_mas_a		;15cb   ; HL + A
-	ld e,(hl)			;15ce   ; de la tabla, byte bajo
-	inc hl			;15cf   ; avanza en la tabla
-	ld d,(hl)			;15d0   ; de la tabla, byte alto
-	pop hl			;15d1   ; lo recupera
-	push de			;15d2   ; lo aparta
-	ret			;15d3   ; vuelve
+	call hl_mas_a		;15cb   ; HL + A, sin tocar otros registros: las 28 rutinas del lenguaje,
+	ld e,(hl)			;15ce   ; E, byte bajo de las 28 rutinas del lenguaje
+	inc hl			;15cf   ; HL al byte siguiente de las 28 rutinas del lenguaje
+	ld d,(hl)			;15d0   ; D, byte alto de las 28 rutinas del lenguaje
+	pop hl			;15d1   ; HL otra vez, como en 0x15C7
+	push de			;15d2   ; la direccion a la que salta el ret
+	ret			;15d3   ; fin de orden_siguiente
 o_fin:		; Orden 0xFF: fin del programa, y deja las direcciones como estaban
-	pop ix		;15d4   ; lo recupera
+	pop ix		;15d4   ; saca IX, que se guardo antes de llegar aqui
 	ld a,(01570h)		;15d6   ; 1 mientras una orden llama a otra
-	and a			;15d9   ; es cero?
+	and a			;15d9   ; es cero? (1 mientras una orden llama a otra)
 	ld a,000h		;15da   ; se quita la marca, sin tocar las banderas
 	ld (01570h),a		;15dc   ; guarda 1 mientras una orden llama a otra
-	ret nz			;15df   ; si no es, vuelve
+	ret nz			;15df   ; sale de o_fin si no es cero: se quita la marca, sin tocar las banderas
 	ld a,02ch		;15e0   ; la instruccion inc l
 	ld (o_derecha),a		;15e2   ; lo escribe dentro de la instruccion de 0x15F4
 	ld (0169ah),a		;15e5   ; en la de pintar
 	inc a			;15e8   ; la contraria: dec l
 	ld (o_izquierda),a		;15e9   ; lo escribe dentro de la instruccion de 0x15FA
-	xor a			;15ec   ; cero
+	xor a			;15ec   ; cero: del derecho
 	ld (017d2h),a		;15ed   ; lo escribe dentro de la instruccion de 0x17D1
-	ret			;15f0   ; vuelve
+	ret			;15f0   ; fin de o_fin
 o_baja:		; Orden 0xF6: una loseta hacia abajo
 	inc h			;15f1   ; baja una fila
 	jr orden_siguiente		;15f2   ; lee la orden siguiente y salta a su rutina
@@ -1763,26 +1763,26 @@ o_mas_y:		; Orden 0xF0: suma uno al ancho
 	jr suma_a_variable		;161d   ; suma C a la variable del programa
 o_menos_x:		; Orden 0xED: resta uno al largo
 	ld a,06eh		;161f   ; la variable del largo
-	ld c,0ffh		;1621   ; uno menos
+	ld c,0ffh		;1621   ; 0xFF es -1: el largo, uno menos
 	jr suma_a_variable		;1623   ; suma C a la variable del programa
 o_menos_y:		; Orden 0xEE: resta uno al ancho
 	ld a,06dh		;1625   ; la variable del ancho
-	ld c,0ffh		;1627   ; uno menos
+	ld c,0ffh		;1627   ; 0xFF es -1: el ancho, uno menos
 suma_a_variable:		; Suma C a la variable del programa
-	push bc			;1629   ; lo aparta
+	push bc			;1629   ; guarda BC mientras llama a valor_de
 	call valor_de		;162a   ; lo que vale el dato
 	ld a,c			;162d   ; lo que valia
-	pop bc			;162e   ; lo recupera
+	pop bc			;162e   ; BC otra vez: mas C
 	add a,c			;162f   ; mas C
-	ld (de),a			;1630   ; lo escribe en DE
+	ld (de),a			;1630   ; la variable, con su valor nuevo
 	jr orden_siguiente		;1631   ; lee la orden siguiente y salta a su rutina
 o_mientras_y:		; Orden 0xFE: repite tantas veces como diga el ancho
 	ld a,06dh		;1633   ; la variable del ancho
 	call valor_de		;1635   ; lo que vale el dato
 	jr z,salta_repeticion		;1638   ; si: con cero vueltas, se salta la repeticion entera
 empieza_repeticion:		; Guarda por donde va y cuantas quedan
-	push ix		;163a   ; lo aparta
-	push bc			;163c   ; lo aparta
+	push ix		;163a   ; guarda IX: se saca mas adelante, en otra parte
+	push bc			;163c   ; guarda BC: se saca mas adelante, en otra parte
 	jp orden_siguiente		;163d   ; lee la orden siguiente y salta a su rutina
 o_mientras_x:		; Orden 0xFD: repite tantas veces como diga el largo
 	ld a,06eh		;1640   ; la variable del largo
@@ -1792,41 +1792,41 @@ salta_repeticion:		; Con cero vueltas, se salta la repeticion entera
 	ld b,001h		;1647   ; 1 vueltas
 salta_repeticion_1:
 	ld a,(ix+000h)		;1649   ; lee una orden
-	inc ix		;164c   ; el siguiente
-	inc ix		;164e   ; el siguiente
+	inc ix		;164c   ; IX al byte siguiente: uno atras
+	inc ix		;164e   ; IX al byte siguiente: uno atras
 	cp 082h		;1650   ; 0x82: lo que sigue es un numero, no una orden
-	jr z,salta_repeticion_1		;1652   ; si: sigue en salta_repeticion
+	jr z,salta_repeticion_1		;1652   ; si: atras, a 0x1649: lee una orden
 	dec ix		;1654   ; uno atras
 	inc b			;1656   ; una repeticion mas dentro
 	cp 0feh		;1657   ; 0xFE: empieza otra
-	jr z,salta_repeticion_1		;1659   ; si: sigue en salta_repeticion
+	jr z,salta_repeticion_1		;1659   ; si: atras, a 0x1649: lee una orden
 	cp 0fdh		;165b   ; 0xFD: empieza otra
-	jr z,salta_repeticion_1		;165d   ; si: sigue en salta_repeticion
+	jr z,salta_repeticion_1		;165d   ; si: atras, a 0x1649: lee una orden
 	cp 0e8h		;165f   ; 0xE8: tambien
-	jr z,salta_repeticion_1		;1661   ; si: sigue en salta_repeticion
+	jr z,salta_repeticion_1		;1661   ; si: atras, a 0x1649: lee una orden
 	cp 0e7h		;1663   ; 0xE7: tambien
-	jr z,salta_repeticion_1		;1665   ; si: sigue en salta_repeticion
+	jr z,salta_repeticion_1		;1665   ; si: atras, a 0x1649: lee una orden
 	dec b			;1667   ; no lo era
 	cp 0fah		;1668   ; 0xFA: acaba una
-	jr nz,salta_repeticion_1		;166a   ; no: sigue en salta_repeticion
-	djnz salta_repeticion_1		;166c   ; y asi hasta acabar
+	jr nz,salta_repeticion_1		;166a   ; no: atras, a 0x1649: lee una orden
+	djnz salta_repeticion_1		;166c   ; repite desde 0x1649, B vueltas: lee una orden
 	jp orden_siguiente		;166e   ; lee la orden siguiente y salta a su rutina
 o_guarda:		; Orden 0xFC: guarda la posicion
-	push hl			;1671   ; lo aparta
+	push hl			;1671   ; guarda HL: se saca mas adelante, en otra parte
 	jp orden_siguiente		;1672   ; lee la orden siguiente y salta a su rutina
 o_vuelve:		; Orden 0xFB: vuelve a la posicion guardada
-	pop hl			;1675   ; lo recupera
+	pop hl			;1675   ; saca HL, que se guardo antes de llegar aqui
 	jp orden_siguiente		;1676   ; lee la orden siguiente y salta a su rutina
 o_repite:		; Orden 0xFA: fin de la repeticion
-	pop bc			;1679   ; lo recupera
+	pop bc			;1679   ; saca BC, que se guardo antes de llegar aqui
 	dec c			;167a   ; una vuelta menos
-	jr z,o_repite_1		;167b   ; si: sigue en o_repite
-	pop ix		;167d   ; lo recupera
-	push ix		;167f   ; lo aparta
-	push bc			;1681   ; lo aparta
+	jr z,o_repite_1		;167b   ; si: adelante, a 0x1685
+	pop ix		;167d   ; saca IX, que se guardo antes de llegar aqui
+	push ix		;167f   ; guarda IX: se saca mas adelante, en otra parte
+	push bc			;1681   ; y a empezar otra vuelta
 	jp orden_siguiente		;1682   ; lee la orden siguiente y salta a su rutina
 o_repite_1:
-	pop bc			;1685   ; lo recupera
+	pop bc			;1685   ; BC otra vez, como en 0x1681
 	jp orden_siguiente		;1686   ; lee la orden siguiente y salta a su rutina
 o_pinta_sube:		; Orden 0xF9: pinta losetas hacia arriba
 	call pinta_seguidas		;1689   ; pinta las losetas que vienen
@@ -1874,95 +1874,95 @@ DATA_hacia_la_derecha:
 
 	jp orden_siguiente		;169b   ; lee la orden siguiente y salta a su rutina
 pinta_seguidas:		; Pinta las losetas que vienen; el byte de detras de la llamada dice hacia donde se mueve
-	pop de			;169e   ; lo recupera
-	ld a,(de)			;169f   ; lo lee de DE
+	pop de			;169e   ; saca DE, que se guardo antes de llegar aqui
+	ld a,(de)			;169f   ; hacia donde se mueve: el byte de detras de la llamada
 	ld (l16bdh),a		;16a0   ; lo escribe dentro de la instruccion de 0x16BD
-	inc de			;16a3   ; avanza el destino
-	push de			;16a4   ; lo aparta
+	inc de			;16a3   ; DE al byte siguiente, para la proxima
+	push de			;16a4   ; guarda DE: se saca mas adelante, en otra parte
 loseta_que_sigue:		; Lee una loseta y mira que hay que hacer con ella
 	call lee_dato		;16a5   ; lee un dato
 	ld a,(ix+000h)		;16a8   ; lee una loseta
 	cp 0c8h		;16ab   ; de 0xC8 en adelante ya es una orden
 	jr nc,pinta_y_avanza		;16ad   ; no: pinta la loseta y avanza
-	inc ix		;16af   ; el siguiente
+	inc ix		;16af   ; IX al byte siguiente
 	cp 080h		;16b1   ; 0x80: pintala y sigue
-	jr nz,pinta_y_avanza_1		;16b3   ; no: sigue en pinta_y_avanza
+	jr nz,pinta_y_avanza_1		;16b3   ; no: adelante, a 0x16BF: 0x81: pintala sin moverte
 	call pinta_y_avanza		;16b5   ; pinta la loseta y avanza
 	jr loseta_que_sigue		;16b8   ; lee una loseta y mira que hay que hacer con ella
 pinta_y_avanza:		; Pinta la loseta y avanza
 	call pon_loseta		;16ba   ; pone una loseta en el fondo, con su profundidad
 L_16BD:
 	dec h			;16bd   ; aqui pone el programa la instruccion de moverse
-	ret			;16be   ; vuelve
+	ret			;16be   ; fin de pinta_y_avanza
 pinta_y_avanza_1:
 	cp 081h		;16bf   ; 0x81: pintala sin moverte
 	jr nz,loseta_repetida		;16c1   ; no: pinta la loseta tantas veces como diga la expresion
 	call pon_loseta		;16c3   ; pone una loseta en el fondo, con su profundidad
 	jr loseta_que_sigue		;16c6   ; lee una loseta y mira que hay que hacer con ella
 loseta_repetida:		; Pinta la loseta tantas veces como diga la expresion
-	push bc			;16c8   ; lo aparta
+	push bc			;16c8   ; guarda BC mientras llama a lee_dato
 	call lee_dato		;16c9   ; lee un dato
 	ld a,c			;16cc   ; cuantas veces
-	pop bc			;16cd   ; lo recupera
-	and a			;16ce   ; es cero?
+	pop bc			;16cd   ; BC otra vez: una mas
+	and a			;16ce   ; es cero? (cuantas veces)
 	call nz,repite_loseta		;16cf   ; una mas
 	ld a,(ix+000h)		;16d2   ; lo que viene
 	cp 0c8h		;16d5   ; 0xC8: es una orden
-	ret nc			;16d7   ; si pasa, vuelve
-	inc ix		;16d8   ; el siguiente
+	ret nc			;16d7   ; sale de loseta_repetida si es mayor o igual (0xC8: es una orden)
+	inc ix		;16d8   ; IX al byte siguiente
 	jr loseta_que_sigue		;16da   ; lee una loseta y mira que hay que hacer con ella
 repite_loseta:		; Una mas
 	call pinta_y_avanza		;16dc   ; pinta la loseta y avanza
 	dec a			;16df   ; una menos
 	jr nz,repite_loseta		;16e0   ; no: una mas
-	ret			;16e2   ; vuelve
+	ret			;16e2   ; fin de repite_loseta
 o_asigna:		; Orden 0xF7: guarda una expresion en una variable
 	ld a,(ix+000h)		;16e3   ; que variable
 	cp 070h		;16e6   ; 0x70: hay una condicion delante
-	push af			;16e8   ; lo aparta
+	push af			;16e8   ; guarda A y banderas mientras llama a lee_dato y suma_expresion
 	call lee_dato		;16e9   ; lee un dato
-	push de			;16ec   ; lo aparta
+	push de			;16ec   ; guarda DE mientras llama a lee_dato y suma_expresion
 	call lee_dato		;16ed   ; lee un dato
 	call suma_expresion		;16f0   ; suma lo que venga
-	pop de			;16f3   ; lo recupera
-	pop af			;16f4   ; lo recupera
-	jr c,o_asigna_1		;16f5   ; si: sigue en o_asigna
-	ld a,(de)			;16f7   ; lo lee de DE
-	and a			;16f8   ; es cero?
+	pop de			;16f3   ; DE otra vez: lo que valia la variable
+	pop af			;16f4   ; A y banderas otra vez: lo que valia la variable
+	jr c,o_asigna_1		;16f5   ; si: adelante, a 0x1703: el valor nuevo
+	ld a,(de)			;16f7   ; lo que valia la variable
+	and a			;16f8   ; es cero? (lo que valia la variable)
 	jp z,orden_siguiente		;16f9   ; si: lee la orden siguiente y salta a su rutina
 	ld a,c			;16fc   ; el valor
 	cp 064h		;16fd   ; 0x64 en adelante es negativo
-	jr c,o_asigna_1		;16ff   ; si: sigue en o_asigna
+	jr c,o_asigna_1		;16ff   ; si: adelante, a 0x1703: el valor nuevo
 	ld c,000h		;1701   ; si no llega, cero
 o_asigna_1:
 	ld a,c			;1703   ; el valor nuevo
-	ld (de),a			;1704   ; lo escribe en DE
+	ld (de),a			;1704   ; la variable, con su valor nuevo
 	jp orden_siguiente		;1705   ; lee la orden siguiente y salta a su rutina
 suma_expresion:		; Suma lo que venga; 0x84 cambia el signo
 	ld a,(ix+000h)		;1708   ; lo que viene
 	cp 0c8h		;170b   ; 0xC8: es una orden
-	ret nc			;170d   ; si pasa, vuelve
+	ret nc			;170d   ; sale de suma_expresion si es mayor o igual (0xC8: es una orden)
 	cp 084h		;170e   ; 0x84: cambia el signo
-	jr nz,suma_expresion_1		;1710   ; no: sigue en suma_expresion
-	inc ix		;1712   ; el siguiente
+	jr nz,suma_expresion_1		;1710   ; no: adelante, a 0x171A: lo que se suma
+	inc ix		;1712   ; IX al byte siguiente
 	ld a,c			;1714   ; lo que llevaba
 	neg		;1715   ; de signo contrario
 	ld c,a			;1717   ; y se queda con el
 	jr suma_expresion		;1718   ; suma lo que venga
 suma_expresion_1:
-	push bc			;171a   ; lo aparta
+	push bc			;171a   ; guarda BC mientras llama a lee_dato
 	call lee_dato		;171b   ; lee un dato
 	ld a,c			;171e   ; lo que se suma
-	pop bc			;171f   ; lo recupera
+	pop bc			;171f   ; BC otra vez: mas lo de antes
 	add a,c			;1720   ; mas lo de antes
 	ld c,a			;1721   ; en C
 	jr suma_expresion		;1722   ; suma lo que venga
 lee_direccion:		; Lee en DE la direccion que sigue
 	ld e,(ix+000h)		;1724   ; byte bajo
-	inc ix		;1727   ; el siguiente
+	inc ix		;1727   ; IX al byte siguiente: byte alto
 	ld d,(ix+000h)		;1729   ; byte alto
-	inc ix		;172c   ; el siguiente
-	ret			;172e   ; vuelve
+	inc ix		;172c   ; IX al byte siguiente
+	ret			;172e   ; fin de lee_direccion
 o_del_reves:		; Ordenes 0xE9 a 0xE5: pinta el material del reves, en espejo
 	ld a,02dh		;172f   ; la instruccion dec l
 	ld (015f4h),a		;1731   ; lo escribe dentro de la instruccion de 0x15F4
@@ -1974,94 +1974,94 @@ o_del_reves:		; Ordenes 0xE9 a 0xE5: pinta el material del reves, en espejo
 	jp orden_siguiente		;1740   ; lee la orden siguiente y salta a su rutina
 o_salta:		; Orden 0xEA: sigue en otra direccion
 	call lee_direccion		;1743   ; lee en DE la direccion que sigue
-	push de			;1746   ; lo aparta
-	pop ix		;1747   ; lo recupera
+	push de			;1746   ; DE pasa a IX
+	pop ix		;1747   ; y ya esta en IX
 	jp orden_siguiente		;1749   ; lee la orden siguiente y salta a su rutina
 o_llama_igual:		; Orden 0xE4: ejecuta otro material con las losetas de este
 	ld a,001h		;174c   ; hay una llamada en marcha
 	ld (01570h),a		;174e   ; guarda 1 mientras una orden llama a otra
 	ld de,0115bh		;1751   ; entra sin copiar las losetas del otro
-	jr o_llama_1		;1754   ; sigue en o_llama
+	jr o_llama_1		;1754   ; adelante, a 0x1759: la rutina: orden
 o_llama:		; Orden 0xEC: llama a otro material y vuelve
 	ld de,0115eh		;1756   ; la rutina: copia las doce losetas del material y ejecuta su programa
 o_llama_1:
 	ld (01790h),de		;1759   ; lo escribe dentro de la instruccion de 0x178F
-	push hl			;175d   ; lo aparta
+	push hl			;175d   ; guarda HL: se saca mas adelante, en otra parte
 	ld a,(015f4h)		;175e   ; la rutina: orden 0xF5
 	ld c,a			;1761   ; hacia donde se mueve
 	ld a,(015fah)		;1762   ; la rutina: orden 0xF3
 	ld b,a			;1765   ; la contraria
-	push bc			;1766   ; lo aparta
+	push bc			;1766   ; guarda BC: se saca mas adelante, en otra parte
 	ld a,(0169ah)		;1767   ; la de pintar
 	ld c,a			;176a   ; en C
 	ld a,(017d2h)		;176b   ; si va del reves
 	ld b,a			;176e   ; en B
-	push bc			;176f   ; lo aparta
+	push bc			;176f   ; guarda BC: se saca mas adelante, en otra parte
 	ld bc,(01580h)		;1770   ; la profundidad de lo que se pinta
-	push bc			;1774   ; lo aparta
+	push bc			;1774   ; guarda BC: se saca mas adelante, en otra parte
 	ld bc,(0157dh)		;1775   ; por donde van las variables del decorado
-	push bc			;1779   ; lo aparta
+	push bc			;1779   ; guarda BC: se saca mas adelante, en otra parte
 	ld a,(0157fh)		;177a   ; el cuarto byte de la pieza
-	push af			;177d   ; lo aparta
+	push af			;177d   ; guarda A y banderas: se saca mas adelante, en otra parte
 	ld de,vuelve_de_llamada		;177e   ; donde vuelve al acabar
-	push de			;1781   ; lo aparta
+	push de			;1781   ; guarda DE: se saca mas adelante, en otra parte
 	call lee_direccion		;1782   ; lee en DE la direccion que sigue
 	ld a,(0157fh)		;1785   ; el cuarto byte de la pieza
-	push hl			;1788   ; lo aparta
-	ex de,hl			;1789   ; cambia DE por HL
-	ld e,(hl)			;178a   ; de la tabla, byte bajo
-	inc hl			;178b   ; avanza en la tabla
-	ld d,(hl)			;178c   ; de la tabla, byte alto
-	inc hl			;178d   ; avanza en la tabla
+	push hl			;1788   ; guarda HL: se saca mas adelante, en otra parte
+	ex de,hl			;1789   ; HL pasa a DE: el cuarto byte de la pieza
+	ld e,(hl)			;178a   ; E, byte bajo: las losetas del otro material
+	inc hl			;178b   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;178c   ; D, byte alto: las losetas del otro material
+	inc hl			;178d   ; HL al byte siguiente, para la proxima
 	ex (sp),hl			;178e   ; las losetas del otro material
 	jp pon_material		;178f   ; copia las doce losetas del material y ejecuta su programa
 vuelve_de_llamada:		; Vuelve al material que llamo y deja todo como estaba
-	pop af			;1792   ; lo recupera
+	pop af			;1792   ; saca A y banderas, que se guardo antes de llegar aqui
 	ld (0157fh),a		;1793   ; guarda el cuarto byte de la pieza
-	pop bc			;1796   ; lo recupera
+	pop bc			;1796   ; saca BC, que se guardo antes de llegar aqui
 	ld (0157dh),bc		;1797   ; guarda por donde van las variables del decorado
-	pop bc			;179b   ; lo recupera
+	pop bc			;179b   ; saca BC, que se guardo antes de llegar aqui
 	ld (01580h),bc		;179c   ; guarda la profundidad de lo que se pinta
-	pop bc			;17a0   ; lo recupera
+	pop bc			;17a0   ; saca BC, que se guardo antes de llegar aqui
 	ld a,c			;17a1   ; en A
 	ld (0169ah),a		;17a2   ; la instruccion inc l
 	ld a,b			;17a5   ; en A
 	ld (017d2h),a		;17a6   ; lo escribe dentro de la instruccion de 0x17D1
-	pop bc			;17a9   ; lo recupera
+	pop bc			;17a9   ; saca BC, que se guardo antes de llegar aqui
 	ld a,c			;17aa   ; en A
 	ld (015f4h),a		;17ab   ; lo escribe dentro de la instruccion de 0x15F4
 	ld a,b			;17ae   ; en A
 	ld (015fah),a		;17af   ; lo escribe dentro de la instruccion de 0x15FA
-	pop hl			;17b2   ; lo recupera
+	pop hl			;17b2   ; saca HL, que se guardo antes de llegar aqui
 	jp orden_siguiente		;17b3   ; lee la orden siguiente y salta a su rutina
 lee_dato:		; Lee un dato: un numero, o una variable de 0x61 a 0x70
 	ld a,(ix+000h)		;17b6   ; lee un byte
-	inc ix		;17b9   ; el siguiente
+	inc ix		;17b9   ; IX al byte siguiente
 valor_de:		; Lo que vale el dato: por debajo de 0x60, el mismo; si no, la variable
 	ld de,01571h		;17bb   ; las variables del programa
 	cp 060h		;17be   ; 0x60: por debajo es un numero
-	jr c,valor_de_3		;17c0   ; si: sigue en valor_de
+	jr c,valor_de_3		;17c0   ; si: adelante, a 0x17DB: el valor, en C
 	cp 082h		;17c2   ; 0x82: el numero va detras
-	jr nz,valor_de_1		;17c4   ; no: sigue en valor_de
+	jr nz,valor_de_1		;17c4   ; no: adelante, a 0x17CD: 0x70: la que puede cambiar de signo
 	ld a,(ix+000h)		;17c6   ; el numero
-	inc ix		;17c9   ; el siguiente
-	jr valor_de_3		;17cb   ; sigue en valor_de
+	inc ix		;17c9   ; IX al byte siguiente
+	jr valor_de_3		;17cb   ; adelante, a 0x17DB: el valor, en C
 valor_de_1:
 	cp 070h		;17cd   ; 0x70: la que puede cambiar de signo
-	jr c,valor_de_2		;17cf   ; si: sigue en valor_de
-	xor 000h		;17d1   ; el numero lo pone el programa sobre la marcha
+	jr c,valor_de_2		;17cf   ; si: adelante, a 0x17D3: 0x61 es la primera
+	xor 000h		;17d1   ; el numero se escribe aqui desde 0x15ED y 0x173D y 0x17A6: cero: del derecho
 valor_de_2:
 	sub 061h		;17d3   ; 0x61 es la primera
-	add a,e			;17d5   ; DE + A
-	ld e,a			;17d6   ; DE + A
-	adc a,d			;17d7   ; DE + A
-	sub e			;17d8   ; DE + A
-	ld d,a			;17d9   ; DE + A
-	ld a,(de)			;17da   ; lo lee de DE
+	add a,e			;17d5   ; DE + A, sin tocar otros registros: las variables del programa
+	ld e,a			;17d6   ; E, ya sumado
+	adc a,d			;17d7   ; el acarreo pasa a D
+	sub e			;17d8   ; sin contar E dos veces
+	ld d,a			;17d9   ; D, ya sumado: DE listo
+	ld a,(de)			;17da   ; lee el byte que toca: el valor, en C
 valor_de_3:
 	ld c,a			;17db   ; el valor, en C
-	and a			;17dc   ; es cero?
-	ret			;17dd   ; vuelve
+	and a			;17dc   ; sale sin acarreo, y con Z si A es cero
+	ret			;17dd   ; sale con Z si A es cero, y sin acarreo de valor_de
 
 ; ----------------------------------------------------------------------
 ; DATOS plano_baja_0: El principio del plano: la fila 0 no se usa entera
@@ -2119,44 +2119,44 @@ sigue_camara:		; Si el personaje seguido cambia de pantalla, monta la nueva
 	ld a,(iy+002h)		;18e4   ; X
 	and 0f0h		;18e7   ; el principio de su pantalla
 	cp (hl)			;18e9   ; es la que se ve?
-	jr z,sigue_camara_1		;18ea   ; si: sigue en sigue_camara
+	jr z,sigue_camara_1		;18ea   ; si: adelante, a 0x18F3: Y
 	inc c			;18ec   ; ha cambiado
-	ld (hl),a			;18ed   ; lo escribe en HL
+	ld (hl),a			;18ed   ; lo guarda en X de la pantalla que se ve
 	sub 00ch		;18ee   ; la distancia de una pantalla
 	ld (0203bh),a		;18f0   ; lo escribe dentro de la instruccion de 0x203A
 sigue_camara_1:
-	inc hl			;18f3   ; avanza en la tabla
+	inc hl			;18f3   ; HL al byte siguiente: es la que se ve
 	ld a,(iy+003h)		;18f4   ; Y
 	and 0f0h		;18f7   ; el principio de su pantalla
 	cp (hl)			;18f9   ; es la que se ve?
-	jr z,sigue_camara_2		;18fa   ; si: sigue en sigue_camara
-	ld (hl),a			;18fc   ; lo escribe en HL
+	jr z,sigue_camara_2		;18fa   ; si: adelante, a 0x1903: altura
+	ld (hl),a			;18fc   ; lo guarda en X de la pantalla que se ve
 	inc c			;18fd   ; ha cambiado
 	sub 00ch		;18fe   ; la distancia de una pantalla
 	ld (02045h),a		;1900   ; lo escribe dentro de la instruccion de 0x2044
 sigue_camara_2:
-	inc hl			;1903   ; avanza en la tabla
+	inc hl			;1903   ; HL al byte siguiente de X de la pantalla que se ve
 	ld a,(iy+004h)		;1904   ; altura
 	call planta		;1907   ; en B, la altura a la que empieza su planta
 	ld a,b			;190a   ; su planta
 	cp (hl)			;190b   ; es la que se ve?
-	jr z,sigue_camara_4		;190c   ; si: sigue en sigue_camara
+	jr z,sigue_camara_4		;190c   ; si: adelante, a 0x1926: algo ha cambiado
 	ld (02053h),a		;190e   ; lo escribe dentro de la instruccion de 0x2052
-	ld (hl),a			;1911   ; lo escribe en HL
+	ld (hl),a			;1911   ; lo guarda donde apunta HL: es la que se ve
 	inc c			;1912   ; ha cambiado
 	ld hl,017dah		;1913   ; el plano de la planta baja
-	and a			;1916   ; es cero?
-	jr z,sigue_camara_3		;1917   ; si: sigue en sigue_camara
+	and a			;1916   ; mira si A es cero
+	jr z,sigue_camara_3		;1917   ; si: adelante, a 0x1923: algo ha cambiado
 	ld hl,0186ah		;1919   ; el de la media
 	cp 00bh		;191c   ; es la media?
-	jr z,sigue_camara_3		;191e   ; si: sigue en sigue_camara
+	jr z,sigue_camara_3		;191e   ; si: adelante, a 0x1923: algo ha cambiado
 	ld hl,01872h		;1920   ; el de la biblioteca
 sigue_camara_3:
 	ld (01975h),hl		;1923   ; lo escribe dentro de la instruccion de 0x1974
 sigue_camara_4:
 	ld a,c			;1926   ; algo ha cambiado?
-	and a			;1927   ; es cero?
-	ret z			;1928   ; si es, vuelve
+	and a			;1927   ; es cero? (algo ha cambiado)
+	ret z			;1928   ; sale de sigue_camara si es cero: algo ha cambiado
 	ld (022f9h),a		;1929   ; guarda no 0: hay pantalla nueva
 	ld a,(022b8h)		;192c   ; planta que se ve
 	cp 016h		;192f   ; 0x16: la biblioteca
@@ -2185,7 +2185,7 @@ monta_pantalla:		; Busca en el plano que pantalla es y la prepara
 	ld e,a			;195d   ; la columna
 	and 001h		;195e   ; par o impar
 	ld b,a			;1960   ; se guarda
-	inc hl			;1961   ; avanza en la tabla
+	inc hl			;1961   ; HL al byte siguiente: la Y
 	ld c,(hl)			;1962   ; la Y
 	ld a,c			;1963   ; la fila
 	or e			;1964   ; junto a la columna
@@ -2198,98 +2198,98 @@ monta_pantalla:		; Busca en el plano que pantalla es y la prepara
 	or b			;196e   ; el giro de la camara en esta pantalla
 	ld (01a07h),a		;196f   ; lo escribe dentro de la instruccion de 0x1A06
 	ld d,000h		;1972   ; 16 bits
-	ld hl,017dah		;1974   ; el numero lo pone el programa sobre la marcha
+	ld hl,017dah		;1974   ; el numero se escribe aqui desde 0x1923
 	add hl,de			;1977   ; su sitio en el plano
-	ld a,(hl)			;1978   ; lo lee de HL
+	ld a,(hl)			;1978   ; lee el byte que toca: busca el programa de la pantalla A
 	call programa_de_pantalla		;1979   ; busca el programa de la pantalla A
 	call monta_alturas		;197c   ; llena la rejilla con las alturas de la zona
 	ld a,(01a07h)		;197f   ; el giro
-	rrca			;1982   ; los bits bajos, arriba
-	rrca			;1983   ; los bits bajos, arriba
+	rrca			;1982   ; los bits bajos, arriba: el giro
+	rrca			;1983   ; los bits bajos, arriba: el giro
 	ld hl,025e0h		;1984   ; la tabla de desplazamientos
-	add a,l			;1987   ; HL + A
-	ld l,a			;1988   ; HL + A
-	adc a,h			;1989   ; HL + A
-	sub l			;198a   ; HL + A
-	ld h,a			;198b   ; HL + A
+	add a,l			;1987   ; HL + A, sin tocar otros registros: ajustes del dibujo por orientacion
+	ld l,a			;1988   ; L, ya sumado
+	adc a,h			;1989   ; el acarreo pasa a H
+	sub l			;198a   ; sin contar L dos veces
+	ld h,a			;198b   ; H, ya sumado: HL listo
 	ld (022c5h),hl		;198c   ; guarda desplazamientos del dibujo segun el giro de la pantalla
 	ld a,(01a07h)		;198f   ; el giro
-	add a,a			;1992   ; x 2
+	add a,a			;1992   ; x 2: el giro
 	ld hl,017e2h		;1993   ; la rutina que cambia las coordenadas
-	call hl_mas_a		;1996   ; HL + A
-	ld e,(hl)			;1999   ; de la tabla, byte bajo
-	inc hl			;199a   ; avanza en la tabla
-	ld d,(hl)			;199b   ; de la tabla, byte alto
+	call hl_mas_a		;1996   ; HL + A, sin tocar otros registros: las cuatro rutinas de girar la pantalla
+	ld e,(hl)			;1999   ; E, byte bajo de las cuatro rutinas de girar la pantalla
+	inc hl			;199a   ; HL al byte siguiente de las cuatro rutinas de girar la pantalla
+	ld d,(hl)			;199b   ; D, byte alto de las cuatro rutinas de girar la pantalla
 	ld (0205bh),de		;199c   ; lo escribe dentro de la instruccion de 0x205A
 	call pinta_puertas		;19a0   ; coloca los dibujos de las puertas
 	call pinta_objetos		;19a3   ; coloca los dibujos de los objetos
 	ld hl,02108h		;19a6   ; la tabla de los personajes
 monta_pantalla_1:
 	ld e,(hl)			;19a9   ; byte bajo de la direccion
-	inc hl			;19aa   ; avanza en la tabla
-	ld a,(hl)			;19ab   ; lo lee de HL
-	cp 0ffh		;19ac   ; 0xFF: se acaba la lista
-	ret z			;19ae   ; si es, vuelve
+	inc hl			;19aa   ; HL al byte siguiente de por cada personaje
+	ld a,(hl)			;19ab   ; lee por cada personaje
+	cp 0ffh		;19ac   ; es 0xFF?
+	ret z			;19ae   ; sale de monta_pantalla si es igual
 	ld d,a			;19af   ; byte alto
-	inc hl			;19b0   ; avanza en la tabla
+	inc hl			;19b0   ; HL al byte siguiente de por cada personaje
 	ld (019d2h),de		;19b1   ; lo escribe dentro de la instruccion de 0x19D0
-	ld e,(hl)			;19b5   ; de la tabla, byte bajo
-	inc hl			;19b6   ; avanza en la tabla
-	ld d,(hl)			;19b7   ; de la tabla, byte alto
+	ld e,(hl)			;19b5   ; E, byte bajo de por cada personaje
+	inc hl			;19b6   ; HL al byte siguiente de por cada personaje
+	ld d,(hl)			;19b7   ; D, byte alto de por cada personaje
 	ld (019d6h),de		;19b8   ; lo escribe dentro de la instruccion de 0x19D4
-	inc hl			;19bc   ; avanza en la tabla
-	inc hl			;19bd   ; avanza en la tabla
-	inc hl			;19be   ; avanza en la tabla
-	ld e,(hl)			;19bf   ; de la tabla, byte bajo
-	inc hl			;19c0   ; avanza en la tabla
-	ld d,(hl)			;19c1   ; de la tabla, byte alto
-	inc hl			;19c2   ; avanza en la tabla
+	inc hl			;19bc   ; HL al byte siguiente de por cada personaje
+	inc hl			;19bd   ; HL al byte siguiente de por cada personaje
+	inc hl			;19be   ; HL al byte siguiente de por cada personaje
+	ld e,(hl)			;19bf   ; E, byte bajo de por cada personaje
+	inc hl			;19c0   ; HL al byte siguiente de por cada personaje
+	ld d,(hl)			;19c1   ; D, byte alto de por cada personaje
+	inc hl			;19c2   ; HL al byte siguiente de por cada personaje
 	ld (01fb6h),de		;19c3   ; guarda de que tabla salen los dibujos del personaje
-	ld e,(hl)			;19c7   ; de la tabla, byte bajo
-	inc hl			;19c8   ; avanza en la tabla
-	ld d,(hl)			;19c9   ; de la tabla, byte alto
-	inc hl			;19ca   ; avanza en la tabla
+	ld e,(hl)			;19c7   ; E, byte bajo de por cada personaje
+	inc hl			;19c8   ; HL al byte siguiente de por cada personaje
+	ld d,(hl)			;19c9   ; D, byte alto de por cada personaje
+	inc hl			;19ca   ; HL al byte siguiente de por cada personaje
 	ld (01fe1h),de		;19cb   ; guarda dibujos de los monjes o de Guillermo
-	push hl			;19cf   ; lo aparta
-	ld ix,00000h		;19d0   ; el numero lo pone el programa sobre la marcha
-	ld iy,00000h		;19d4   ; el numero lo pone el programa sobre la marcha
+	push hl			;19cf   ; guarda HL mientras llama a pon_dibujo y pon_en_el_suelo
+	ld ix,00000h		;19d0   ; el numero se escribe aqui desde 0x19B1: byte alto
+	ld iy,00000h		;19d4   ; el numero se escribe aqui desde 0x19B8
 	call pon_dibujo		;19d8   ; da al personaje el dibujo que le toca
 	ld c,(iy+00eh)		;19db   ; la marca que deja en el suelo
 	call pon_en_el_suelo		;19de   ; escribe C en las cuatro casillas que ocupa
-	pop hl			;19e1   ; lo recupera
-	jr monta_pantalla_1		;19e2   ; sigue en monta_pantalla
+	pop hl			;19e1   ; HL otra vez, como en 0x19CF
+	jr monta_pantalla_1		;19e2   ; atras, a 0x19A9: byte bajo de la direccion
 fuera_de_pantalla:		; No se ve: lo marca y sale de las dos rutinas
 	call donde_se_dibuja		;19e4   ; de X, Y y altura a columna y linea de la pantalla
 	ld (ix+000h),0feh		;19e7   ; estado del dibujo
-	pop hl			;19eb   ; lo recupera
-	pop hl			;19ec   ; lo recupera
-	ret			;19ed   ; vuelve
+	pop hl			;19eb   ; saca HL, que se guardo antes de llegar aqui
+	pop hl			;19ec   ; saca HL, que se guardo antes de llegar aqui
+	ret			;19ed   ; fin de fuera_de_pantalla
 pon_dibujo:		; Da al personaje el dibujo que le toca
 	call elige_dibujo		;19ee   ; que dibujo toca segun el paso y hacia donde mira
-	push hl			;19f1   ; lo aparta
+	push hl			;19f1   ; guarda HL mientras llama a fuera_de_pantalla
 	call fuera_de_pantalla		;19f2   ; no se ve
-	pop hl			;19f5   ; lo recupera
+	pop hl			;19f5   ; HL otra vez, como en 0x19F1
 	jp apunta_dibujo		;19f6   ; mete el dibujo en su ficha y la marca para repintar
 planta:		; En B, la altura a la que empieza su planta: 0, 0x0B o 0x16
 	cp 00dh		;19f9   ; 0x0D: por debajo es la planta baja
 	ld b,000h		;19fb   ; empieza en 0
-	ret c			;19fd   ; si no llega, vuelve
+	ret c			;19fd   ; sale con 0: la planta baja
 	cp 018h		;19fe   ; 0x18: de ahi arriba, la biblioteca
 	ld b,016h		;1a00   ; empieza en 0x16
-	ret nc			;1a02   ; si pasa, vuelve
+	ret nc			;1a02   ; sale con 0x16: la biblioteca
 	ld b,00bh		;1a03   ; 0x0B: la planta media
-	ret			;1a05   ; vuelve
+	ret			;1a05   ; fin de planta
 gira:		; Pasa la orientacion del plano a la de la pantalla
-	sub 000h		;1a06   ; el numero lo pone el programa sobre la marcha
+	sub 000h		;1a06   ; el numero se escribe aqui desde 0x196F: el giro de la camara en esta pantalla
 	and 003h		;1a08   ; cuatro orientaciones
-	ret			;1a0a   ; vuelve
+	ret			;1a0a   ; fin de gira
 giro_1:		; La pantalla girada un cuarto
 	ld a,028h		;1a0b   ; 40
 	sub h			;1a0d   ; menos la fila
 	ld h,l			;1a0e   ; la columna pasa a ser la fila
 	ld l,a			;1a0f   ; y la fila, la columna
 ajusta_giro:		; Cambia las coordenadas segun el giro de la pantalla
-	ret			;1a10   ; vuelve
+	ret			;1a10   ; sin girar: las coordenadas valen tal cual
 giro_2:		; La pantalla girada media vuelta
 	ld a,028h		;1a11   ; 40
 	sub h			;1a13   ; menos la fila
@@ -2297,27 +2297,27 @@ giro_2:		; La pantalla girada media vuelta
 	ld a,028h		;1a15   ; 40
 	sub l			;1a17   ; menos la columna
 	ld l,a			;1a18   ; es la columna
-	ret			;1a19   ; vuelve
+	ret			;1a19   ; fin de giro_2
 giro_3:		; La pantalla girada tres cuartos
 	ld a,028h		;1a1a   ; 40
 	sub l			;1a1c   ; menos la columna
 	ld l,h			;1a1d   ; la fila pasa a ser la columna
 	ld h,a			;1a1e   ; y la columna, la fila
-	ret			;1a1f   ; vuelve
+	ret			;1a1f   ; fin de giro_3
 
 ; ----------------------------------------------------------------------
 ; =====  El arranque y la vuelta principal  =====
 ; ----------------------------------------------------------------------
 empieza:		; Prepara la maquina
 	ld sp,0cdffh		;1a20   ; la pila debajo del todo
-	scf			;1a23   ; acarreo: asi avisa a quien llama
-	and a			;1a24   ; es cero?
+	scf			;1a23   ; acarreo: empieza dice que no
+	and a			;1a24   ; mira si A es cero
 	jp nc,empieza_64k		;1a25   ; no: sin mas memoria
-	ei			;1a28   ; con interrupciones
+	ei			;1a28   ; vuelven las interrupciones, y con ellas la musica
 	ld b,0c8h		;1a29   ; 200 vueltas
 empieza_1:
 	halt			;1a2b   ; SCREEN 2
-	djnz empieza_1		;1a2c   ; y asi hasta acabar
+	djnz empieza_1		;1a2c   ; repite desde 0x1A2B, 200 vueltas: SCREEN 2
 	ld a,002h		;1a2e   ; BIOS: cambia de pantalla
 	ld ix,0005fh		;1a30   ; negro
 	call llama_bios		;1a34   ; llama a la BIOS por IX
@@ -2325,7 +2325,7 @@ empieza_1:
 	ld (0f3ebh),a		;1a39   ; guarda BIOS: el color del borde
 	ld ix,00062h		;1a3c   ; la ranura 3-2
 	call llama_bios		;1a40   ; llama a la BIOS por IX
-	di			;1a43   ; sin interrupciones
+	di			;1a43   ; sin interrupciones mientras: como la deja el cargador
 	ld a,08bh		;1a44   ; como la deja el cargador
 	ld (0f37fh),a		;1a46   ; guarda que ranura lleva la RAM
 	ld a,006h		;1a49   ; el banco 6 del mapeador
@@ -2334,15 +2334,15 @@ empieza_1:
 	ld de,0cf00h		;1a50   ; los programas de las pantallas
 	ld a,d			;1a53   ; 0xCF: marca de lo copiado
 	ld bc,02200h		;1a54   ; 8704 bytes
-	ldir		;1a57   ; lo copia
-	push af			;1a59   ; lo aparta
+	ldir		;1a57   ; copia las alturas de la biblioteca en: los programas de las pantallas
+	push af			;1a59   ; guarda la marca de que se ha copiado
 	ld a,001h		;1a5a   ; el banco 1
 	out (0feh),a		;1a5c   ; que RAM se ve en 0x8000
-	pop af			;1a5e   ; lo recupera
+	pop af			;1a5e   ; A y banderas otra vez: 0x80: hay bancos de verdad
 	cp 080h		;1a5f   ; 0x80: hay bancos de verdad
 	jr z,prepara_juego		;1a61   ; si: marco, tablas de voltear, musica y variables
 empieza_64k:		; Sin mas memoria: quita los cambios de banco y pone sus saltos
-	di			;1a63   ; sin interrupciones
+	di			;1a63   ; sin interrupciones mientras: un ret: sin bancos no hay nada que cambiar
 	ld a,0c9h		;1a64   ; un ret: sin bancos no hay nada que cambiar
 	ld (04703h),a		;1a66   ; lo escribe dentro de la instruccion de 0x4703
 	ld (046fdh),a		;1a69   ; lo escribe dentro de la instruccion de 0x46FD
@@ -2357,21 +2357,21 @@ empieza_64k:		; Sin mas memoria: quita los cambios de banco y pone sus saltos
 	ld a,0c9h		;1a83   ; un ret: nada en el gancho
 	ld (0fd9fh),a		;1a85   ; guarda BIOS: el gancho de la interrupcion
 prepara_juego:		; Marco, tablas de voltear, musica y variables
-	di			;1a88   ; sin interrupciones
+	di			;1a88   ; sin interrupciones mientras: pinta el marco de abajo
 	call pinta_marco		;1a89   ; pinta el marco de abajo
 	call prepara_losetas		;1a8c   ; prepara las losetas y las mascaras
 	call tabla_de_voltear		;1a8f   ; la tabla de volver del reves un byte, y donde esta el espejo
 	ld a,000h		;1a92   ; el cero no se usa
 	call guarda_iniciales		;1a94   ; guarda los valores iniciales de las tablas
 espera_empezar:		; Espera el espacio y pone la partida a cero
-	di			;1a97   ; sin interrupciones
+	di			;1a97   ; sin interrupciones mientras: los tres canales, callados
 	call calla		;1a98   ; los tres canales, callados
 	call lee_teclado_si		;1a9b   ; lee el teclado
 	ld a,02fh		;1a9e   ; el espacio
 	call tecla		;1aa0   ; Z si la tecla A no esta pulsada
 	jr nz,espera_empezar		;1aa3   ; no: espera el espacio y pone la partida a cero
 	call partida_a_cero		;1aa5   ; todo a su valor inicial
-	xor a			;1aa8   ; cero
+	xor a			;1aa8   ; A a cero, para vacia el fondo y llena la zona de juego
 	call borra_fondo		;1aa9   ; vacia el fondo y llena la zona de juego
 	ld a,006h		;1aac   ; el ritmo de la musica
 	ld (052f6h),a		;1aae   ; guarda la velocidad de la musica
@@ -2397,10 +2397,10 @@ espera_empezar:		; Espera el espacio y pone la partida a cero
 	ld (0258ah),a		;1ae0   ; guarda altura de Adso
 	ld hl,0b959h		;1ae3   ; los dibujos de Guillermo
 	ld de,0bc2eh		;1ae6   ; y su copia, para darles la vuelta
-	push de			;1ae9   ; lo aparta
+	push de			;1ae9   ; guarda donde queda la copia: la recoge en HL para voltearla
 	ld bc,002d5h		;1aea   ; 725 bytes
-	ldir		;1aed   ; lo copia
-	pop hl			;1aef   ; lo recupera
+	ldir		;1aed   ; copia los habitos de los monjes en: los mismos, del reves
+	pop hl			;1aef   ; HL, con lo que habia en DE
 	ld bc,09105h		;1af0   ; cinco bytes de ancho, 145 lineas
 	call voltea		;1af3   ; voltea B dibujos de C bytes de ancho
 	call cierra_espejo		;1af6   ; empieza con el espejo cerrado y sin clave
@@ -2411,17 +2411,17 @@ espera_empezar:		; Espera el espacio y pone la partida a cero
 	ld (0ce60h),a		;1b04   ; las del abad
 	ld (0ce90h),a		;1b07   ; las de Berengario
 	ld (0cec0h),a		;1b0a   ; las de Severino
-	xor a			;1b0d   ; cero
+	xor a			;1b0d   ; A a cero, para interrupciones que lleva esta vuelta
 	ld (0526dh),a		;1b0e   ; guarda interrupciones que lleva esta vuelta
 empieza_partida:		; Entra en la partida, nueva o cargada
-	di			;1b11   ; sin interrupciones
-	xor a			;1b12   ; cero
+	di			;1b11   ; sin interrupciones mientras: X de la pantalla que se ve
+	xor a			;1b12   ; A a cero, para X de la pantalla que se ve
 	ld (022b6h),a		;1b13   ; guarda X de la pantalla que se ve
 	ld (01dech),a		;1b16   ; lo escribe dentro de la instruccion de 0x1DEB
 	ld a,002h		;1b19   ; la puerta de la trampa, quieta
 	ld (01e0eh),a		;1b1b   ; lo escribe dentro de la instruccion de 0x1E0D
 	ld (02303h),sp		;1b1e   ; guarda la pila al empezar la partida
-	xor a			;1b22   ; cero
+	xor a			;1b22   ; A a cero, para vacia el fondo y llena la zona de juego
 	call borra_fondo		;1b23   ; vacia el fondo y llena la zona de juego
 	call calla		;1b26   ; los tres canales, callados
 	call pon_espejo		;1b29   ; pone en el suelo y en el decorado el espejo cerrado
@@ -2441,11 +2441,11 @@ DATA_dato_1b35:
 
 
 	call borra_frase		;1b36   ; deja en blanco el hueco de la frase
-	ei			;1b39   ; con interrupciones
+	ei			;1b39   ; vuelven las interrupciones, y con ellas la musica
 vuelta:		; La vuelta principal
 	nop			;1b3a   ; hueco para la prueba de los programadores
 	ld a,(02577h)		;1b3b   ; la ficha de Guillermo
-	ld (00500h),a		;1b3e   ; guarda a donde miraba Guillermo la vuelta anterior
+	ld (00500h),a		;1b3e   ; guarda el paso de Guillermo, para buscar camino solo cuando lo ha acabado
 	call teclas_y_espejo		;1b41   ; lee las teclas y mira si se dice la clave ante el espejo
 	call pausa_y_guardar		;1b44   ; STOP para el juego
 	call cinta		;1b47   ; TAB con CTRL
@@ -2462,8 +2462,8 @@ vuelta:		; La vuelta principal
 	call apunta_seguido		;1b67   ; la ficha del personaje al que sigue la camara
 	call sigue_camara		;1b6a   ; si el personaje seguido cambia de pantalla, monta la nueva
 	ld a,(022f9h)		;1b6d   ; no 0: hay pantalla nueva
-	and a			;1b70   ; es cero?
-	jr z,vuelta_1		;1b71   ; si: sigue en vuelta
+	and a			;1b70   ; es cero? (no 0: hay pantalla nueva)
+	jr z,vuelta_1		;1b71   ; si: adelante, a 0x1B78: mira que coge y que deja cada uno
 	call pinta_pantalla		;1b73   ; monta el decorado de la pantalla y lo ensenia
 	ld a,080h		;1b76   ; 0x80: que se repinte todo
 vuelta_1:
@@ -2473,18 +2473,18 @@ vuelta_1:
 	ld hl,02108h		;1b81   ; la fila de Guillermo
 	call mueve_y_dibuja		;1b84   ; un paso del personaje de la tabla HL
 	call mueve_a_todos		;1b87   ; adso, Malaquias, el abad, Berengario y Severino
-	xor a			;1b8a   ; cero
+	xor a			;1b8a   ; A a cero, para no 0: hay pantalla nueva
 	ld (022f9h),a		;1b8b   ; guarda no 0: hay pantalla nueva
 	ld (022eah),a		;1b8e   ; guarda ya se ha buscado un camino en esta vuelta
 	call pon_la_luz		;1b91   ; la luz de la lampara sigue a Adso
 	call voltea_puertas		;1b94   ; voltea los dibujos de las puertas si hace falta
 	call reflejo		;1b97   ; dibuja en el espejo a Guillermo y a Adso
 	ld a,(0526dh)		;1b9a   ; interrupciones que lleva esta vuelta
-	cp 02ah		;1b9d   ; el numero lo pone el programa sobre la marcha
+	cp 02ah		;1b9d   ; el numero se escribe aqui desde 0x1ACB y 0x38D5: la musica de los pasos
 	ld a,(02577h)		;1b9f   ; la ficha de Guillermo
 	and 001h		;1ba2   ; esta a medio paso?
 	call nz,s_pasos		;1ba4   ; el sonido de los pasos
-	xor a			;1ba7   ; cero
+	xor a			;1ba7   ; A a cero, para interrupciones que lleva esta vuelta
 	ld (0526dh),a		;1ba8   ; guarda interrupciones que lleva esta vuelta
 	call dibuja_todo		;1bab   ; dibuja las figuras, o la luz de la lampara
 	jp vuelta		;1bae   ; la vuelta principal
@@ -2494,31 +2494,31 @@ mueve_a_todos:		; Adso, Malaquias, el abad, Berengario y Severino
 	call abad		;1bb7   ; decide y mueve al abad
 	call berengario		;1bba   ; decide y mueve a Berengario, a Bernardo Gui o a Jorge
 	call severino		;1bbd   ; decide y mueve a Severino, o a Jorge al final
-	ret			;1bc0   ; vuelve
+	ret			;1bc0   ; fin de mueve_a_todos
 dibuja_todo:		; Dibuja las figuras, o la luz de la lampara
 	ld a,(00b08h)		;1bc1   ; no 0: a oscuras en la biblioteca
-	and a			;1bc4   ; es cero?
+	and a			;1bc4   ; es cero? (no 0: a oscuras en la biblioteca)
 	jp z,dibuja_figuras		;1bc5   ; si: dibuja todas las figuras que hayan cambiado
 a_oscuras:		; En la biblioteca sin luz no se dibuja a nadie
 	ld hl,02358h		;1bc8   ; el dibujo de Guillermo
 	ld de,00014h		;1bcb   ; veinte bytes por dibujo
 a_oscuras_1:
-	ld a,(hl)			;1bce   ; lo lee de HL
-	cp 0ffh		;1bcf   ; 0xFF: se acaba la lista
-	jr z,a_oscuras_3		;1bd1   ; si: sigue en a_oscuras
+	ld a,(hl)			;1bce   ; lee el dibujo de Guillermo
+	cp 0ffh		;1bcf   ; es 0xFF?
+	jr z,a_oscuras_3		;1bd1   ; si: adelante, a 0x1BDC: el dibujo de Adso
 	cp 0feh		;1bd3   ; 0xFE: no se ve
-	jr z,a_oscuras_2		;1bd5   ; si: sigue en a_oscuras
+	jr z,a_oscuras_2		;1bd5   ; si: adelante, a 0x1BD9: veinte bytes mas: el dibujo que sigue
 	res 7,(hl)		;1bd7   ; ya no hay que repintarlo
 a_oscuras_2:
-	add hl,de			;1bd9   ; el siguiente
-	jr a_oscuras_1		;1bda   ; sigue en a_oscuras
+	add hl,de			;1bd9   ; veinte bytes mas: el dibujo que sigue
+	jr a_oscuras_1		;1bda   ; atras, a 0x1BCE: 0xFE: no se ve
 a_oscuras_3:
 	ld a,(0236ch)		;1bdc   ; el dibujo de Adso
 	cp 0feh		;1bdf   ; 0xFE: Adso no se ve
-	ret z			;1be1   ; si es, vuelve
+	ret z			;1be1   ; sale de a_oscuras si es igual (0xFE: Adso no se ve)
 	ld a,(02334h)		;1be2   ; los objetos de Adso
 	and 080h		;1be5   ; lleva la lampara?
-	ret z			;1be7   ; si es, vuelve
+	ret z			;1be7   ; no: sale de a_oscuras
 	ld a,0bch		;1be8   ; 0xBC: figura especial, la luz
 	ld (02510h),a		;1bea   ; guarda el dibujo de la luz de la lampara
 	jp dibuja_figuras		;1bed   ; dibuja todas las figuras que hayan cambiado
@@ -2526,8 +2526,8 @@ pon_la_luz:		; La luz de la lampara sigue a Adso
 	ld a,0feh		;1bf0   ; 0xFE: no se ve
 	ld (02510h),a		;1bf2   ; guarda el dibujo de la luz de la lampara
 	ld a,(00b08h)		;1bf5   ; no 0: a oscuras en la biblioteca
-	and a			;1bf8   ; es cero?
-	ret z			;1bf9   ; si es, vuelve
+	and a			;1bf8   ; es cero? (no 0: a oscuras en la biblioteca)
+	ret z			;1bf9   ; sale de pon_la_luz si es cero: no 0: a oscuras en la biblioteca
 	ld a,(0236ch)		;1bfa   ; el dibujo de Adso
 	cp 0feh		;1bfd   ; 0xFE: Adso no se ve
 	jr z,a_oscuras		;1bff   ; si: en la biblioteca sin luz no se dibuja a nadie
@@ -2544,8 +2544,8 @@ pon_la_luz:		; La luz de la lampara sigue a Adso
 	ld (ix+013h),0feh		;1c1a   ; profundidad en Y
 	and 0fch		;1c1e   ; en losetas
 	sub 008h		;1c20   ; la luz empieza ocho antes
-	jr nc,pon_la_luz_1		;1c22   ; no: sigue en pon_la_luz
-	xor a			;1c24   ; cero
+	jr nc,pon_la_luz_1		;1c22   ; no: adelante, a 0x1C25: columna
+	xor a			;1c24   ; A a cero, para columna
 pon_la_luz_1:
 	ld (ix+001h),a		;1c25   ; columna
 	ld (ix+003h),a		;1c28   ; columna de antes
@@ -2555,27 +2555,27 @@ pon_la_luz_1:
 	cp 004h		;1c31   ; mas de media?
 	ld hl,00077h		;1c33   ; medidas de la luz
 	ld de,0004fh		;1c36   ; y las de la otra mitad
-	jr nc,pon_la_luz_2		;1c39   ; no: sigue en pon_la_luz
-	ex de,hl			;1c3b   ; cambia DE por HL
+	jr nc,pon_la_luz_2		;1c39   ; no: adelante, a 0x1C3C: la linea
+	ex de,hl			;1c3b   ; HL pasa a DE: medidas de la luz
 pon_la_luz_2:
 	ld (042d5h),hl		;1c3c   ; lo escribe dentro de la instruccion de 0x42D4
 	ld (04322h),de		;1c3f   ; lo escribe dentro de la instruccion de 0x4321
 	ld a,c			;1c43   ; la linea
 	and 0f8h		;1c44   ; en losetas
 	sub 018h		;1c46   ; la luz empieza 24 antes
-	jr nc,pon_la_luz_3		;1c48   ; no: sigue en pon_la_luz
-	xor a			;1c4a   ; cero
+	jr nc,pon_la_luz_3		;1c48   ; no: adelante, a 0x1C4B: linea
+	xor a			;1c4a   ; A a cero, para linea
 pon_la_luz_3:
 	ld (ix+002h),a		;1c4b   ; linea
 	ld (ix+004h),a		;1c4e   ; linea de antes
 	ld hl,0258ch		;1c51   ; si los dibujos de Adso estan del reves
-	xor a			;1c54   ; cero
+	xor a			;1c54   ; cero, que es un nop: la luz sin desplazar
 	bit 0,(hl)		;1c55   ; mira hacia el otro lado?
-	jr z,pon_la_luz_4		;1c57   ; si: sigue en pon_la_luz
+	jr z,pon_la_luz_4		;1c57   ; si: adelante, a 0x1C5B
 	ld a,029h		;1c59   ; la instruccion add hl,hl: corre la luz
 pon_la_luz_4:
 	ld (04303h),a		;1c5b   ; lo escribe dentro de la instruccion de 0x4303
-	ret			;1c5e   ; vuelve
+	ret			;1c5e   ; fin de pon_la_luz
 pinta_marco:		; Pinta el marco de abajo
 	ld hl,00000h		;1c5f   ; el principio de la pantalla
 	call vram_escribir		;1c62   ; prepara la VRAM para escribir en HL
@@ -2583,26 +2583,26 @@ pinta_marco:		; Pinta el marco de abajo
 pinta_marco_1:
 	ld a,000h		;1c68   ; negro
 	out (098h),a		;1c6a   ; a la VRAM
-	dec bc			;1c6c   ; uno menos
-	ld a,b			;1c6d   ; a cero?
-	or c			;1c6e   ; a cero?
-	jr nz,pinta_marco_1		;1c6f   ; no: sigue en pinta_marco
+	dec bc			;1c6c   ; BC, una vuelta menos
+	ld a,b			;1c6d   ; queda algo en BC?
+	or c			;1c6e   ; cero si los dos bytes de BC lo son
+	jr nz,pinta_marco_1		;1c6f   ; no: atras, a 0x1C68: negro
 	ld de,07480h		;1c71   ; el marco, entero
-	push de			;1c74   ; lo aparta
+	push de			;1c74   ; guarda los dibujos del marco: de ahi salen los colores
 	ld hl,0a000h		;1c75   ; linea 160
 	call a_vram		;1c78   ; de columna y linea a direccion de la VRAM
-	push hl			;1c7b   ; lo aparta
+	push hl			;1c7b   ; guarda HL mientras llama a vram_escribir
 	call vram_escribir		;1c7c   ; prepara la VRAM para escribir en HL
 	ld b,004h		;1c7f   ; 4 vueltas
 pinta_marco_2:
-	push bc			;1c81   ; lo aparta
-	push de			;1c82   ; lo aparta
+	push bc			;1c81   ; guarda BC: el bucle lo gasta
+	push de			;1c82   ; guarda DE: el bucle lo gasta
 	ld c,020h		;1c83   ; 32 letras por linea
 pinta_marco_3:
 	ld b,008h		;1c85   ; 8 vueltas
-	push de			;1c87   ; lo aparta
+	push de			;1c87   ; guarda DE: el bucle lo gasta
 pinta_marco_4:
-	ld a,(de)			;1c88   ; lo lee de DE
+	ld a,(de)			;1c88   ; lee el byte que toca: a la VRAM
 	out (098h),a		;1c89   ; a la VRAM
 	ld a,e			;1c8b   ; la columna
 	add a,020h		;1c8c   ; 32 mas: la linea siguiente
@@ -2610,54 +2610,54 @@ pinta_marco_4:
 	adc a,d			;1c8f   ; con el acarreo
 	sub e			;1c90   ; menos lo sumado
 	ld d,a			;1c91   ; byte alto
-	djnz pinta_marco_4		;1c92   ; y asi hasta acabar
-	pop de			;1c94   ; lo recupera
-	inc de			;1c95   ; avanza el destino
+	djnz pinta_marco_4		;1c92   ; repite desde 0x1C88, 8 vueltas: a la VRAM
+	pop de			;1c94   ; DE otra vez: una letra menos
+	inc de			;1c95   ; DE al byte siguiente, para la proxima
 	dec c			;1c96   ; una letra menos
-	jr nz,pinta_marco_3		;1c97   ; no: sigue en pinta_marco
-	pop de			;1c99   ; lo recupera
+	jr nz,pinta_marco_3		;1c97   ; no: atras, a 0x1C85: 8 vueltas
+	pop de			;1c99   ; DE otra vez: 256 bytes mas: la fila siguiente
 	inc d			;1c9a   ; 256 bytes mas: la fila siguiente
-	pop bc			;1c9b   ; lo recupera
-	djnz pinta_marco_2		;1c9c   ; y asi hasta acabar
-	pop hl			;1c9e   ; lo recupera
+	pop bc			;1c9b   ; BC otra vez: de los dibujos a los colores
+	djnz pinta_marco_2		;1c9c   ; repite desde 0x1C81, 4 vueltas: 32 letras por linea
+	pop hl			;1c9e   ; HL otra vez: de los dibujos a los colores
 	ld bc,02000h		;1c9f   ; de los dibujos a los colores
 	add hl,bc			;1ca2   ; el doble de lejos
 	call vram_escribir		;1ca3   ; prepara la VRAM para escribir en HL
-	pop hl			;1ca6   ; lo recupera
+	pop hl			;1ca6   ; HL, con lo que habia en DE
 	ld de,00400h		;1ca7   ; 1024 bytes: detras van sus colores
 	add hl,de			;1caa   ; los colores del marco
-	ex de,hl			;1cab   ; cambia DE por HL
+	ex de,hl			;1cab   ; HL pasa a DE: los colores del marco
 	ld c,080h		;1cac   ; 128: cuatro filas de 32
 pinta_marco_5:
-	ld a,(de)			;1cae   ; lo lee de DE
+	ld a,(de)			;1cae   ; lee el byte que toca: los colores del Spectrum pasados
 	ld hl,01cd8h		;1caf   ; los colores del Spectrum pasados a los del MSX
 	and 007h		;1cb2   ; la tinta
-	call hl_mas_a		;1cb4   ; HL + A
-	ld a,(hl)			;1cb7   ; lo lee de HL
-	add a,a			;1cb8   ; x 16
-	add a,a			;1cb9   ; x 16
-	add a,a			;1cba   ; x 16
-	add a,a			;1cbb   ; x 16
+	call hl_mas_a		;1cb4   ; HL + A, sin tocar otros registros: los ocho colores del Spectrum, en el MSX
+	ld a,(hl)			;1cb7   ; lee los ocho colores del Spectrum, en el MSX
+	add a,a			;1cb8   ; x 16: los ocho colores del Spectrum, en el MSX
+	add a,a			;1cb9   ; x 16: los ocho colores del Spectrum, en el MSX
+	add a,a			;1cba   ; x 16: los ocho colores del Spectrum, en el MSX
+	add a,a			;1cbb   ; x 16: los ocho colores del Spectrum, en el MSX
 	ld b,a			;1cbc   ; en los bits altos
 	ld hl,01cd8h		;1cbd   ; la misma tabla
-	ld a,(de)			;1cc0   ; lo lee de DE
-	rrca			;1cc1   ; entre 8
-	rrca			;1cc2   ; entre 8
-	rrca			;1cc3   ; entre 8
+	ld a,(de)			;1cc0   ; lee el byte que toca: el papel, en los bits bajos
+	rrca			;1cc1   ; el papel, en los bits bajos
+	rrca			;1cc2   ; el papel, en los bits bajos
+	rrca			;1cc3   ; el papel, en los bits bajos
 	and 007h		;1cc4   ; el papel
-	call hl_mas_a		;1cc6   ; HL + A
-	ld a,(hl)			;1cc9   ; lo lee de HL
+	call hl_mas_a		;1cc6   ; HL + A, sin tocar otros registros: los ocho colores del Spectrum, en el MSX
+	ld a,(hl)			;1cc9   ; lee los ocho colores del Spectrum, en el MSX
 	or b			;1cca   ; los dos juntos
 	ld b,008h		;1ccb   ; 8 vueltas
 pinta_marco_6:
 	out (098h),a		;1ccd   ; a la VRAM
-	ex de,hl			;1ccf   ; cambia DE por HL
-	ex de,hl			;1cd0   ; cambia DE por HL
-	djnz pinta_marco_6		;1cd1   ; y asi hasta acabar
-	inc de			;1cd3   ; avanza el destino
+	ex de,hl			;1ccf   ; HL pasa a DE: los ocho colores del Spectrum, en el MSX
+	ex de,hl			;1cd0   ; HL pasa a DE: a la VRAM
+	djnz pinta_marco_6		;1cd1   ; repite desde 0x1CCD, 8 vueltas: a la VRAM
+	inc de			;1cd3   ; DE al byte siguiente, para la proxima
 	dec c			;1cd4   ; una letra menos
-	jr nz,pinta_marco_5		;1cd5   ; no: sigue en pinta_marco
-	ret			;1cd7   ; vuelve
+	jr nz,pinta_marco_5		;1cd5   ; no: atras, a 0x1CAE: los colores del Spectrum pasados
+	ret			;1cd7   ; fin de pinta_marco
 
 ; ----------------------------------------------------------------------
 ; DATOS colores_msx: Los ocho colores del Spectrum, en el MSX
@@ -2677,142 +2677,142 @@ DATA_colores_msx:
 tabla_de_paso:		; Que casillas mira segun hacia donde va
 	ld hl,01daah		;1ce0   ; las casillas de delante, ocupando cuatro
 	bit 7,(iy+005h)		;1ce3   ; mira el bit 7: si va por una escalera, y como
-	jr z,tabla_de_paso_1		;1ce7   ; si: sigue en tabla_de_paso
+	jr z,tabla_de_paso_1		;1ce7   ; si: adelante, a 0x1CEC: hacia donde mira
 	ld hl,01dcah		;1ce9   ; ocupando una, en las escaleras
 tabla_de_paso_1:
 	ld a,(iy+001h)		;1cec   ; hacia donde mira
 mas_ocho_a:		; HL + 8 x A
-	add a,a			;1cef   ; x 8
-	add a,a			;1cf0   ; x 8
-	add a,a			;1cf1   ; x 8
-	add a,l			;1cf2   ; HL + A
-	ld l,a			;1cf3   ; HL + A
-	adc a,h			;1cf4   ; HL + A
-	sub l			;1cf5   ; HL + A
-	ld h,a			;1cf6   ; HL + A
-	ret			;1cf7   ; vuelve
+	add a,a			;1cef   ; x 8: cada fila de la tabla son ocho bytes
+	add a,a			;1cf0   ; x 8: cada fila de la tabla son ocho bytes
+	add a,a			;1cf1   ; x 8: cada fila de la tabla son ocho bytes
+	add a,l			;1cf2   ; HL + A, sin tocar otros registros: ocupando una, en las escaleras
+	ld l,a			;1cf3   ; L, ya sumado
+	adc a,h			;1cf4   ; el acarreo pasa a H
+	sub l			;1cf5   ; sin contar L dos veces
+	ld h,a			;1cf6   ; H, ya sumado: HL listo
+	ret			;1cf7   ; fin de mas_ocho_a
 dentro_de_rejilla:		; Resta la esquina; acarreo si cae fuera del centro de la rejilla
 	ld a,h			;1cf8   ; la Y
-	sub 000h		;1cf9   ; el numero lo pone el programa sobre la marcha
-	ret c			;1cfb   ; si no llega, vuelve
+	sub 000h		;1cf9   ; el numero se escribe aqui desde 0x0710: cuatro casillas antes
+	ret c			;1cfb   ; por encima de la rejilla
 	cp 002h		;1cfc   ; dos casillas de margen por arriba
-	ret c			;1cfe   ; si no llega, vuelve
+	ret c			;1cfe   ; sale de dentro_de_rejilla si es menor (dos casillas de margen por arriba)
 	cp 016h		;1cff   ; y dos por abajo
-	ccf			;1d01   ; al reves
-	ret c			;1d02   ; si no llega, vuelve
+	ccf			;1d01   ; el acarreo, del reves: ahora avisa de lo contrario
+	ret c			;1d02   ; por debajo de la rejilla
 	ld h,a			;1d03   ; la fila de la rejilla
 	ld a,l			;1d04   ; la X
-	sub 000h		;1d05   ; el numero lo pone el programa sobre la marcha
-	ret c			;1d07   ; si no llega, vuelve
+	sub 000h		;1d05   ; el numero se escribe aqui desde 0x0706: cuatro casillas antes
+	ret c			;1d07   ; a la izquierda de la rejilla
 	cp 002h		;1d08   ; dos casillas de margen por la izquierda
-	ret c			;1d0a   ; si no llega, vuelve
+	ret c			;1d0a   ; sale de dentro_de_rejilla si es menor (dos casillas de margen por la izquierda)
 	cp 016h		;1d0b   ; y dos por la derecha
-	ccf			;1d0d   ; al reves
-	ret c			;1d0e   ; si no llega, vuelve
+	ccf			;1d0d   ; el acarreo, del reves: ahora avisa de lo contrario
+	ret c			;1d0e   ; a la derecha de la rejilla
 	ld l,a			;1d0f   ; la columna de la rejilla
-	ret			;1d10   ; vuelve
+	ret			;1d10   ; fin de dentro_de_rejilla
 mira_delante_sin:		; Mira las alturas de delante sin restar la suya
 	ld b,a			;1d11   ; lo guarda, para devolverlo
-	xor a			;1d12   ; cero
-	jr mira_delante_1		;1d13   ; sigue en mira_delante
+	xor a			;1d12   ; A a cero, para en B, la altura a la que empieza su planta
+	jr mira_delante_1		;1d13   ; adelante, a 0x1D28: Y
 mira_delante:		; Las 16 alturas de delante, menos la suya: en A y C, las dos que va a pisar
 	ld e,a			;1d15   ; lo guarda
 	ld a,(iy+004h)		;1d16   ; altura
 	call planta		;1d19   ; en B, la altura a la que empieza su planta
 	ld a,(022fbh)		;1d1c   ; la altura de la planta que se ve
 	cp b			;1d1f   ; la planta que se ve?
-	scf			;1d20   ; acarreo: asi avisa a quien llama
+	scf			;1d20   ; acarreo: mira_delante dice que no
 	ld a,e			;1d21   ; como estaba
-	ret nz			;1d22   ; si no es, vuelve
+	ret nz			;1d22   ; sale de mira_delante si no es cero: como estaba
 	ld a,(iy+004h)		;1d23   ; altura
 	sub b			;1d26   ; menos la de su planta
 	ld b,e			;1d27   ; lo que habia en A
 mira_delante_1:
 	ld (mira_delante_4+1),a		;1d28   ; lo escribe dentro de la instruccion de 0x1D7B
-	ex de,hl			;1d2b   ; cambia DE por HL
+	ex de,hl			;1d2b   ; HL pasa a DE, y al reves
 	ld h,(iy+003h)		;1d2c   ; Y
 	ld l,(iy+002h)		;1d2f   ; X
 	call dentro_de_rejilla		;1d32   ; resta la esquina
 	ld a,b			;1d35   ; lo que habia en A
-	ex de,hl			;1d36   ; cambia DE por HL
-	ret c			;1d37   ; si no llega, vuelve
-	ex de,hl			;1d38   ; cambia DE por HL
+	ex de,hl			;1d36   ; HL pasa a DE: lo que habia en A
+	ret c			;1d37   ; fuera de la rejilla no se mira nada
+	ex de,hl			;1d38   ; HL pasa a DE: fuera de la rejilla no se mira nada
 	ld a,l			;1d39   ; la columna
 	ld l,h			;1d3a   ; la fila
 	ld h,000h		;1d3b   ; 16 bits
-	add hl,hl			;1d3d   ; x 8
-	add hl,hl			;1d3e   ; x 8
-	add hl,hl			;1d3f   ; x 8
-	ld d,h			;1d40   ; x 8
+	add hl,hl			;1d3d   ; x 8: 16 bits
+	add hl,hl			;1d3e   ; x 8: 16 bits
+	add hl,hl			;1d3f   ; x 8: 16 bits
+	ld d,h			;1d40   ; lo que ocupan ocho casillas de cada fila
 	add a,l			;1d41   ; la columna
 	ld e,a			;1d42   ; x 8 mas la columna
-	add hl,hl			;1d43   ; x 2
+	add hl,hl			;1d43   ; x 2: x 8 mas la columna
 	add hl,de			;1d44   ; x 24 mas la columna
 	ld de,(022cbh)		;1d45   ; la rejilla de alturas en uso, de 24 x 24
 	add hl,de			;1d49   ; su celda
-	ex de,hl			;1d4a   ; cambia DE por HL
+	ex de,hl			;1d4a   ; HL pasa a DE: su celda
 	call tabla_de_paso		;1d4b   ; que casillas mira segun hacia donde va
-	ld a,(hl)			;1d4e   ; lo lee de HL
+	ld a,(hl)			;1d4e   ; lo que se suma por columna, byte bajo
 	ld (01d80h),a		;1d4f   ; lo escribe dentro de la instruccion de 0x1D7F
-	inc hl			;1d52   ; avanza en la tabla
-	ld a,(hl)			;1d53   ; lo lee de HL
+	inc hl			;1d52   ; HL al byte siguiente: lo que se suma por columna, byte alto
+	ld a,(hl)			;1d53   ; lo que se suma por columna, byte alto
 	ld (01d81h),a		;1d54   ; lo escribe dentro de la instruccion de 0x1D7F
-	inc hl			;1d57   ; avanza en la tabla
-	ld a,(hl)			;1d58   ; lo lee de HL
+	inc hl			;1d57   ; HL al byte siguiente: lo que se suma por fila, byte bajo
+	ld a,(hl)			;1d58   ; lo que se suma por fila, byte bajo
 	ld (01d87h),a		;1d59   ; lo escribe dentro de la instruccion de 0x1D86
-	inc hl			;1d5c   ; avanza en la tabla
-	ld a,(hl)			;1d5d   ; lo lee de HL
+	inc hl			;1d5c   ; HL al byte siguiente: lo que se suma por fila, byte alto
+	ld a,(hl)			;1d5d   ; lo que se suma por fila, byte alto
 	ld (01d88h),a		;1d5e   ; lo escribe dentro de la instruccion de 0x1D86
-	inc hl			;1d61   ; avanza en la tabla
-	ld a,(hl)			;1d62   ; lo lee de HL
-	inc hl			;1d63   ; avanza en la tabla
-	push hl			;1d64   ; lo aparta
+	inc hl			;1d61   ; HL al byte siguiente: donde empieza el cuadro, byte bajo
+	ld a,(hl)			;1d62   ; donde empieza el cuadro, byte bajo
+	inc hl			;1d63   ; HL al byte siguiente: hasta la primera casilla
+	push hl			;1d64   ; guarda HL: el bucle lo gasta
 	ld h,(hl)			;1d65   ; hasta la primera casilla
 	ld l,a			;1d66   ; en HL
 	add hl,de			;1d67   ; desde su celda
 	ld de,02306h		;1d68   ; las 4 x 4 alturas que tiene delante
 	ld b,004h		;1d6b   ; 4 vueltas
 mira_delante_2:
-	push bc			;1d6d   ; lo aparta
-	push hl			;1d6e   ; lo aparta
+	push bc			;1d6d   ; guarda BC: el bucle lo gasta
+	push hl			;1d6e   ; guarda HL: el bucle lo gasta
 	ld b,004h		;1d6f   ; 4 vueltas
 mira_delante_3:
-	push bc			;1d71   ; lo aparta
-	ld a,(hl)			;1d72   ; lo lee de HL
+	push bc			;1d71   ; guarda las filas que quedan
+	ld a,(hl)			;1d72   ; la altura de la casilla, y si hay alguien
 	cp 010h		;1d73   ; 0x10: no hay nadie en la casilla
-	jr c,mira_delante_4		;1d75   ; si: sigue en mira_delante
+	jr c,mira_delante_4		;1d75   ; si: adelante, a 0x1D7B: lo que hay que sumar para la casilla
 	and 030h		;1d77   ; solo la marca de quien esta
-	jr mira_delante_5		;1d79   ; sigue en mira_delante
+	jr mira_delante_5		;1d79   ; adelante, a 0x1D7D: lo que hay que sumar para la casilla
 mira_delante_4:
-	sub 000h		;1d7b   ; el numero lo pone el programa sobre la marcha
+	sub 000h		;1d7b   ; el numero se escribe aqui desde 0x1D28
 mira_delante_5:
-	ld (de),a			;1d7d   ; lo escribe en DE
-	inc de			;1d7e   ; avanza el destino
-	ld bc,00000h		;1d7f   ; el numero lo pone el programa sobre la marcha
+	ld (de),a			;1d7d   ; lo guarda en las 4 x 4 alturas que tiene delante
+	inc de			;1d7e   ; DE al byte siguiente de las 4 x 4 alturas que tiene delante
+	ld bc,00000h		;1d7f   ; lo que hay que sumar para la casilla de al lado, que se escribe aqui
 	add hl,bc			;1d82   ; la casilla siguiente
-	pop bc			;1d83   ; lo recupera
-	djnz mira_delante_3		;1d84   ; y asi hasta acabar
-	ld bc,00000h		;1d86   ; el numero lo pone el programa sobre la marcha
-	pop hl			;1d89   ; lo recupera
+	pop bc			;1d83   ; BC otra vez: lo que hay que sumar para la fila siguiente
+	djnz mira_delante_3		;1d84   ; repite desde 0x1D71, 4 vueltas: las filas que quedan
+	ld bc,00000h		;1d86   ; lo que hay que sumar para la fila siguiente, que se escribe aqui
+	pop hl			;1d89   ; HL otra vez: la fila siguiente
 	add hl,bc			;1d8a   ; la fila siguiente
-	pop bc			;1d8b   ; lo recupera
-	djnz mira_delante_2		;1d8c   ; y asi hasta acabar
-	pop hl			;1d8e   ; lo recupera
-	inc hl			;1d8f   ; avanza en la tabla
+	pop bc			;1d8b   ; BC otra vez: mira el bit 7
+	djnz mira_delante_2		;1d8c   ; repite desde 0x1D6D, 4 vueltas: 4 vueltas
+	pop hl			;1d8e   ; HL otra vez: mira el bit 7
+	inc hl			;1d8f   ; HL al byte siguiente, para la proxima
 	bit 7,(iy+005h)		;1d90   ; mira el bit 7: si va por una escalera, y como
-	jr z,mira_delante_6		;1d94   ; si: sigue en mira_delante
+	jr z,mira_delante_6		;1d94   ; si: adelante, a 0x1D9E: la altura de la casilla de delante
 	ld a,(02307h)		;1d96   ; la altura de la casilla de delante
 	ld c,a			;1d99   ; la casilla que va a pisar
 	ld a,(0230bh)		;1d9a   ; la altura de dos casillas mas alla
-	ret			;1d9d   ; vuelve
+	ret			;1d9d   ; fin de mira_delante
 mira_delante_6:
 	ld a,(02307h)		;1d9e   ; la altura de la casilla de delante
 	ld c,a			;1da1   ; la primera de las dos
 	ld a,(02308h)		;1da2   ; la altura de la otra casilla de delante
 	cp c			;1da5   ; son iguales?
-	ret z			;1da6   ; si es, vuelve
+	ret z			;1da6   ; si: sale de mira_delante
 	ld a,002h		;1da7   ; no: no se puede pasar
-	ret			;1da9   ; vuelve
+	ret			;1da9   ; fin de mira_delante
 
 ; ----------------------------------------------------------------------
 ; DATOS tablas_de_paso: Por cada orientacion: por donde mirar las 16 casillas
@@ -2831,24 +2831,24 @@ DATA_tablas_de_paso:
 
 mueve_guillermo:		; Lee las teclas y mueve a Guillermo
 	nop			;1dea   ; hueco
-	ld a,000h		;1deb   ; el numero lo pone el programa sobre la marcha
-	and a			;1ded   ; es cero?
+	ld a,000h		;1deb   ; el numero se escribe aqui desde 0x1B16 y 0x1DF2 y 0x2855: X de la pantalla que se ve
+	and a			;1ded   ; mira si A es cero
 	jr z,guillermo_anda		;1dee   ; si: girar a los lados y andar hacia delante
 	dec a			;1df0   ; cuenta de la caida
-	ret z			;1df1   ; si es, vuelve
+	ret z			;1df1   ; sale de mueve_guillermo si es cero: cuenta de la caida
 	ld (01dech),a		;1df2   ; lo escribe dentro de la instruccion de 0x1DEB
 	cp 013h		;1df5   ; 0x13: acaba de empezar a caer
-	jr nz,mueve_guillermo_1		;1df7   ; no: sigue en mueve_guillermo
+	jr nz,mueve_guillermo_1		;1df7   ; no: adelante, a 0x1E06: la ultima vuelta
 	ld a,(01e0eh)		;1df9   ; a quien le toca
 	cp 002h		;1dfc   ; a Guillermo
-	jr nz,mueve_guillermo_1		;1dfe   ; no: sigue en mueve_guillermo
+	jr nz,mueve_guillermo_1		;1dfe   ; no: adelante, a 0x1E06: la ultima vuelta
 	dec (iy+002h)		;1e00   ; X
 	jp prepara_dibujo		;1e03   ; elige el dibujo y calcula donde va
 mueve_guillermo_1:
 	cp 001h		;1e06   ; la ultima vuelta
-	jr z,mueve_guillermo_2		;1e08   ; si: sigue en mueve_guillermo
+	jr z,mueve_guillermo_2		;1e08   ; si: adelante, a 0x1E22: estado del dibujo
 	ld a,(ix+002h)		;1e0a   ; linea
-	add a,002h		;1e0d   ; el numero lo pone el programa sobre la marcha
+	add a,002h		;1e0d   ; el numero se escribe aqui desde 0x1B1B y 0x39FA: la puerta de la trampa, quieta
 	ld (ix+002h),a		;1e0f   ; linea
 	ld a,(ix+000h)		;1e12   ; estado del dibujo
 	and 03fh		;1e15   ; sin las marcas de antes
@@ -2856,14 +2856,14 @@ mueve_guillermo_1:
 	ld (ix+000h),a		;1e19   ; estado del dibujo
 	ld a,0ffh		;1e1c   ; se ha movido
 	ld (02302h),a		;1e1e   ; guarda 0xFF: alguien se ha movido
-	ret			;1e21   ; vuelve
+	ret			;1e21   ; fin de mueve_guillermo
 mueve_guillermo_2:
 	ld (ix+000h),0feh		;1e22   ; estado del dibujo
-	ret			;1e26   ; vuelve
+	ret			;1e26   ; fin de mueve_guillermo
 guillermo_anda:		; Girar a los lados y andar hacia delante
 	ld a,(0335fh)		;1e27   ; a quien sigue la camara
-	and a			;1e2a   ; es cero?
-	ret nz			;1e2b   ; si no es, vuelve
+	and a			;1e2a   ; es cero? (a quien sigue la camara)
+	ret nz			;1e2b   ; sale de guillermo_anda si no es cero: a quien sigue la camara
 	ld a,008h		;1e2c   ; flecha izquierda
 	call tecla_nueva		;1e2e   ; Z si la tecla A no se acaba de pulsar
 	ld c,001h		;1e31   ; un cuarto a la izquierda
@@ -2874,18 +2874,18 @@ guillermo_anda:		; Girar a los lados y andar hacia delante
 	jp nz,gira_cuerpo		;1e3d   ; no: se gira un cuarto de vuelta
 	ld a,000h		;1e40   ; flecha arriba
 	call tecla		;1e42   ; Z si la tecla A no esta pulsada
-	ret z			;1e45   ; si es, vuelve
+	ret z			;1e45   ; sale de guillermo_anda si tecla vuelve con Z
 	call mira_delante		;1e46   ; las 16 alturas de delante, menos la suya
 	jp intenta_avanzar		;1e49   ; avanza si la altura de delante lo permite
 pon_en_el_suelo:		; Escribe C en las cuatro casillas que ocupa
 	call celda_del_suelo		;1e4c   ; en IX, la celda de la rejilla donde esta
-	ret c			;1e4f   ; si no llega, vuelve
+	ret c			;1e4f   ; sale de pon_en_el_suelo si celda_del_suelo vuelve con C
 	ld a,(ix+000h)		;1e50   ; la celda del suelo
 	and 00fh		;1e53   ; solo la altura
 	or c			;1e55   ; mas la marca
 	ld (ix+000h),a		;1e56   ; la celda del suelo
 	bit 7,(iy+005h)		;1e59   ; mira el bit 7: si va por una escalera, y como
-	ret nz			;1e5d   ; si no es, vuelve
+	ret nz			;1e5d   ; sale de pon_en_el_suelo si no es cero: mas la marca
 	ld a,(ix-001h)		;1e5e   ; la celda de al lado en X
 	and 00fh		;1e61   ; solo la altura
 	or c			;1e63   ; mas la marca
@@ -2898,18 +2898,18 @@ pon_en_el_suelo:		; Escribe C en las cuatro casillas que ocupa
 	and 00fh		;1e73   ; solo la altura
 	or c			;1e75   ; mas la marca
 	ld (ix-019h),a		;1e76   ; la celda en diagonal
-	ret			;1e79   ; vuelve
+	ret			;1e79   ; fin de pon_en_el_suelo
 mueve_y_dibuja:		; Un paso del personaje de la tabla HL
 	call reparte_direcciones		;1e7a   ; mete en las rutinas las direcciones del personaje
 	ld ix,02358h		;1e7d   ; el dibujo de Guillermo
 	call guarda_anterior		;1e81   ; la posicion y el tamanio pasan a ser los de antes
 	ld iy,02577h		;1e84   ; la ficha de Guillermo
 	ld c,000h		;1e88   ; se quita de donde estaba
-	push ix		;1e8a   ; lo aparta
+	push ix		;1e8a   ; guarda IX mientras llama a pon_en_el_suelo
 	call pon_en_el_suelo		;1e8c   ; escribe C en las cuatro casillas que ocupa
-	pop ix		;1e8f   ; lo recupera
+	pop ix		;1e8f   ; IX otra vez: 1: Malaquias tiene que subir
 	ld a,(03aceh)		;1e91   ; 1: Malaquias tiene que subir
-	and a			;1e94   ; es cero?
+	and a			;1e94   ; es cero? (1: Malaquias tiene que subir)
 	ld a,000h		;1e95   ; sin tocar las banderas
 	ld (03aceh),a		;1e97   ; guarda 1: Malaquias tiene que subir
 	call medio_paso		;1e9a   ; si esta a medio paso, lo acaba
@@ -2930,28 +2930,28 @@ intenta_avanzar:		; Avanza si la altura de delante lo permite
 	ld d,a			;1ebe   ; la primera casilla
 	ld a,c			;1ebf   ; la segunda
 	cp 010h		;1ec0   ; 0x10: hay un personaje
-	ret z			;1ec2   ; si es, vuelve
+	ret z			;1ec2   ; no pasa por encima de otro
 	cp 020h		;1ec3   ; 0x20: esta Adso
-	ret z			;1ec5   ; si es, vuelve
+	ret z			;1ec5   ; no pasa por encima de Adso
 	ld a,d			;1ec6   ; la primera, otra vez
 	bit 5,(iy+005h)		;1ec7   ; mira el bit 5: si va por una escalera, y como
-	jr z,intenta_avanzar_2		;1ecb   ; si: sigue en intenta_avanzar
+	jr z,intenta_avanzar_2		;1ecb   ; si: adelante, a 0x1EDA: altura
 	ld b,a			;1ecd   ; la primera
 	call mira_hacia_el_eje		;1ece   ; Z segun hacia donde mira
 	ld a,b			;1ed1   ; la primera
-	jr z,intenta_avanzar_1		;1ed2   ; si: sigue en intenta_avanzar
+	jr z,intenta_avanzar_1		;1ed2   ; si: adelante, a 0x1ED5: no estan al mismo nivel: no avanza
 	ld a,c			;1ed4   ; o la segunda, segun hacia donde mira
 intenta_avanzar_1:
-	and a			;1ed5   ; es cero?
-	ret nz			;1ed6   ; si no es, vuelve
+	and a			;1ed5   ; mira si A es cero
+	ret nz			;1ed6   ; no estan al mismo nivel: no avanza
 	jp da_el_paso		;1ed7   ; avanza y cambia el dibujo
 intenta_avanzar_2:
 	inc (iy+004h)		;1eda   ; altura
 	cp 001h		;1edd   ; un escalon arriba?
-	jr z,intenta_avanzar_3		;1edf   ; si: sigue en intenta_avanzar
+	jr z,intenta_avanzar_3		;1edf   ; si: adelante, a 0x1EEE: son iguales las dos
 	dec (iy+004h)		;1ee1   ; altura
-	cp 0ffh		;1ee4   ; 0xFF: se acaba la lista
-	ret nz			;1ee6   ; si no es, vuelve
+	cp 0ffh		;1ee4   ; 0xFF es -1: un escalon abajo?
+	ret nz			;1ee6   ; ni sube ni baja un escalon: no se puede pasar
 	set 4,(iy+005h)		;1ee7   ; pone el bit 4: si va por una escalera, y como
 	dec (iy+004h)		;1eeb   ; altura
 intenta_avanzar_3:
@@ -2960,9 +2960,9 @@ intenta_avanzar_3:
 	ld a,(iy+005h)		;1ef1   ; si va por una escalera, y como
 	and 010h		;1ef4   ; si baja o no
 	ld (iy+005h),a		;1ef6   ; si va por una escalera, y como
-	push hl			;1ef9   ; lo aparta
+	push hl			;1ef9   ; guarda HL mientras llama a suma_desplazamiento
 	call suma_desplazamiento		;1efa   ; suma a X e Y lo que toca
-	pop hl			;1efd   ; lo recupera
+	pop hl			;1efd   ; HL otra vez: Z segun hacia donde mira
 	call mira_hacia_el_eje		;1efe   ; Z segun hacia donde mira
 	call z,suma_desplazamiento		;1f01   ; suma a X e Y lo que toca
 	ld a,0ffh		;1f04   ; 0xFF: se ha movido
@@ -2971,16 +2971,16 @@ intenta_avanzar_3:
 mira_hacia_el_eje:		; Z segun hacia donde mira
 	ld a,(iy+001h)		;1f0b   ; hacia donde mira
 	and 003h		;1f0e   ; el bit 0: eje; el bit 1: sentido
-	ret z			;1f10   ; si es, vuelve
+	ret z			;1f10   ; sale de mira_hacia_el_eje si es cero: el bit 0: eje; el bit 1: sentido
 	xor 003h		;1f11   ; 0 si mira al sur o al norte del plano
-	ret			;1f13   ; vuelve
+	ret			;1f13   ; fin de mira_hacia_el_eje
 avanza_en_llano:		; Desde el llano: igual, un escalon arriba o uno abajo
 	cp 001h		;1f14   ; un escalon arriba?
 	jr z,sube_escalon		;1f16   ; si: un escalon arriba
-	cp 0ffh		;1f18   ; 0xFF: se acaba la lista
+	cp 0ffh		;1f18   ; 0xFF es -1: un escalon abajo?
 	jr z,baja_escalon		;1f1a   ; si: un escalon abajo
-	and a			;1f1c   ; es cero?
-	ret nz			;1f1d   ; si no es, vuelve
+	and a			;1f1c   ; mira si A es cero
+	ret nz			;1f1d   ; ni igual, ni uno arriba, ni uno abajo: no se puede pasar
 	jr mismo_nivel		;1f1e   ; solo si las dos casillas de delante son iguales
 sube_escalon:		; Un escalon arriba
 	inc (iy+004h)		;1f20   ; altura
@@ -2991,23 +2991,23 @@ baja_escalon:		; Un escalon abajo
 	ld a,090h		;1f2a   ; en escalera, bajando
 empieza_escalera:		; Pasa a ocupar una sola casilla de fondo
 	ld (iy+005h),a		;1f2c   ; si va por una escalera, y como
-	push hl			;1f2f   ; lo aparta
+	push hl			;1f2f   ; guarda HL mientras llama a suma_desplazamiento
 	call suma_desplazamiento		;1f30   ; suma a X e Y lo que toca
-	pop hl			;1f33   ; lo recupera
+	pop hl			;1f33   ; HL otra vez: Z segun hacia donde mira
 	call mira_hacia_el_eje		;1f34   ; Z segun hacia donde mira
 	call nz,suma_desplazamiento		;1f37   ; suma a X e Y lo que toca
 	ld a,0ffh		;1f3a   ; 0xFF: se ha movido
 	ld (02302h),a		;1f3c   ; guarda 0xFF: alguien se ha movido
 	jr $+31		;1f3f   ; el dibujo siguiente de los cuatro del paso
 suma_desplazamiento:		; Suma a X e Y lo que toca
-	ld a,(hl)			;1f41   ; lo lee de HL
+	ld a,(hl)			;1f41   ; lee el byte que toca: X
 	add a,(iy+002h)		;1f42   ; X
 	ld (iy+002h),a		;1f45   ; X
-	inc hl			;1f48   ; avanza en la tabla
-	ld a,(hl)			;1f49   ; lo lee de HL
+	inc hl			;1f48   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;1f49   ; lee el byte que toca: Y
 	add a,(iy+003h)		;1f4a   ; Y
 	ld (iy+003h),a		;1f4d   ; Y
-	ret			;1f50   ; vuelve
+	ret			;1f50   ; fin de suma_desplazamiento
 mismo_nivel:		; Solo si las dos casillas de delante son iguales
 	sub c			;1f51   ; la diferencia
 	inc a			;1f52   ; mas uno
@@ -3036,7 +3036,7 @@ paso_siguiente:		; El dibujo siguiente de los cuatro del paso
 gira_cuerpo:		; Se gira un cuarto de vuelta
 	ld (iy+000h),000h		;1f69   ; paso
 	bit 7,(iy+005h)		;1f6d   ; mira el bit 7: si va por una escalera, y como
-	jr z,gira_cuerpo_1		;1f71   ; si: sigue en gira_cuerpo
+	jr z,gira_cuerpo_1		;1f71   ; si: adelante, a 0x1F7B: hacia donde mira
 	ld a,(iy+005h)		;1f73   ; si va por una escalera, y como
 	xor 020h		;1f76   ; la figura del reves
 	ld (iy+005h),a		;1f78   ; si va por una escalera, y como
@@ -3049,39 +3049,39 @@ prepara_dibujo:		; Elige el dibujo y calcula donde va
 	call elige_dibujo		;1f84   ; que dibujo toca segun el paso y hacia donde mira
 	ld a,0ffh		;1f87   ; 0xFF: se ha movido
 	ld (02302h),a		;1f89   ; guarda 0xFF: alguien se ha movido
-	push hl			;1f8c   ; lo aparta
+	push hl			;1f8c   ; guarda HL mientras llama a dibuja_o_quita
 	call dibuja_o_quita		;1f8d   ; calcula donde va
-	pop hl			;1f90   ; lo recupera
+	pop hl			;1f90   ; HL otra vez: su dibujo
 apunta_dibujo:		; Mete el dibujo en su ficha y la marca para repintar
-	ld a,(hl)			;1f91   ; lo lee de HL
+	ld a,(hl)			;1f91   ; lee el byte que toca: su dibujo
 	ld (ix+007h),a		;1f92   ; su dibujo
-	inc hl			;1f95   ; avanza en la tabla
-	ld a,(hl)			;1f96   ; lo lee de HL
+	inc hl			;1f95   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;1f96   ; lee el byte que toca: su dibujo, byte alto
 	ld (ix+008h),a		;1f97   ; su dibujo, byte alto
-	inc hl			;1f9a   ; avanza en la tabla
-	ld a,(hl)			;1f9b   ; lo lee de HL
+	inc hl			;1f9a   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;1f9b   ; lee el byte que toca: ancho
 	ld (ix+005h),a		;1f9c   ; ancho
-	inc hl			;1f9f   ; avanza en la tabla
-	ld a,(hl)			;1fa0   ; lo lee de HL
+	inc hl			;1f9f   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;1fa0   ; lee el byte que toca: alto
 	ld (ix+006h),a		;1fa1   ; alto
 	ld a,080h		;1fa4   ; 0x80: que se repinte
 	or c			;1fa6   ; mas la profundidad
 	ld (ix+000h),a		;1fa7   ; estado del dibujo
 	ld a,(iy+001h)		;1faa   ; hacia donde mira
 	call gira		;1fad   ; pasa la orientacion del plano a la de la pantalla
-	srl a		;1fb0   ; entre 2
+	srl a		;1fb0   ; entre 2: pasa la orientacion del plano
 	xor (iy+006h)		;1fb2   ; si su dibujo esta del reves
 	call nz,voltea_guillermo		;1fb5   ; voltea los dibujos de Guillermo
 	ld a,0ffh		;1fb8   ; 0xFF: se ha movido
 	ld (02302h),a		;1fba   ; guarda 0xFF: alguien se ha movido
-	ret			;1fbd   ; vuelve
+	ret			;1fbd   ; fin de apunta_dibujo
 elige_dibujo:		; Que dibujo toca segun el paso y hacia donde mira
 	ld e,(iy+000h)		;1fbe   ; paso
 	ld a,(iy+001h)		;1fc1   ; hacia donde mira
 	call gira		;1fc4   ; pasa la orientacion del plano a la de la pantalla
 	ld d,a			;1fc7   ; la orientacion en la pantalla
-	add a,a			;1fc8   ; x 4
-	add a,a			;1fc9   ; x 4
+	add a,a			;1fc8   ; x 4: pasa la orientacion del plano
+	add a,a			;1fc9   ; x 4: pasa la orientacion del plano
 	or e			;1fca   ; y el paso
 	ld l,a			;1fcb   ; se guarda
 	ld a,(ix+00bh)		;1fcc   ; si es un monje, y su cara
@@ -3091,43 +3091,43 @@ elige_dibujo:		; Que dibujo toca segun el paso y hacia donde mira
 	ld a,d			;1fd5   ; la orientacion
 	inc a			;1fd6   ; una mas
 	and 002h		;1fd7   ; de frente o de espaldas
-	add a,a			;1fd9   ; x 2
+	add a,a			;1fd9   ; x 2: de frente o de espaldas
 	or e			;1fda   ; y el paso
-	add a,a			;1fdb   ; x 4
-	add a,a			;1fdc   ; x 4
+	add a,a			;1fdb   ; x 4: y el paso
+	add a,a			;1fdc   ; x 4: y el paso
 	ld l,a			;1fdd   ; el desplazamiento
 	ld h,000h		;1fde   ; 16 bits
-	ld de,026e0h		;1fe0   ; el numero lo pone el programa sobre la marcha
+	ld de,026e0h		;1fe0   ; el numero se escribe aqui desde 0x19CB y 0x4EEF: de que tabla salen los dibujos del personaje
 	ld a,d			;1fe3   ; la orientacion
-	and a			;1fe4   ; es cero?
+	and a			;1fe4   ; es cero? (la orientacion)
 	jr z,monta_monje		;1fe5   ; si: el cuerpo es comun
 	add hl,de			;1fe7   ; el dibujo, en la tabla
-	ret			;1fe8   ; vuelve
+	ret			;1fe8   ; fin de elige_dibujo
 monta_monje:		; El cuerpo es comun: a cada monje se le pone su cara
 	ld a,e			;1fe9   ; que monje, por dos
-	ex de,hl			;1fea   ; cambia DE por HL
+	ex de,hl			;1fea   ; HL pasa a DE: que monje, por dos
 	ld hl,02720h		;1feb   ; los cuerpos de los monjes
 	add hl,de			;1fee   ; el que toca
-	push hl			;1fef   ; lo aparta
+	push hl			;1fef   ; guarda HL mientras llama a hl_mas_a
 	ld hl,025d8h		;1ff0   ; la cara de cada monje
-	call hl_mas_a		;1ff3   ; HL + A
-	ld a,(hl)			;1ff6   ; lo lee de HL
-	inc hl			;1ff7   ; avanza en la tabla
+	call hl_mas_a		;1ff3   ; HL + A, sin tocar otros registros: la cara de cada monje
+	ld a,(hl)			;1ff6   ; lee la cara de cada monje
+	inc hl			;1ff7   ; HL al byte siguiente: byte alto
 	ld h,(hl)			;1ff8   ; byte alto
 	ld l,a			;1ff9   ; la direccion de su cara
 	ld a,e			;1ffa   ; el paso
 	and 010h		;1ffb   ; mira a la derecha o a la izquierda?
-	jr z,monta_monje_1		;1ffd   ; si: sigue en monta_monje
+	jr z,monta_monje_1		;1ffd   ; si: adelante, a 0x2003: pone la cara
 	ld de,00032h		;1fff   ; 50 bytes: la cara de perfil
 	add hl,de			;2002   ; la de perfil
 monta_monje_1:
-	ex de,hl			;2003   ; cambia DE por HL
-	pop hl			;2004   ; lo recupera
+	ex de,hl			;2003   ; HL pasa a DE, y al reves
+	pop hl			;2004   ; HL otra vez: pone la cara
 	ld (hl),e			;2005   ; pone la cara
-	inc hl			;2006   ; avanza en la tabla
+	inc hl			;2006   ; HL al byte siguiente: byte alto
 	ld (hl),d			;2007   ; byte alto
 	dec hl			;2008   ; de vuelta al principio
-	ret			;2009   ; vuelve
+	ret			;2009   ; fin de monta_monje
 guarda_anterior:		; La posicion y el tamanio pasan a ser los de antes
 	ld a,(ix+001h)		;200a   ; columna
 	ld (ix+003h),a		;200d   ; columna de antes
@@ -3137,36 +3137,36 @@ guarda_anterior:		; La posicion y el tamanio pasan a ser los de antes
 	ld (ix+009h),a		;2019   ; ancho de antes
 	ld a,(ix+006h)		;201c   ; alto
 	ld (ix+00ah),a		;201f   ; alto de antes
-	ret			;2022   ; vuelve
+	ret			;2022   ; fin de guarda_anterior
 dibuja_o_quita:		; Calcula donde va; si no se ve, lo quita
 	call donde_se_dibuja		;2023   ; de X, Y y altura a columna y linea de la pantalla
-	pop hl			;2026   ; lo recupera
-	pop hl			;2027   ; lo recupera
+	pop hl			;2026   ; saca HL, que se guardo antes de llegar aqui
+	pop hl			;2027   ; saca HL, que se guardo antes de llegar aqui
 quita_dibujo:		; Lo marca para borrarlo
 	ld a,(ix+000h)		;2028   ; estado del dibujo
 	cp 0feh		;202b   ; 0xFE: ya no se veia
-	ret z			;202d   ; si es, vuelve
+	ret z			;202d   ; sale de quita_dibujo si es igual (0xFE: ya no se veia)
 	ld (ix+000h),080h		;202e   ; estado del dibujo
 	set 7,(ix+005h)		;2032   ; pone el bit 7: ancho
-	ret			;2036   ; vuelve
+	ret			;2036   ; fin de quita_dibujo
 donde_se_dibuja:		; De X, Y y altura a columna y linea de la pantalla
 	ld a,(iy+002h)		;2037   ; X
-	sub 000h		;203a   ; el numero lo pone el programa sobre la marcha
-	ret c			;203c   ; si no llega, vuelve
+	sub 000h		;203a   ; el numero se escribe aqui desde 0x18F0: la distancia de una pantalla
+	ret c			;203c   ; a la izquierda de lo que se ve
 	cp 028h		;203d   ; 40 casillas a la vista
-	ret nc			;203f   ; si pasa, vuelve
+	ret nc			;203f   ; sale de donde_se_dibuja si es mayor o igual (40 casillas a la vista)
 	ld l,a			;2040   ; la columna
 	ld a,(iy+003h)		;2041   ; Y
-	sub 000h		;2044   ; el numero lo pone el programa sobre la marcha
-	ret c			;2046   ; si no llega, vuelve
+	sub 000h		;2044   ; el numero se escribe aqui desde 0x1900: la distancia de una pantalla
+	ret c			;2046   ; por encima de lo que se ve
 	cp 028h		;2047   ; 40 casillas
-	ret nc			;2049   ; si pasa, vuelve
+	ret nc			;2049   ; sale de donde_se_dibuja si es mayor o igual (40 casillas)
 	ld h,a			;204a   ; la fila
 	ld a,(iy+004h)		;204b   ; altura
 	call planta		;204e   ; en B, la altura a la que empieza su planta
 	ld a,b			;2051   ; su planta
-	cp 000h		;2052   ; el numero lo pone el programa sobre la marcha
-	ret nz			;2054   ; si no es, vuelve
+	cp 000h		;2052   ; el numero se escribe aqui desde 0x190E: es la que se ve
+	ret nz			;2054   ; sale de donde_se_dibuja si no es igual (su planta)
 	ld a,(iy+004h)		;2055   ; altura
 	sub b			;2058   ; la altura dentro de la planta
 	ld b,a			;2059   ; a B
@@ -3177,65 +3177,65 @@ donde_se_dibuja:		; De X, Y y altura a columna y linea de la pantalla
 	add a,l			;2064   ; columna mas fila
 	ld c,a			;2065   ; es la profundidad
 	sub b			;2066   ; menos la altura
-	ret c			;2067   ; si no llega, vuelve
+	ret c			;2067   ; queda por delante de todo
 	sub 006h		;2068   ; un poco antes
-	ret c			;206a   ; si no llega, vuelve
+	ret c			;206a   ; queda por delante de todo
 	cp 008h		;206b   ; por encima del todo
-	ret c			;206d   ; si no llega, vuelve
+	ret c			;206d   ; sale de donde_se_dibuja si es menor (por encima del todo)
 	cp 03ah		;206e   ; y por debajo
-	ret nc			;2070   ; si pasa, vuelve
+	ret nc			;2070   ; sale de donde_se_dibuja si es mayor o igual (y por debajo)
 	inc a			;2071   ; vale
-	add a,a			;2072   ; x 4
-	add a,a			;2073   ; x 4
+	add a,a			;2072   ; x 4: vale
+	add a,a			;2073   ; x 4: vale
 	ld b,a			;2074   ; la linea en la pantalla
 	ld a,l			;2075   ; la columna
 	sub h			;2076   ; menos la fila
-	add a,a			;2077   ; x 2
+	add a,a			;2077   ; x 2: menos la fila
 	add a,050h		;2078   ; en el centro
 	sub 028h		;207a   ; el borde izquierdo
-	ret c			;207c   ; si no llega, vuelve
+	ret c			;207c   ; se sale por la izquierda
 	cp 050h		;207d   ; 80 de ancho
-	ret nc			;207f   ; si pasa, vuelve
+	ret nc			;207f   ; sale de donde_se_dibuja si es mayor o igual (80 de ancho)
 	ld l,a			;2080   ; la columna en la pantalla
 	ld h,b			;2081   ; la linea
-	pop de			;2082   ; lo recupera
+	pop de			;2082   ; saca DE, que se guardo antes de llegar aqui
 	ld a,c			;2083   ; la profundidad
 	sub 010h		;2084   ; menos 16
-	jr nc,donde_se_dibuja_1		;2086   ; no: sigue en donde_se_dibuja
-	xor a			;2088   ; cero
+	jr nc,donde_se_dibuja_1		;2086   ; no: adelante, a 0x2089: aqui el ret: solo cuentas
+	xor a			;2088   ; cero: lo mas atras del todo
 donde_se_dibuja_1:
 	nop			;2089   ; aqui el ret: solo cuentas
 	ld c,a			;208a   ; la profundidad
 	ld b,000h		;208b   ; que ajuste toca
 	ld a,(iy+005h)		;208d   ; si va por una escalera, y como
 	bit 7,a		;2090   ; va por una escalera?
-	jr nz,donde_se_dibuja_4		;2092   ; no: sigue en donde_se_dibuja
+	jr nz,donde_se_dibuja_4		;2092   ; no: adelante, a 0x20D2: en la escalera hay otros
 donde_se_dibuja_2:
 	bit 0,(iy+000h)		;2094   ; mira el bit 0: paso
-	jr z,donde_se_dibuja_3		;2098   ; si: sigue en donde_se_dibuja
+	jr z,donde_se_dibuja_3		;2098   ; si: adelante, a 0x209B: desplazamientos del dibujo segun el giro
 	inc b			;209a   ; el ajuste del medio paso
 donde_se_dibuja_3:
 	ld de,(022c5h)		;209b   ; desplazamientos del dibujo segun el giro de la pantalla
 	ld a,(iy+001h)		;209f   ; hacia donde mira
 	call gira		;20a2   ; pasa la orientacion del plano a la de la pantalla
-	rrca			;20a5   ; entre 16
-	rrca			;20a6   ; entre 16
-	rrca			;20a7   ; entre 16
-	rrca			;20a8   ; entre 16
+	rrca			;20a5   ; entre 16: pasa la orientacion del plano
+	rrca			;20a6   ; entre 16: pasa la orientacion del plano
+	rrca			;20a7   ; entre 16: pasa la orientacion del plano
+	rrca			;20a8   ; entre 16: pasa la orientacion del plano
 	and 030h		;20a9   ; 16 bytes por orientacion
 	add a,b			;20ab   ; dos bytes por ajuste
 	add a,b			;20ac   ; el ajuste
-	add a,e			;20ad   ; DE + A
-	ld e,a			;20ae   ; DE + A
-	adc a,d			;20af   ; DE + A
-	sub e			;20b0   ; DE + A
-	ld d,a			;20b1   ; DE + A
-	ld a,(de)			;20b2   ; lo lee de DE
+	add a,e			;20ad   ; DE + A, sin tocar otros registros
+	ld e,a			;20ae   ; E, ya sumado
+	adc a,d			;20af   ; el acarreo pasa a D
+	sub e			;20b0   ; sin contar E dos veces
+	ld d,a			;20b1   ; D, ya sumado: DE listo
+	ld a,(de)			;20b2   ; lee el byte que toca: mas la columna
 	add a,l			;20b3   ; mas la columna
 	add a,(iy+007h)		;20b4   ; ajuste del dibujo en X
 	ld l,a			;20b7   ; la columna buena
-	inc de			;20b8   ; avanza el destino
-	ld a,(de)			;20b9   ; lo lee de DE
+	inc de			;20b8   ; DE al byte siguiente, que es el que toca
+	ld a,(de)			;20b9   ; lee el byte que toca: mas la linea
 	add a,h			;20ba   ; mas la linea
 	add a,(iy+008h)		;20bb   ; ajuste del dibujo en Y
 	ld h,a			;20be   ; la linea buena
@@ -3243,44 +3243,44 @@ donde_se_dibuja_3:
 	ld (ix+002h),h		;20c2   ; linea
 	ld a,(ix+000h)		;20c5   ; estado del dibujo
 	cp 0feh		;20c8   ; 0xFE: antes no se veia
-	ret nz			;20ca   ; si no es, vuelve
+	ret nz			;20ca   ; sale de donde_se_dibuja si no es igual (0xFE: antes no se veia)
 	ld (ix+003h),l		;20cb   ; columna de antes
 	ld (ix+004h),h		;20ce   ; linea de antes
-	ret			;20d1   ; vuelve
+	ret			;20d1   ; fin de donde_se_dibuja
 donde_se_dibuja_4:
 	inc b			;20d2   ; en la escalera hay otros
 	inc b			;20d3   ; dos mas
 	bit 5,(iy+005h)		;20d4   ; mira el bit 5: si va por una escalera, y como
-	jr nz,donde_se_dibuja_2		;20d8   ; no: sigue en donde_se_dibuja
+	jr nz,donde_se_dibuja_2		;20d8   ; no: atras, a 0x2094: mira el bit 0: paso
 	inc b			;20da   ; los de mirar atras
 	inc b			;20db   ; dos mas
 	ld a,(iy+005h)		;20dc   ; si va por una escalera, y como
 	and 003h		;20df   ; en que escalon esta?
-	jr nz,donde_se_dibuja_6		;20e1   ; no: sigue en donde_se_dibuja
+	jr nz,donde_se_dibuja_6		;20e1   ; no: adelante, a 0x20F3: los de los escalones
 	bit 0,(iy+000h)		;20e3   ; mira el bit 0: paso
-	jr z,donde_se_dibuja_3		;20e7   ; si: sigue en donde_se_dibuja
+	jr z,donde_se_dibuja_3		;20e7   ; si: atras, a 0x209B: desplazamientos del dibujo segun el giro
 	inc b			;20e9   ; el medio paso
 donde_se_dibuja_5:
 	bit 4,(iy+005h)		;20ea   ; mira el bit 4: si va por una escalera, y como
-	jr z,donde_se_dibuja_3		;20ee   ; si: sigue en donde_se_dibuja
+	jr z,donde_se_dibuja_3		;20ee   ; si: atras, a 0x209B: desplazamientos del dibujo segun el giro
 	inc b			;20f0   ; bajando
-	jr donde_se_dibuja_3		;20f1   ; sigue en donde_se_dibuja
+	jr donde_se_dibuja_3		;20f1   ; atras, a 0x209B: desplazamientos del dibujo segun el giro
 donde_se_dibuja_6:
 	inc b			;20f3   ; los de los escalones
 	inc b			;20f4   ; dos
 	inc b			;20f5   ; tres
 	bit 6,(iy+005h)		;20f6   ; mira el bit 6: si va por una escalera, y como
-	jr nz,donde_se_dibuja_7		;20fa   ; no: sigue en donde_se_dibuja
+	jr nz,donde_se_dibuja_7		;20fa   ; no: adelante, a 0x2100: el primer escalon
 	inc b			;20fc   ; los del otro sentido
 	inc b			;20fd   ; dos
 	inc b			;20fe   ; tres
 	inc b			;20ff   ; cuatro
 donde_se_dibuja_7:
 	cp 001h		;2100   ; el primer escalon?
-	jr nz,donde_se_dibuja_5		;2102   ; no: sigue en donde_se_dibuja
+	jr nz,donde_se_dibuja_5		;2102   ; no: atras, a 0x20EA: mira el bit 4
 	inc b			;2104   ; dos mas
 	inc b			;2105   ; dos mas
-	jr donde_se_dibuja_5		;2106   ; sigue en donde_se_dibuja
+	jr donde_se_dibuja_5		;2106   ; atras, a 0x20EA: mira el bit 4
 
 ; ----------------------------------------------------------------------
 ; DATOS tabla_personajes: Por cada personaje: su dibujo, su ficha, lo que hace
@@ -3313,20 +3313,20 @@ reparte_direcciones:		; Mete en las rutinas las direcciones del personaje
 reparte_direcciones_1:
 	ld e,(ix+000h)		;2156   ; la direccion, byte bajo
 	ld d,(ix+001h)		;2159   ; byte alto
-	inc ix		;215c   ; el siguiente
-	inc ix		;215e   ; el siguiente
-	ld a,(hl)			;2160   ; lo lee de HL
-	ld (de),a			;2161   ; lo escribe en DE
-	inc hl			;2162   ; avanza en la tabla
-	inc de			;2163   ; avanza el destino
-	ld a,(hl)			;2164   ; lo lee de HL
-	ld (de),a			;2165   ; lo escribe en DE
-	inc hl			;2166   ; avanza en la tabla
-	djnz reparte_direcciones_1		;2167   ; y asi hasta acabar
-	ret			;2169   ; vuelve
+	inc ix		;215c   ; IX al byte siguiente
+	inc ix		;215e   ; IX al byte siguiente
+	ld a,(hl)			;2160   ; la direccion, byte bajo
+	ld (de),a			;2161   ; dentro de la instruccion que la usa
+	inc hl			;2162   ; HL al byte siguiente, para la proxima
+	inc de			;2163   ; DE al byte siguiente: dentro de la instruccion que la usa
+	ld a,(hl)			;2164   ; la direccion, byte alto
+	ld (de),a			;2165   ; dentro de la instruccion que la usa
+	inc hl			;2166   ; HL al byte siguiente, para la proxima
+	djnz reparte_direcciones_1		;2167   ; repite desde 0x2156, 5 vueltas: la direccion, byte bajo
+	ret			;2169   ; fin de reparte_direcciones
 bit_de_orden:		; Saca un bit de la lista de ordenes, con acarreo si es un uno
 	ld a,(iy+009h)		;216a   ; ordenes ya sacadas del byte
-	and a			;216d   ; es cero?
+	and a			;216d   ; es cero? (ordenes ya sacadas del byte)
 	jr nz,bit_que_sigue		;216e   ; no: el bit que sigue del mismo byte
 	ld a,(iy+00ch)		;2170   ; sus ordenes
 	add a,(iy+00bh)		;2173   ; por que byte de ordenes va
@@ -3335,7 +3335,7 @@ bit_de_orden:		; Saca un bit de la lista de ordenes, con acarreo si es un uno
 	adc a,(iy+00dh)		;217a   ; sus ordenes, byte alto
 	sub l			;217d   ; menos lo sumado
 	ld h,a			;217e   ; byte alto
-	ld a,(hl)			;217f   ; lo lee de HL
+	ld a,(hl)			;217f   ; lee el byte que toca: byte de ordenes en curso
 	ld (iy+00ah),a		;2180   ; byte de ordenes en curso
 bit_que_sigue:		; El bit que sigue del mismo byte
 	ld a,(iy+009h)		;2183   ; ordenes ya sacadas del byte
@@ -3343,20 +3343,20 @@ bit_que_sigue:		; El bit que sigue del mismo byte
 	and 007h		;2187   ; ocho por byte
 	ld (iy+009h),a		;2189   ; ordenes ya sacadas del byte
 	ld a,(iy+00ah)		;218c   ; byte de ordenes en curso
-	add a,a			;218f   ; x 2
+	add a,a			;218f   ; x 2: byte de ordenes en curso
 	ld (iy+00ah),a		;2190   ; byte de ordenes en curso
-	ret			;2193   ; vuelve
+	ret			;2193   ; fin de bit_que_sigue
 mueve_monje:		; Lee la orden que toca y la hace
 	bit 7,(iy+009h)		;2194   ; mira el bit 7: ordenes ya sacadas del byte
-	ret nz			;2198   ; si no es, vuelve
+	ret nz			;2198   ; no le quedan ordenes
 	call tabla_de_paso		;2199   ; que casillas mira segun hacia donde va
 	ld de,00006h		;219c   ; detras de las casillas
 	add hl,de			;219f   ; lo que avanza en cada caso
-	push hl			;21a0   ; lo aparta
+	push hl			;21a0   ; guarda HL mientras llama a apunta_orden y lee_orden
 	call apunta_orden		;21a1   ; en HL, por donde va leyendo, para guardarlo o recuperarlo
-	ldir		;21a4   ; lo copia
+	ldir		;21a4   ; copia BC bytes de HL a DE
 	call lee_orden		;21a6   ; una orden, de uno a cinco bits
-	pop hl			;21a9   ; lo recupera
+	pop hl			;21a9   ; HL otra vez: la orden
 	ld a,c			;21aa   ; la orden
 	ld c,001h		;21ab   ; un cuarto hacia un lado
 	cp 003h		;21ad   ; 3: girar hacia un lado
@@ -3368,7 +3368,7 @@ mueve_monje:		; Lee la orden que toca y la hace
 	jr nz,orden_en_escalera		;21bd   ; no: lo mismo, en una escalera
 	cp 001h		;21bf   ; 1: andar en llano
 	jr nz,orden_en_llano		;21c1   ; no: la altura a la que tiene que ir, en el llano
-	xor a			;21c3   ; cero
+	xor a			;21c3   ; A a cero, para prueba a moverse
 	jp obedece		;21c4   ; prueba a moverse
 orden_en_llano:		; La altura a la que tiene que ir, en el llano
 	cp 005h		;21c7   ; 5: bajar un escalon
@@ -3377,11 +3377,11 @@ orden_en_llano:		; La altura a la que tiene que ir, en el llano
 	ld a,001h		;21cd   ; uno
 	jr obedece		;21cf   ; prueba a moverse
 orden_en_escalera:		; Lo mismo, en una escalera
-	and a			;21d1   ; es cero?
+	and a			;21d1   ; mira si A es cero
 	jr nz,escalera_abajo		;21d2   ; no: hacia abajo
 	bit 5,(iy+005h)		;21d4   ; mira el bit 5: si va por una escalera, y como
 	jr z,escalera_arriba		;21d8   ; si: hacia arriba
-	xor a			;21da   ; cero
+	xor a			;21da   ; cero: al mismo nivel
 	ld c,a			;21db   ; todo cero: avanza
 	jr obedece		;21dc   ; prueba a moverse
 escalera_arriba:		; Hacia arriba
@@ -3405,85 +3405,85 @@ escalera_sale_abajo:		; Sale de la escalera hacia abajo
 	ld a,c			;21f9   ; menos uno
 obedece:		; Prueba a moverse; si no puede, repite la orden
 	ld b,a			;21fa   ; se guarda
-	xor a			;21fb   ; cero
+	xor a			;21fb   ; A a cero, para 0xFF: alguien se ha movido
 	ld (02302h),a		;21fc   ; guarda 0xFF: alguien se ha movido
 	ld a,b			;21ff   ; de vuelta
 	call mira_delante		;2200   ; las 16 alturas de delante, menos la suya
 	call intenta_avanzar		;2203   ; avanza si la altura de delante lo permite
 	ld a,(02302h)		;2206   ; 0xFF: alguien se ha movido
-	and a			;2209   ; es cero?
-	ret nz			;220a   ; si no es, vuelve
+	and a			;2209   ; es cero? (0xFF: alguien se ha movido)
+	ret nz			;220a   ; sale de obedece si no es cero: 0xFF: alguien se ha movido
 	call apunta_orden		;220b   ; en HL, por donde va leyendo, para guardarlo o recuperarlo
-	ex de,hl			;220e   ; cambia DE por HL
-	ldir		;220f   ; lo copia
-	ret			;2211   ; vuelve
+	ex de,hl			;220e   ; HL pasa a DE: en HL
+	ldir		;220f   ; copia BC bytes de HL a DE
+	ret			;2211   ; fin de obedece
 lee_orden:		; Una orden, de uno a cinco bits
 	bit 7,(iy+005h)		;2212   ; mira el bit 7: si va por una escalera, y como
 	jr z,lee_orden_llano		;2216   ; si: en el llano un uno es andar igual
 	call bit_de_orden		;2218   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 	jr nc,mas_bits		;221b   ; no: mas bits
 	call bit_de_orden		;221d   ; saca un bit de la lista de ordenes, con acarreo si es un uno
-	ld c,000h		;2220   ; cero
+	ld c,000h		;2220   ; C a cero, para juntar ahi la orden
 	rl c		;2222   ; en C, el bit
-	ret			;2224   ; vuelve
+	ret			;2224   ; fin de lee_orden
 lee_orden_llano:		; En el llano un uno es andar igual
 	call bit_de_orden		;2225   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 mas_bits:		; Mas bits
 	ld c,001h		;2228   ; un uno solo: ya es orden
-	ret c			;222a   ; si no llega, vuelve
+	ret c			;222a   ; un uno: andar recto
 	call bit_de_orden		;222b   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 	jr nc,orden_larga		;222e   ; no: las ordenes largas
 junta_bit:		; Junta un bit
 	call bit_de_orden		;2230   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 	rl c		;2233   ; y otro bit
-	ret			;2235   ; vuelve
+	ret			;2235   ; fin de junta_bit
 orden_larga:		; Las ordenes largas
 	rl c		;2236   ; lo mete en C
 	call bit_de_orden		;2238   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 	jr c,junta_bit		;223b   ; si: junta un bit
 	call bit_de_orden		;223d   ; saca un bit de la lista de ordenes, con acarreo si es un uno
 	jr c,fin_de_ordenes		;2240   ; si: se acabaron
-	ld c,000h		;2242   ; cero
+	ld c,000h		;2242   ; C a cero: sin orden todavia
 	bit 7,(iy+005h)		;2244   ; mira el bit 7: si va por una escalera, y como
-	ret nz			;2248   ; si no es, vuelve
+	ret nz			;2248   ; sale de orden_larga si no es cero: mira el bit 7: si va por una escalera, y como
 	ld (iy+00bh),000h		;2249   ; por que byte de ordenes va
 	ld (iy+009h),000h		;224d   ; ordenes ya sacadas del byte
 	jr lee_orden		;2251   ; una orden, de uno a cinco bits
 fin_de_ordenes:		; Se acabaron: que piense otra vez
 	set 7,(iy+009h)		;2253   ; pone el bit 7: ordenes ya sacadas del byte
-	pop hl			;2257   ; lo recupera
-	pop hl			;2258   ; lo recupera
-	ret			;2259   ; vuelve
+	pop hl			;2257   ; saca HL, que se guardo antes de llegar aqui
+	pop hl			;2258   ; saca HL, que se guardo antes de llegar aqui
+	ret			;2259   ; fin de fin_de_ordenes
 programa_de_pantalla:		; Busca el programa de la pantalla A
 	ld (022feh),a		;225a   ; guarda la pantalla que se ve
 	ld hl,0cf00h		;225d   ; los programas de las pantallas
-	and a			;2260   ; es cero?
-	jr z,programa_de_pantalla_2		;2261   ; si: sigue en programa_de_pantalla
+	and a			;2260   ; mira si A es cero
+	jr z,programa_de_pantalla_2		;2261   ; si: adelante, a 0x2273: por donde va el programa de la pantalla
 	ld b,a			;2263   ; cuantas hay que saltar
 	call banco_6		;2264   ; pone el banco 6 de la RAM en 0x8000, si lo hay
 programa_de_pantalla_1:
-	ld a,(hl)			;2267   ; lo lee de HL
-	add a,l			;2268   ; HL + A
-	ld l,a			;2269   ; HL + A
-	adc a,h			;226a   ; HL + A
-	sub l			;226b   ; HL + A
-	ld h,a			;226c   ; HL + A
-	djnz programa_de_pantalla_1		;226d   ; y asi hasta acabar
+	ld a,(hl)			;2267   ; lee el byte que toca
+	add a,l			;2268   ; HL + A, sin tocar otros registros
+	ld l,a			;2269   ; L, ya sumado
+	adc a,h			;226a   ; el acarreo pasa a H
+	sub l			;226b   ; sin contar L dos veces
+	ld h,a			;226c   ; H, ya sumado: HL listo
+	djnz programa_de_pantalla_1		;226d   ; repite desde 0x2267, B vueltas
 	call banco_1		;226f   ; vuelve a poner el banco 1
-	ei			;2272   ; con interrupciones
+	ei			;2272   ; vuelven las interrupciones, y con ellas la musica
 programa_de_pantalla_2:
 	ld (00b06h),hl		;2273   ; guarda por donde va el programa de la pantalla
-	ret			;2276   ; vuelve
+	ret			;2276   ; fin de programa_de_pantalla
 monta_alturas:		; Llena la rejilla con las alturas de la zona
 	ld hl,(022cbh)		;2277   ; la rejilla de alturas en uso, de 24 x 24
 	ld d,h			;227a   ; el destino
 	ld e,l			;227b   ; byte bajo
-	inc de			;227c   ; avanza el destino
+	inc de			;227c   ; DE al byte siguiente, para la proxima
 	ld bc,0023fh		;227d   ; 575 bytes y el primero
 	ld (hl),000h		;2280   ; a cero
-	ldir		;2282   ; lo copia
+	ldir		;2282   ; copia la rejilla de alturas en uso, de 24 x 24
 	call esquina_de_rejilla		;2284   ; la esquina de la rejilla
-	and a			;2287   ; es cero?
+	and a			;2287   ; es cero? (la esquina de la rejilla)
 	ld hl,07900h		;2288   ; la planta baja
 	jr z,elige_alturas		;228b   ; si: la tabla de alturas de la planta
 	ld hl,07e00h		;228d   ; la planta media
@@ -3494,13 +3494,13 @@ elige_alturas:		; La tabla de alturas de la planta
 	ld (02e37h),hl		;2297   ; guarda las alturas de la planta
 	jp despliega_alturas		;229a   ; despliega en la rejilla los bloques de la planta
 apunta_orden:		; En HL, por donde va leyendo, para guardarlo o recuperarlo
-	push iy		;229d   ; lo aparta
-	pop hl			;229f   ; lo recupera
-	inc hl			;22a0   ; avanza en la tabla
-	inc hl			;22a1   ; avanza en la tabla
+	push iy		;229d   ; IY pasa a HL
+	pop hl			;229f   ; y ya esta en HL
+	inc hl			;22a0   ; HL al byte siguiente, para la proxima
+	inc hl			;22a1   ; HL al byte siguiente, para la proxima
 	ld de,022a9h		;22a2   ; resto de otro codigo
 	ld bc,0000ah		;22a5   ; diez bytes
-	ret			;22a8   ; vuelve
+	ret			;22a8   ; fin de apunta_orden
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_2: Resto de otro codigo
@@ -3655,53 +3655,53 @@ llama_bios:		; Llama a la BIOS por IX
 	ld iy,(0fcc0h)		;2740   ; BIOS: la ranura de la ROM
 	jp 0001ch		;2744   ; BIOS CALSLT - Executes inter-slot call | la llamada entre ranuras, que aqui es la suya
 vram_escribir:		; Prepara la VRAM para escribir en HL
-	di			;2747   ; sin interrupciones
-	push af			;2748   ; lo aparta
+	di			;2747   ; sin interrupciones mientras: el dato que se va a escribir
+	push af			;2748   ; guarda el dato que se va a escribir
 	ld a,l			;2749   ; el byte bajo
 	out (099h),a		;274a   ; al VDP
 	ld a,h			;274c   ; el alto
 	and 03fh		;274d   ; 14 bits
 	or 040h		;274f   ; para escribir
 	out (099h),a		;2751   ; al VDP
-	pop af			;2753   ; lo recupera
-	ei			;2754   ; con interrupciones
-	ret			;2755   ; vuelve
+	pop af			;2753   ; A y banderas otra vez, como en 0x2748
+	ei			;2754   ; vuelven las interrupciones, y con ellas la musica
+	ret			;2755   ; fin de vram_escribir
 lee_vram:		; Lee un byte de la VRAM
-	di			;2756   ; sin interrupciones
-	push af			;2757   ; lo aparta
+	di			;2756   ; sin interrupciones mientras: A, que no se toca
+	push af			;2757   ; guarda A, que no se toca
 	ld a,l			;2758   ; el byte bajo
 	out (099h),a		;2759   ; al VDP
 	ld a,h			;275b   ; el alto
 	and 03fh		;275c   ; para leer
 	out (099h),a		;275e   ; al VDP
-	pop af			;2760   ; lo recupera
-	ex (sp),hl			;2761   ; espera al VDP
-	ex (sp),hl			;2762   ; espera al VDP
-	ex (sp),hl			;2763   ; espera al VDP
-	ex (sp),hl			;2764   ; espera al VDP
+	pop af			;2760   ; A y banderas otra vez, como en 0x2757
+	ex (sp),hl			;2761   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;2762   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;2763   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;2764   ; tiempo muerto: el VDP no va mas deprisa
 	in a,(098h)		;2765   ; a la VRAM
-	ei			;2767   ; con interrupciones
-	ret			;2768   ; vuelve
+	ei			;2767   ; vuelven las interrupciones, y con ellas la musica
+	ret			;2768   ; fin de lee_vram
 graba_partida:		; Resto de los programadores: graba las teclas de toda la partida
 	call lee_teclado_si		;2769   ; lee el teclado
 	call sitio_en_grabacion		;276c   ; en IY, por donde va la grabacion
 	jr c,graba_teclas		;276f   ; si: tres bytes de teclas y cuantas vueltas se repiten
-	ei			;2771   ; con interrupciones
+	ei			;2771   ; vuelven las interrupciones, y con ellas la musica
 	ld b,014h		;2772   ; 20 vueltas
 graba_partida_1:
-	push bc			;2774   ; lo aparta
+	push bc			;2774   ; guarda BC mientras llama a s_voz y espera_bc
 	call s_voz		;2775   ; el murmullo de la voz
 	ld bc,007d0h		;2778   ; una pausa
 	call espera_bc		;277b   ; cuenta BC hasta cero
-	pop bc			;277e   ; lo recupera
-	djnz graba_partida_1		;277f   ; y asi hasta acabar
+	pop bc			;277e   ; BC otra vez: la rutina: lee el teclado
+	djnz graba_partida_1		;277f   ; repite desde 0x2774, 20 vueltas: el murmullo de la voz
 	ld hl,lee_teclado_si		;2781   ; la rutina: lee el teclado
 	ld (02831h),hl		;2784   ; guarda quien lee las teclas: el teclado, el grabador o el reproductor
-	xor a			;2787   ; cero
+	xor a			;2787   ; A a cero, para 0xFF: las teclas las pone la grabacion
 	ld (02828h),a		;2788   ; guarda 0xFF: las teclas las pone la grabacion
 	dec a			;278b   ; 0xFF: las teclas, del teclado
-	di			;278c   ; sin interrupciones
-	ret			;278d   ; vuelve
+	di			;278c   ; sin interrupciones: va a usar la pila o el VDP
+	ret			;278d   ; fin de graba_partida
 graba_teclas:		; Tres bytes de teclas y cuantas vueltas se repiten
 	ld ix,02c54h		;278e   ; las 24 teclas que se graban
 	ld bc,00800h		;2792   ; ocho
@@ -3715,43 +3715,43 @@ graba_teclas:		; Tres bytes de teclas y cuantas vueltas se repiten
 	dec iy		;27a8   ; bytes
 	ld a,(iy+000h)		;27aa   ; el primer byte
 	cp (iy-004h)		;27ad   ; igual que la vuelta anterior?
-	jr nz,graba_teclas_1		;27b0   ; no: sigue en graba_teclas
+	jr nz,graba_teclas_1		;27b0   ; no: adelante, a 0x27CA: una vuelta con las teclas nuevas
 	ld a,(iy+001h)		;27b2   ; el segundo
 	cp (iy-003h)		;27b5   ; igual?
-	jr nz,graba_teclas_1		;27b8   ; no: sigue en graba_teclas
+	jr nz,graba_teclas_1		;27b8   ; no: adelante, a 0x27CA: una vuelta con las teclas nuevas
 	ld a,(iy+002h)		;27ba   ; el tercero
 	cp (iy-002h)		;27bd   ; igual?
-	jr nz,graba_teclas_1		;27c0   ; no: sigue en graba_teclas
+	jr nz,graba_teclas_1		;27c0   ; no: adelante, a 0x27CA: una vuelta con las teclas nuevas
 	inc (iy-001h)		;27c2   ; las mismas teclas: una vuelta mas
-	jr nz,graba_teclas_2		;27c5   ; no: sigue en graba_teclas
+	jr nz,graba_teclas_2		;27c5   ; no: adelante, a 0x27DA: marca del final
 	dec (iy-001h)		;27c7   ; 255 es el tope
 graba_teclas_1:
 	ld (iy+003h),001h		;27ca   ; una vuelta con las teclas nuevas
-	inc iy		;27ce   ; el siguiente
-	inc iy		;27d0   ; el siguiente
-	inc iy		;27d2   ; el siguiente
-	inc iy		;27d4   ; el siguiente
+	inc iy		;27ce   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27d0   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27d2   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27d4   ; IY al byte siguiente: por donde va la partida grabada
 	ld (028e1h),iy		;27d6   ; guarda por donde va la partida grabada
 graba_teclas_2:
 	ld (iy+000h),000h		;27da   ; marca del final
 	ld (iy+001h),000h		;27de   ; dos ceros
-	ret			;27e2   ; vuelve
+	ret			;27e2   ; fin de graba_teclas
 reproduce_partida:		; Resto de los programadores: repite la partida grabada
-	di			;27e3   ; sin interrupciones
+	di			;27e3   ; sin interrupciones mientras: en IY, por donde va la grabacion
 	call sitio_en_grabacion		;27e4   ; en IY, por donde va la grabacion
 	ld b,001h		;27e7   ; por si se ha acabado: el hueco 1
-	jp nc,mira_cargar_1		;27e9   ; no: sigue en mira_cargar
+	jp nc,mira_cargar_1		;27e9   ; no: adelante, a 0x2BCE: el que es
 	ld a,(022b3h)		;27ec   ; vueltas que quedan con las mismas teclas al reproducir
 	dec a			;27ef   ; una vuelta menos con estas
 	jr nz,pone_teclas		;27f0   ; no: mete en el teclado las teclas grabadas
-	inc iy		;27f2   ; el siguiente
-	inc iy		;27f4   ; el siguiente
-	inc iy		;27f6   ; el siguiente
-	inc iy		;27f8   ; el siguiente
+	inc iy		;27f2   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27f4   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27f6   ; IY al byte siguiente: por donde va la partida grabada
+	inc iy		;27f8   ; IY al byte siguiente: por donde va la partida grabada
 	ld (028e1h),iy		;27fa   ; guarda por donde va la partida grabada
 	ld a,(iy+000h)		;27fe   ; los dos primeros bytes
 	and (iy+001h)		;2801   ; a cero los dos: se acabo
-	jp z,mira_cargar_1		;2804   ; si: sigue en mira_cargar
+	jp z,mira_cargar_1		;2804   ; si: adelante, a 0x2BCE: el que es
 	ld a,(iy+003h)		;2807   ; las vueltas de este grupo
 pone_teclas:		; Mete en el teclado las teclas grabadas
 	ld (022b3h),a		;280a   ; guarda vueltas que quedan con las mismas teclas al reproducir
@@ -3778,14 +3778,14 @@ DATA_resto_3:
 
 teclas_y_espejo:		; Lee las teclas y mira si se dice la clave ante el espejo
 	call lee_teclado_si		;2830   ; lee el teclado
-	ei			;2833   ; con interrupciones
+	ei			;2833   ; vuelven las interrupciones, y con ellas la musica
 	ld a,(022cdh)		;2834   ; no 0: el espejo esta cerrado
-	and a			;2837   ; es cero?
-	ret z			;2838   ; si es, vuelve
+	and a			;2837   ; es cero? (no 0: el espejo esta cerrado)
+	ret z			;2838   ; sale de teclas_y_espejo si es cero: no 0: el espejo esta cerrado
 	call ante_el_espejo		;2839   ; en E, en que escalon esta si aprieta Q y R ante el espejo
 	ld a,e			;283c   ; el escalon desde donde lo dice
-	and a			;283d   ; es cero?
-	ret z			;283e   ; si es, vuelve
+	and a			;283d   ; es cero? (el escalon desde donde lo dice)
+	ret z			;283e   ; sale de teclas_y_espejo si es cero: el escalon desde donde lo dice
 	ld a,(022fdh)		;283f   ; que numero romano abre el espejo
 	cp 004h		;2842   ; 4: aun no ha leido el pergamino
 	jr z,clave_mala		;2844   ; si: se abre el suelo
@@ -3818,83 +3818,83 @@ DATA_frase_22:
 
 	jr espejo_abierto		;2866   ; el espejo deja de estar
 clave_buena:		; Quita el espejo
-	di			;2868   ; sin interrupciones
+	di			;2868   ; sin interrupciones mientras: 0xFF: sin altura, se puede pasar
 	ld a,0ffh		;2869   ; 0xFF: sin altura, se puede pasar
 	call altura_del_espejo		;286b   ; cambia la altura del suelo en el espejo
 	ld a,051h		;286e   ; 0x51: la pared sin espejo
 	call dibujo_del_espejo		;2870   ; cambia el byte del decorado del espejo
-	ei			;2873   ; con interrupciones
+	ei			;2873   ; vuelven las interrupciones, y con ellas la musica
 espejo_abierto:		; El espejo deja de estar
-	xor a			;2874   ; cero
+	xor a			;2874   ; A a cero, para X de la pantalla que se ve
 	ld (022b6h),a		;2875   ; guarda X de la pantalla que se ve
 	ld (022cdh),a		;2878   ; guarda no 0: el espejo esta cerrado
 	call s_espejo		;287b   ; el sonido del espejo al abrirse
-	ret			;287e   ; vuelve
+	ret			;287e   ; fin de espejo_abierto
 altura_del_espejo:		; Cambia la altura del suelo en el espejo
 	ld hl,(02a33h)		;287f   ; la altura del suelo donde esta el espejo
-	ld (hl),a			;2882   ; lo escribe en HL
-	ret			;2883   ; vuelve
+	ld (hl),a			;2882   ; lo guarda en la altura del suelo donde esta el espejo
+	ret			;2883   ; fin de altura_del_espejo
 dibujo_del_espejo:		; Cambia el byte del decorado del espejo
 	ld hl,(02a3ah)		;2884   ; el byte del decorado que pinta el espejo
 escribe_en_decorado:		; Escribe A en el programa de la pantalla
-	push af			;2887   ; lo aparta
+	push af			;2887   ; guarda A y banderas mientras llama a banco_6
 	call banco_6		;2888   ; pone el banco 6 de la RAM en 0x8000, si lo hay
-	pop af			;288b   ; lo recupera
-	ld (hl),a			;288c   ; lo escribe en HL
-	push af			;288d   ; lo aparta
+	pop af			;288b   ; A y banderas otra vez: vuelve a poner el banco 1
+	ld (hl),a			;288c   ; lo guarda donde apunta HL: pone el banco 6 de la RAM
+	push af			;288d   ; guarda A y banderas mientras llama a banco_1
 	call banco_1		;288e   ; vuelve a poner el banco 1
-	pop af			;2891   ; lo recupera
-	ret			;2892   ; vuelve
+	pop af			;2891   ; A y banderas otra vez, como en 0x288D
+	ret			;2892   ; fin de escribe_en_decorado
 sitio_en_grabacion:		; En IY, por donde va la grabacion; sin acarreo si se acabo
 	ld hl,(028e1h)		;2893   ; por donde va la partida grabada
-	push hl			;2896   ; lo aparta
+	push hl			;2896   ; guarda por donde va
 	ld de,0fff0h		;2897   ; el final del hueco
-	and a			;289a   ; es cero?
+	and a			;289a   ; quita el acarreo antes de restar
 	sbc hl,de		;289b   ; se ha llegado?
-	pop hl			;289d   ; lo recupera
-	ret nc			;289e   ; si pasa, vuelve
-	push hl			;289f   ; lo aparta
-	pop iy		;28a0   ; lo recupera
-	scf			;28a2   ; acarreo: asi avisa a quien llama
-	ret			;28a3   ; vuelve
+	pop hl			;289d   ; HL otra vez: se ha acabado el sitio: sin acarreo
+	ret nc			;289e   ; se ha acabado el sitio: sin acarreo
+	push hl			;289f   ; HL pasa a IY
+	pop iy		;28a0   ; y ya esta en IY
+	scf			;28a2   ; acarreo: sitio_en_grabacion dice que no
+	ret			;28a3   ; sale con acarreo de sitio_en_grabacion
 pone_ocho_teclas:		; Mete en el teclado las teclas de un byte grabado
 	ld c,(iy+000h)		;28a4   ; paso
-	inc iy		;28a7   ; el siguiente
+	inc iy		;28a7   ; IY al byte siguiente: estado del dibujo
 	ld b,008h		;28a9   ; 8 vueltas
 pone_ocho_teclas_1:
-	push bc			;28ab   ; lo aparta
+	push bc			;28ab   ; guarda BC mientras llama a mira_en_matriz
 	ld a,(ix+000h)		;28ac   ; estado del dibujo
-	inc ix		;28af   ; el siguiente
+	inc ix		;28af   ; IX al byte siguiente
 	ld de,028e3h		;28b1   ; la mascara de cada tecla
 	call mira_en_matriz		;28b4   ; la fila y el bit de la tecla
-	ld a,(hl)			;28b7   ; lo lee de HL
+	ld a,(hl)			;28b7   ; el teclado, byte por byte
 	cpl			;28b8   ; las que no
 	ld c,a			;28b9   ; en C
-	ld a,(de)			;28ba   ; lo lee de DE
+	ld a,(de)			;28ba   ; lee el byte que toca: sin esa tecla
 	and c			;28bb   ; sin esa tecla
-	pop bc			;28bc   ; lo recupera
+	pop bc			;28bc   ; BC otra vez: la mascara que sigue
 	rl c		;28bd   ; la mascara que sigue
-	jr nc,pone_ocho_teclas_2		;28bf   ; no: sigue en pone_ocho_teclas
+	jr nc,pone_ocho_teclas_2		;28bf   ; no: adelante, a 0x28C2
 	or (hl)			;28c1   ; con esa tecla
 pone_ocho_teclas_2:
-	ld (de),a			;28c2   ; lo escribe en DE
-	djnz pone_ocho_teclas_1		;28c3   ; y asi hasta acabar
-	ret			;28c5   ; vuelve
+	ld (de),a			;28c2   ; lo guarda donde apunta DE
+	djnz pone_ocho_teclas_1		;28c3   ; repite desde 0x28AB, 8 vueltas: estado del dibujo
+	ret			;28c5   ; fin de pone_ocho_teclas
 junta_ocho_teclas:		; Junta en un byte ocho teclas
-	push bc			;28c6   ; lo aparta
+	push bc			;28c6   ; guarda BC mientras llama a mira_en_matriz
 	ld a,(ix+000h)		;28c7   ; paso
-	inc ix		;28ca   ; el siguiente
+	inc ix		;28ca   ; IX al byte siguiente
 	ld de,05252h		;28cc   ; el teclado, fila por fila
 	call mira_en_matriz		;28cf   ; la fila y el bit de la tecla
-	ld a,(de)			;28d2   ; lo lee de DE
+	ld a,(de)			;28d2   ; lee el byte que toca: pulsada
 	and (hl)			;28d3   ; pulsada?
 	add a,0ffh		;28d4   ; si lo esta, con acarreo
-	pop bc			;28d6   ; lo recupera
+	pop bc			;28d6   ; BC otra vez: entra en C por la derecha
 	rl c		;28d7   ; entra en C por la derecha
-	djnz junta_ocho_teclas		;28d9   ; y asi hasta acabar
+	djnz junta_ocho_teclas		;28d9   ; repite desde 0x28C6, B vueltas: paso
 	ld (iy+000h),c		;28db   ; paso
-	inc iy		;28de   ; el siguiente
-	ret			;28e0   ; vuelve
+	inc iy		;28de   ; IY al byte siguiente
+	ret			;28e0   ; fin de junta_ocho_teclas
 
 ; ----------------------------------------------------------------------
 ; DATOS grabacion: Por donde va la partida grabada, y las teclas sueltas
@@ -3912,28 +3912,28 @@ ante_el_espejo:		; En E, en que escalon esta si aprieta Q y R ante el espejo
 	ld ix,02577h		;28ef   ; la ficha de Guillermo
 	ld a,(ix+002h)		;28f3   ; X
 	cp 022h		;28f6   ; X 0x22: delante del espejo
-	ret nz			;28f8   ; si no es, vuelve
+	ret nz			;28f8   ; sale de ante_el_espejo si no es igual (X 0x22: delante del espejo)
 	ld a,(ix+004h)		;28f9   ; altura
 	cp 01ah		;28fc   ; altura 0x1A: en los escalones
-	ret nz			;28fe   ; si no es, vuelve
+	ret nz			;28fe   ; sale de ante_el_espejo si no es igual (altura 0x1A: en los escalones)
 	ld a,043h		;28ff   ; la Q
 	call tecla		;2901   ; Z si la tecla A no esta pulsada
-	ret z			;2904   ; si es, vuelve
+	ret z			;2904   ; la Q no esta pulsada
 	ld a,032h		;2905   ; la R
 	call tecla		;2907   ; Z si la tecla A no esta pulsada
-	ret z			;290a   ; si es, vuelve
+	ret z			;290a   ; la R no esta pulsada
 	ld a,(ix+003h)		;290b   ; Y
 	inc e			;290e   ; el escalon 1
 	cp 06dh		;290f   ; Y 0x6D
-	ret z			;2911   ; si es, vuelve
+	ret z			;2911   ; en el escalon de IXX
 	inc e			;2912   ; el 2
 	cp 069h		;2913   ; Y 0x69
-	ret z			;2915   ; si es, vuelve
+	ret z			;2915   ; en el de XIX
 	inc e			;2916   ; el 3
 	cp 065h		;2917   ; Y 0x65
-	ret z			;2919   ; si es, vuelve
+	ret z			;2919   ; en el de XXI
 	ld e,000h		;291a   ; en ninguno
-	ret			;291c   ; vuelve
+	ret			;291c   ; fin de ante_el_espejo
 
 ; ----------------------------------------------------------------------
 ; DATOS teclas: Cada tecla: fila y bit de la matriz
@@ -3961,83 +3961,83 @@ DATA_teclas_iguales:
 mira_tecla:		; Mira la tecla A y las que valen lo mismo
 	ld (029afh),de		;2987   ; lo escribe dentro de la instruccion de 0x29AE
 	ld hl,02971h		;298b   ; el sitio de la propia tecla
-	ld (hl),a			;298e   ; lo escribe en HL
-	inc hl			;298f   ; avanza en la tabla
-	inc hl			;2990   ; avanza en la tabla
+	ld (hl),a			;298e   ; lo guarda en las teclas que valen lo mismo
+	inc hl			;298f   ; HL al byte siguiente de las teclas que valen lo mismo
+	inc hl			;2990   ; HL al byte siguiente de las teclas que valen lo mismo
 	cp 008h		;2991   ; 8: izquierda
-	jr z,mira_tecla_1		;2993   ; si: sigue en mira_tecla
+	jr z,mira_tecla_1		;2993   ; si: adelante, a 0x29AB: la lista de teclas, que se escribe aqui
 	ld hl,02977h		;2995   ; la lista del espacio
 	cp 02fh		;2998   ; 0x2F: el espacio
-	jr z,mira_tecla_1		;299a   ; si: sigue en mira_tecla
+	jr z,mira_tecla_1		;299a   ; si: adelante, a 0x29AB: la lista de teclas, que se escribe aqui
 	ld hl,02971h		;299c   ; la propia tecla
 	cp 003h		;299f   ; 3: las flechas
-	jr nc,mira_tecla_1		;29a1   ; no: sigue en mira_tecla
+	jr nc,mira_tecla_1		;29a1   ; no: adelante, a 0x29AB: la lista de teclas, que se escribe aqui
 	ld hl,0297bh		;29a3   ; la de las flechas, con las del mando
-	add a,a			;29a6   ; x 4
-	add a,a			;29a7   ; x 4
-	call hl_mas_a		;29a8   ; HL + A
+	add a,a			;29a6   ; x 4: cuatro teclas por direccion
+	add a,a			;29a7   ; x 4: cuatro teclas por direccion
+	call hl_mas_a		;29a8   ; HL + A, sin tocar otros registros: la de las flechas, con las del mando
 mira_tecla_1:
-	ld a,(hl)			;29ab   ; lo lee de HL
-	inc hl			;29ac   ; avanza en la tabla
-	push hl			;29ad   ; lo aparta
-	ld de,00000h		;29ae   ; el numero lo pone el programa sobre la marcha
+	ld a,(hl)			;29ab   ; lee la de las flechas, con las del mando
+	inc hl			;29ac   ; HL al byte siguiente de la de las flechas, con las del mando
+	push hl			;29ad   ; guarda HL, que saldra en DE
+	ld de,00000h		;29ae   ; la lista de teclas, que se escribe aqui
 	call mira_en_matriz		;29b1   ; la fila y el bit de la tecla
 	ex (sp),hl			;29b4   ; la lista, y si se pulsa
-	jr nz,mira_tecla_3		;29b5   ; no: sigue en mira_tecla
-	ld a,(hl)			;29b7   ; lo lee de HL
-	cp 0ffh		;29b8   ; 0xFF: se acaba la lista
-	jr nc,mira_tecla_2		;29ba   ; no: sigue en mira_tecla
-	pop de			;29bc   ; lo recupera
-	jr mira_tecla_1		;29bd   ; sigue en mira_tecla
+	jr nz,mira_tecla_3		;29b5   ; no: adelante, a 0x29C0
+	ld a,(hl)			;29b7   ; lee el byte que toca
+	cp 0ffh		;29b8   ; es 0xFF?
+	jr nc,mira_tecla_2		;29ba   ; no: adelante, a 0x29BF: cero: no hay ninguna pulsada
+	pop de			;29bc   ; DE, con lo que habia en HL
+	jr mira_tecla_1		;29bd   ; atras, a 0x29AB: la lista de teclas, que se escribe aqui
 mira_tecla_2:
-	xor a			;29bf   ; cero
+	xor a			;29bf   ; cero: no hay ninguna pulsada
 mira_tecla_3:
-	pop hl			;29c0   ; lo recupera
-	ret			;29c1   ; vuelve
+	pop hl			;29c0   ; saca HL, que se guardo antes de llegar aqui
+	ret			;29c1   ; fin de mira_tecla
 tecla_nueva:		; Z si la tecla A no se acaba de pulsar
-	push hl			;29c2   ; lo aparta
-	push de			;29c3   ; lo aparta
+	push hl			;29c2   ; guarda HL mientras llama a mira_tecla
+	push de			;29c3   ; guarda DE mientras llama a mira_tecla
 	ld de,0525eh		;29c4   ; las teclas recien pulsadas
 	call mira_tecla		;29c7   ; mira la tecla A y las que valen lo mismo
-	push af			;29ca   ; lo aparta
-	ld a,(de)			;29cb   ; lo lee de DE
+	push af			;29ca   ; guarda si estaba pulsada
+	ld a,(de)			;29cb   ; lee el byte que toca: la marca como vista
 	or (hl)			;29cc   ; la marca como vista
-	ld (de),a			;29cd   ; lo escribe en DE
-	pop af			;29ce   ; lo recupera
-	pop de			;29cf   ; lo recupera
-	pop hl			;29d0   ; lo recupera
-	ret			;29d1   ; vuelve
+	ld (de),a			;29cd   ; lo guarda donde apunta DE: la marca como vista
+	pop af			;29ce   ; A y banderas otra vez, como en 0x29CA
+	pop de			;29cf   ; DE otra vez, como en 0x29C3
+	pop hl			;29d0   ; HL otra vez, como en 0x29C2
+	ret			;29d1   ; fin de tecla_nueva
 tecla:		; Z si la tecla A no esta pulsada
-	push hl			;29d2   ; lo aparta
-	push de			;29d3   ; lo aparta
+	push hl			;29d2   ; guarda HL mientras llama a mira_tecla
+	push de			;29d3   ; guarda DE mientras llama a mira_tecla
 	ld de,05252h		;29d4   ; el teclado, fila por fila
 	call mira_tecla		;29d7   ; mira la tecla A y las que valen lo mismo
-	pop de			;29da   ; lo recupera
-	pop hl			;29db   ; lo recupera
-	ret			;29dc   ; vuelve
+	pop de			;29da   ; DE otra vez, como en 0x29D3
+	pop hl			;29db   ; HL otra vez, como en 0x29D2
+	ret			;29dc   ; fin de tecla
 mira_en_matriz:		; La fila y el bit de la tecla
-	push bc			;29dd   ; lo aparta
+	push bc			;29dd   ; guarda BC mientras llama a hl_mas_a
 	ld hl,0291dh		;29de   ; fila y bit de cada tecla
-	call hl_mas_a		;29e1   ; HL + A
-	ld a,(hl)			;29e4   ; lo lee de HL
-	rrca			;29e5   ; entre 8
-	rrca			;29e6   ; entre 8
-	rrca			;29e7   ; entre 8
+	call hl_mas_a		;29e1   ; HL + A, sin tocar otros registros: cada tecla
+	ld a,(hl)			;29e4   ; lee cada tecla
+	rrca			;29e5   ; entre 8: cada tecla
+	rrca			;29e6   ; entre 8: cada tecla
+	rrca			;29e7   ; entre 8: cada tecla
 	and 00fh		;29e8   ; la fila
-	add a,e			;29ea   ; DE + A
-	ld e,a			;29eb   ; DE + A
-	adc a,d			;29ec   ; DE + A
-	sub e			;29ed   ; DE + A
-	ld d,a			;29ee   ; DE + A
-	ld a,(hl)			;29ef   ; lo lee de HL
+	add a,e			;29ea   ; DE + A, sin tocar otros registros
+	ld e,a			;29eb   ; E, ya sumado
+	adc a,d			;29ec   ; el acarreo pasa a D
+	sub e			;29ed   ; sin contar E dos veces
+	ld d,a			;29ee   ; D, ya sumado: DE listo
+	ld a,(hl)			;29ef   ; lee cada tecla
 	ld hl,029fdh		;29f0   ; los ocho bits
 	and 007h		;29f3   ; el bit
-	call hl_mas_a		;29f5   ; HL + A
-	ld a,(de)			;29f8   ; lo lee de DE
+	call hl_mas_a		;29f5   ; HL + A, sin tocar otros registros: los ocho bits
+	ld a,(de)			;29f8   ; la fila del teclado
 	and (hl)			;29f9   ; esta a cero?
 	xor (hl)			;29fa   ; al reves: no Z si se pulsa
-	pop bc			;29fb   ; lo recupera
-	ret			;29fc   ; vuelve
+	pop bc			;29fb   ; BC otra vez, como en 0x29DD
+	ret			;29fc   ; fin de mira_en_matriz
 
 ; ----------------------------------------------------------------------
 ; DATOS bits: Los ocho bits
@@ -4054,22 +4054,22 @@ DATA_bits:
 cierra_espejo:		; Empieza con el espejo cerrado y sin clave
 	ld a,001h		;2a0f   ; 1: cerrado
 	ld (022cdh),a		;2a11   ; guarda no 0: el espejo esta cerrado
-	xor a			;2a14   ; cero
+	xor a			;2a14   ; A a cero, para que numero romano abre el espejo
 	ld (022fdh),a		;2a15   ; guarda que numero romano abre el espejo
 pon_espejo:		; Pone en el suelo y en el decorado el espejo cerrado
-	di			;2a18   ; sin interrupciones
+	di			;2a18   ; sin interrupciones mientras: los cinco bytes de ese trozo de suelo
 	ld hl,02a35h		;2a19   ; los cinco bytes de ese trozo de suelo
 	ld de,(02a33h)		;2a1c   ; la altura del suelo donde esta el espejo
 	ld bc,00005h		;2a20   ; cinco
-	ldir		;2a23   ; lo copia
+	ldir		;2a23   ; copia los cinco bytes del bloque de altura en: la altura del suelo donde esta
 	ld a,011h		;2a25   ; 0x11: el dibujo del espejo
 	call dibujo_del_espejo		;2a27   ; cambia el byte del decorado del espejo
 	dec hl			;2a2a   ; dos bytes atras
 	dec hl			;2a2b   ; es el del marco
 	ld a,01fh		;2a2c   ; 0x1F: el marco
 	call escribe_en_decorado		;2a2e   ; escribe A en el programa de la pantalla
-	ei			;2a31   ; con interrupciones
-	ret			;2a32   ; vuelve
+	ei			;2a31   ; vuelven las interrupciones, y con ellas la musica
+	ret			;2a32   ; fin de pon_espejo
 
 ; ----------------------------------------------------------------------
 ; DATOS donde_el_espejo: La direccion de la altura del espejo
@@ -4111,7 +4111,7 @@ voltea_guillermo:		; Voltea los dibujos de Guillermo
 	ld hl,0b466h		;2aa6   ; los de andar
 	ld bc,02104h		;2aa9   ; 4 bytes de ancho, 33 lineas
 voltea:		; Voltea B dibujos de C bytes de ancho
-	push bc			;2aac   ; lo aparta
+	push bc			;2aac   ; guarda B y C: el alto y el ancho
 	ld e,l			;2aad   ; el principio de la linea
 	ld d,h			;2aae   ; en DE
 	ld b,000h		;2aaf   ; 0 vueltas
@@ -4119,47 +4119,47 @@ voltea:		; Voltea B dibujos de C bytes de ancho
 	dec c			;2ab5   ; el ancho menos uno
 	add hl,bc			;2ab6   ; el final de la linea
 	ld b,0c4h		;2ab7   ; 196 vueltas
-	exx			;2ab9   ; los otros registros
-	pop bc			;2aba   ; lo recupera
+	exx			;2ab9   ; cambia al otro juego de registros: medio ancho, redondeando
+	pop bc			;2aba   ; BC otra vez: medio ancho, redondeando
 	inc c			;2abb   ; medio ancho, redondeando
-	srl c		;2abc   ; entre 2
+	srl c		;2abc   ; entre 2: medio ancho, redondeando
 voltea_1:
 	ld l,c			;2abe   ; los que se cruzan en esta linea
-	exx			;2abf   ; los otros registros
-	push de			;2ac0   ; lo aparta
-	exx			;2ac1   ; los otros registros
+	exx			;2abf   ; vuelve a los de antes: el de la derecha
+	push de			;2ac0   ; guarda DE, que saldra en HL
+	exx			;2ac1   ; cambia al otro juego de registros: el de la derecha
 voltea_2:
-	exx			;2ac2   ; los otros registros
+	exx			;2ac2   ; vuelve a los de antes: el de la derecha
 	ld c,(hl)			;2ac3   ; el de la derecha
 	ld a,(bc)			;2ac4   ; del reves
-	ex af,af'			;2ac5   ; los otros A y banderas
-	ld a,(de)			;2ac6   ; lo lee de DE
+	ex af,af'			;2ac5   ; guarda A en el otro juego: el byte de la izquierda
+	ld a,(de)			;2ac6   ; el byte de la izquierda
 	ld c,a			;2ac7   ; el de la izquierda
 	ld a,(bc)			;2ac8   ; del reves
-	ld (hl),a			;2ac9   ; lo escribe en HL
-	ex af,af'			;2aca   ; los otros A y banderas
-	ld (de),a			;2acb   ; lo escribe en DE
+	ld (hl),a			;2ac9   ; lo guarda donde apunta HL: del reves
+	ex af,af'			;2aca   ; recupera el A guardado: el de la derecha, ya del reves
+	ld (de),a			;2acb   ; el de la derecha, ya del reves
 	dec hl			;2acc   ; hacia la izquierda
-	inc de			;2acd   ; avanza el destino
-	exx			;2ace   ; los otros registros
-	dec l			;2acf   ; uno menos
-	jr nz,voltea_2		;2ad0   ; no: sigue en voltea
-	exx			;2ad2   ; los otros registros
-	pop hl			;2ad3   ; lo recupera
-	ld de,00000h		;2ad4   ; el numero lo pone el programa sobre la marcha
+	inc de			;2acd   ; DE al byte siguiente, para la proxima
+	exx			;2ace   ; cambia al otro juego de registros: una pareja de bytes menos
+	dec l			;2acf   ; una pareja de bytes menos
+	jr nz,voltea_2		;2ad0   ; no: atras, a 0x2AC2: el de la derecha
+	exx			;2ad2   ; vuelve a los de antes: lo que ocupa una linea, que se escribe aqui
+	pop hl			;2ad3   ; HL, con lo que habia en DE
+	ld de,00000h		;2ad4   ; lo que ocupa una linea, que se escribe aqui
 	add hl,de			;2ad7   ; la linea siguiente
-	ex de,hl			;2ad8   ; cambia DE por HL
+	ex de,hl			;2ad8   ; HL pasa a DE: la linea siguiente
 	dec l			;2ad9   ; un byte atras
 	add hl,de			;2ada   ; y su final
-	exx			;2adb   ; los otros registros
-	djnz voltea_1		;2adc   ; y asi hasta acabar
-	ret			;2ade   ; vuelve
+	exx			;2adb   ; cambia al otro juego de registros
+	djnz voltea_1		;2adc   ; repite desde 0x2ABE, 196 vueltas: los que se cruzan en esta linea
+	ret			;2ade   ; fin de voltea
 puertas_del_dia:		; Las puertas sexta y septima, como estaban
 	ld hl,0e002h		;2adf   ; las dos con el permiso inicial
 	ld (0253eh),hl		;2ae2   ; guarda la sexta puerta
 	ld h,0c0h		;2ae5   ; 0xC0: la otra direccion
 	ld (02543h),hl		;2ae7   ; guarda la septima puerta
-	ret			;2aea   ; vuelve
+	ret			;2aea   ; fin de puertas_del_dia
 
 ; ----------------------------------------------------------------------
 ; =====  Parar, guardar y cargar en memoria  =====
@@ -4167,27 +4167,27 @@ puertas_del_dia:		; Las puertas sexta y septima, como estaban
 hueco_de_objetos:		; Donde va la parte del suelo de la partida guardada
 	ld l,000h		;2aeb   ; la parte baja, a cero
 	inc h			;2aed   ; es el hueco rapido?
-	jr z,hueco_de_objetos_2		;2aee   ; si: sigue en hueco_de_objetos
+	jr z,hueco_de_objetos_2		;2aee   ; si: adelante, a 0x2AFC: el hueco rapido, en el libre
 	dec h			;2af0   ; como estaba
 	ld de,0b500h		;2af1   ; desde aqui, un trozo por hueco
 	add hl,de			;2af4   ; el que toca
 hueco_de_objetos_1:
 	ld de,0ce00h		;2af5   ; un numero al azar
 	ld bc,000ffh		;2af8   ; 255 bytes de ordenes y de lo demas
-	ret			;2afb   ; vuelve
+	ret			;2afb   ; fin de hueco_de_objetos
 hueco_de_objetos_2:
 	ld hl,06800h		;2afc   ; el hueco rapido, en el libre de 0x6800
-	jr hueco_de_objetos_1		;2aff   ; sigue en hueco_de_objetos
+	jr hueco_de_objetos_1		;2aff   ; atras, a 0x2AF5: un numero al azar
 tecla_stop:		; Z si se pulsa STOP
 	ld a,007h		;2b01   ; la fila 7
 	ld ix,00141h		;2b03   ; BIOS: lee una fila del teclado
 	call llama_bios		;2b07   ; llama a la BIOS por IX
 	bit 4,a		;2b0a   ; el bit de STOP
-	ret			;2b0c   ; vuelve
+	ret			;2b0c   ; fin de tecla_stop
 pausa_y_guardar:		; STOP para el juego; F1 guarda o carga en memoria
 	call tecla_stop		;2b0d   ; Z si se pulsa STOP
 	jr nz,guardar_o_cargar		;2b10   ; no: F1 con CTRL guarda
-	di			;2b12   ; sin interrupciones
+	di			;2b12   ; sin interrupciones mientras: un ret: calla la musica
 	ld a,0c9h		;2b13   ; un ret: calla la musica
 	ld (0526ah),a		;2b15   ; guarda la entrada de la interrupcion: un ret la apaga
 	ld a,03fh		;2b18   ; los tres canales, cerrados
@@ -4197,22 +4197,22 @@ pausa_y_guardar:		; STOP para el juego; F1 guarda o carga en memoria
 	call psg		;2b20   ; escribe C en el registro A del PSG
 	ld hl,02823h		;2b23   ; la rutina: lee el teclado
 	ld (02831h),hl		;2b26   ; guarda quien lee las teclas: el teclado, el grabador o el reproductor
-	xor a			;2b29   ; cero
+	xor a			;2b29   ; A a cero, para 0xFF: las teclas las pone la grabacion
 	ld (02828h),a		;2b2a   ; guarda 0xFF: las teclas las pone la grabacion
 	dec a			;2b2d   ; 0xFF: del teclado
 pausa_y_guardar_1:
 	call tecla_stop		;2b2e   ; Z si se pulsa STOP
-	jr z,pausa_y_guardar_1		;2b31   ; si: sigue en pausa_y_guardar
+	jr z,pausa_y_guardar_1		;2b31   ; si: atras, a 0x2B2E: Z si se pulsa STOP
 pausa_y_guardar_2:
 	call tecla_stop		;2b33   ; Z si se pulsa STOP
-	jr nz,pausa_y_guardar_2		;2b36   ; no: sigue en pausa_y_guardar
-	ei			;2b38   ; con interrupciones
+	jr nz,pausa_y_guardar_2		;2b36   ; no: atras, a 0x2B33: Z si se pulsa STOP
+	ei			;2b38   ; vuelven las interrupciones, y con ellas la musica
 pausa_y_guardar_3:
 	call tecla_stop		;2b39   ; Z si se pulsa STOP
-	jr z,pausa_y_guardar_3		;2b3c   ; si: sigue en pausa_y_guardar
-	xor a			;2b3e   ; cero
+	jr z,pausa_y_guardar_3		;2b3c   ; si: atras, a 0x2B39: Z si se pulsa STOP
+	xor a			;2b3e   ; A a cero, para la entrada de la interrupcion: un ret la apaga
 	ld (0526ah),a		;2b3f   ; guarda la entrada de la interrupcion: un ret la apaga
-	ret			;2b42   ; vuelve
+	ret			;2b42   ; fin de pausa_y_guardar
 guardar_o_cargar:		; F1 con CTRL guarda; F1 con SHIFT carga
 	ld a,04eh		;2b43   ; F1
 	call tecla_nueva		;2b45   ; Z si la tecla A no se acaba de pulsar
@@ -4220,17 +4220,17 @@ guardar_o_cargar:		; F1 con CTRL guarda; F1 con SHIFT carga
 	ld a,017h		;2b4a   ; CTRL
 	call tecla		;2b4c   ; Z si la tecla A no esta pulsada
 	ld b,0ffh		;2b4f   ; 0xFF: el hueco rapido
-	push bc			;2b51   ; lo aparta
+	push bc			;2b51   ; guarda BC: hace falta para otra cosa (SHIFT)
 	jr nz,guarda_en_memoria		;2b52   ; no: guarda la partida en el hueco B
-	pop bc			;2b54   ; lo recupera
+	pop bc			;2b54   ; BC otra vez: SHIFT
 	ld a,015h		;2b55   ; SHIFT
 	call tecla		;2b57   ; Z si la tecla A no esta pulsada
 	ld b,0ffh		;2b5a   ; 0xFF: el hueco rapido
 	jp nz,carga_de_memoria		;2b5c   ; no: recupera la partida del hueco B
 huecos_programadores:		; Diez huecos mas y el grabador: anulados por 0x38D9
-	scf			;2b5f   ; acarreo: asi avisa a quien llama
+	scf			;2b5f   ; acarreo: huecos_programadores dice que no
 	call tecla_de_programador		;2b60   ; siempre Z
-	ret nc			;2b63   ; si pasa, vuelve
+	ret nc			;2b63   ; sin las teclas de los programadores, siempre sale por aqui
 	ld a,017h		;2b64   ; CTRL
 	call tecla		;2b66   ; Z si la tecla A no esta pulsada
 	call nz,que_hueco		;2b69   ; que tecla de numero se pulsa
@@ -4238,9 +4238,9 @@ huecos_programadores:		; Diez huecos mas y el grabador: anulados por 0x38D9
 	ld a,b			;2b6e   ; los numeros empiezan en 1
 	sub 001h		;2b6f   ; en cero
 	ld b,a			;2b71   ; el que es
-	ret c			;2b72   ; si no llega, vuelve
-	di			;2b73   ; sin interrupciones
-	push bc			;2b74   ; lo aparta
+	ret c			;2b72   ; el hueco 0 no vale
+	di			;2b73   ; sin interrupciones mientras: pone el banco 5
+	push bc			;2b74   ; guarda BC, que saldra en HL
 	call banco_5		;2b75   ; pone el banco 5
 	ld a,b			;2b78   ; el que es
 	cp 00ah		;2b79   ; diez: el del grabador
@@ -4249,55 +4249,55 @@ huecos_programadores:		; Diez huecos mas y el grabador: anulados por 0x38D9
 	ld (02831h),hl		;2b80   ; guarda quien lee las teclas: el teclado, el grabador o el reproductor
 	call sitio_en_grabacion		;2b83   ; en IY, por donde va la grabacion
 	ld hl,0ed00h		;2b86   ; donde empieza la grabacion
-	xor a			;2b89   ; cero
-	ld (hl),a			;2b8a   ; lo escribe en HL
-	inc hl			;2b8b   ; avanza en la tabla
-	ld (hl),a			;2b8c   ; lo escribe en HL
-	inc hl			;2b8d   ; avanza en la tabla
-	ld (hl),a			;2b8e   ; lo escribe en HL
-	inc hl			;2b8f   ; avanza en la tabla
-	ld (hl),a			;2b90   ; lo escribe en HL
-	inc hl			;2b91   ; avanza en la tabla
+	xor a			;2b89   ; cero: los cuatro primeros bytes, la vuelta de antes que no existe
+	ld (hl),a			;2b8a   ; lo guarda en donde empieza la grabacion
+	inc hl			;2b8b   ; HL al byte siguiente de donde empieza la grabacion
+	ld (hl),a			;2b8c   ; lo guarda en donde empieza la grabacion
+	inc hl			;2b8d   ; HL al byte siguiente de donde empieza la grabacion
+	ld (hl),a			;2b8e   ; lo guarda en donde empieza la grabacion
+	inc hl			;2b8f   ; HL al byte siguiente de donde empieza la grabacion
+	ld (hl),a			;2b90   ; lo guarda en donde empieza la grabacion
+	inc hl			;2b91   ; HL al byte siguiente de donde empieza la grabacion
 	ld (028e1h),hl		;2b92   ; guarda por donde va la partida grabada
 	ld b,001h		;2b95   ; y graba tambien la partida, en el hueco 1
 guarda_en_memoria:		; Guarda la partida en el hueco B
 	call donde_el_hueco		;2b97   ; donde esta guardado el hueco B
-	ex de,hl			;2b9a   ; cambia DE por HL
-	ldir		;2b9b   ; lo copia
-	pop hl			;2b9d   ; lo recupera
-	push hl			;2b9e   ; lo aparta
-	push de			;2b9f   ; lo aparta
+	ex de,hl			;2b9a   ; HL pasa a DE: donde esta guardado el hueco B
+	ldir		;2b9b   ; copia BC bytes de HL a DE
+	pop hl			;2b9d   ; HL, con lo que habia en BC
+	push hl			;2b9e   ; guarda HL, que saldra en BC
+	push de			;2b9f   ; guarda DE mientras llama a hueco_de_objetos
 	call hueco_de_objetos		;2ba0   ; donde va la parte del suelo de la partida guardada
-	ex de,hl			;2ba3   ; cambia DE por HL
-	ldir		;2ba4   ; lo copia
-	pop de			;2ba6   ; lo recupera
+	ex de,hl			;2ba3   ; HL pasa a DE: donde va la parte del suelo de la partida
+	ldir		;2ba4   ; copia BC bytes de HL a DE
+	pop de			;2ba6   ; DE otra vez: lo que lleva el libro envenenando
 	ld hl,03355h		;2ba7   ; lo que lleva el libro envenenando a Guillermo
 	ld bc,000c8h		;2baa   ; 200 bytes: el estado de los personajes
-	call guarda_en_memoria_1		;2bad   ; sigue en guarda_en_memoria
-	pop bc			;2bb0   ; lo recupera
+	call guarda_en_memoria_1		;2bad   ; adelante, a 0x2BBB
+	pop bc			;2bb0   ; BC, con lo que habia en HL
 	ld a,b			;2bb1   ; el que es
 	cp 00ah		;2bb2   ; el diez: ademas la vuelve a cargar
 	jr z,carga_de_memoria		;2bb4   ; si: recupera la partida del hueco B
 	call banco_1		;2bb6   ; vuelve a poner el banco 1
-	ei			;2bb9   ; con interrupciones
-	ret			;2bba   ; vuelve
+	ei			;2bb9   ; vuelven las interrupciones, y con ellas la musica
+	ret			;2bba   ; fin de guarda_en_memoria
 guarda_en_memoria_1:
-	ldir		;2bbb   ; lo copia
-	ret			;2bbd   ; vuelve
+	ldir		;2bbb   ; copia BC bytes de HL a DE
+	ret			;2bbd   ; fin de guarda_en_memoria
 mira_cargar:		; SHIFT con un numero, si 0x38D9 dejara
 	nop			;2bbe   ; hueco para la reproduccion
 	nop			;2bbf   ; cambia al acabar la grabacion
 	ld a,015h		;2bc0   ; SHIFT
 	call tecla		;2bc2   ; Z si la tecla A no esta pulsada
 	call nz,que_hueco		;2bc5   ; que tecla de numero se pulsa
-	ret z			;2bc8   ; si es, vuelve
+	ret z			;2bc8   ; sale de mira_cargar si que_hueco vuelve con Z
 	ld a,b			;2bc9   ; los numeros empiezan en 1
 	sub 001h		;2bca   ; en cero
 	ld b,a			;2bcc   ; el que es
-	ret c			;2bcd   ; si no llega, vuelve
+	ret c			;2bcd   ; el hueco 0 no vale
 mira_cargar_1:
 	ld a,b			;2bce   ; el que es
-	di			;2bcf   ; sin interrupciones
+	di			;2bcf   ; sin interrupciones mientras: diez: el del grabador
 	cp 00ah		;2bd0   ; diez: el del grabador
 	jr nz,carga_de_memoria		;2bd2   ; no: recupera la partida del hueco B
 	ld hl,00000h		;2bd4   ; dos nop
@@ -4315,48 +4315,48 @@ carga_de_memoria:		; Recupera la partida del hueco B
 	ld l,a			;2bf2   ; lo que tenian los dibujos ahora
 	ld a,(0258ch)		;2bf3   ; si los dibujos de Adso estan del reves
 	ld h,a			;2bf6   ; y los de Adso
-	push hl			;2bf7   ; lo aparta
-	push bc			;2bf8   ; lo aparta
+	push hl			;2bf7   ; guarda HL mientras llama a caras_derechas y banco_5
+	push bc			;2bf8   ; guarda BC mientras llama a caras_derechas
 	call caras_derechas		;2bf9   ; pone del derecho las caras de los monjes
-	pop bc			;2bfc   ; lo recupera
-	push bc			;2bfd   ; lo aparta
+	pop bc			;2bfc   ; BC otra vez: pone el banco 5
+	push bc			;2bfd   ; guarda BC, que saldra en HL
 	call banco_5		;2bfe   ; pone el banco 5
 	call donde_el_hueco		;2c01   ; donde esta guardado el hueco B
 	ld bc,00320h		;2c04   ; 800 bytes
-	push hl			;2c07   ; lo aparta
-	ldir		;2c08   ; lo copia
-	pop hl			;2c0a   ; lo recupera
+	push hl			;2c07   ; guarda HL: el bucle lo gasta
+	ldir		;2c08   ; copia BC bytes de HL a DE
+	pop hl			;2c0a   ; HL otra vez: el hueco, y aparta lo leido
 	ex (sp),hl			;2c0b   ; el hueco, y aparta lo leido
 	call hueco_de_objetos		;2c0c   ; donde va la parte del suelo de la partida guardada
-	ldir		;2c0f   ; lo copia
-	pop hl			;2c11   ; lo recupera
+	ldir		;2c0f   ; copia BC bytes de HL a DE
+	pop hl			;2c11   ; HL, con lo que habia en BC
 	ld bc,00338h		;2c12   ; detras de esos
 	add hl,bc			;2c15   ; su sitio
 	ld de,03355h		;2c16   ; lo que lleva el libro envenenando a Guillermo
 	ld bc,00098h		;2c19   ; 152 bytes
-	call guarda_en_memoria_1		;2c1c   ; sigue en guarda_en_memoria
-	pop hl			;2c1f   ; lo recupera
+	call guarda_en_memoria_1		;2c1c   ; atras, a 0x2BBB
+	pop hl			;2c1f   ; HL otra vez: si los dibujos de Guillermo estan del reves
 	ld ix,0257dh		;2c20   ; si los dibujos de Guillermo estan del reves
 	ld (ix+000h),l		;2c24   ; paso
 	ld (ix+00fh),h		;2c27   ; y los de Adso
-	xor a			;2c2a   ; cero
+	xor a			;2c2a   ; A a cero, para los de Malaquias, del derecho
 	ld (ix+01eh),a		;2c2b   ; los de Malaquias, del derecho
 	ld (ix+02dh),a		;2c2e   ; los del abad
 	ld (ix+03ch),a		;2c31   ; los de Berengario
 	ld (ix+04bh),a		;2c34   ; los de Severino
 	call rehace_fichas		;2c37   ; vuelve a enlazar los objetos con quien los lleva
-	xor a			;2c3a   ; cero
+	xor a			;2c3a   ; A a cero, para 1: alguien viene
 	ld (03881h),a		;2c3b   ; guarda 1: alguien viene
 	ld a,(022fdh)		;2c3e   ; que numero romano abre el espejo
-	and a			;2c41   ; es cero?
+	and a			;2c41   ; es cero? (que numero romano abre el espejo)
 	call nz,pon_la_clave		;2c42   ; mete en la frase el numero romano que abre el espejo
-	pop hl			;2c45   ; lo recupera
+	pop hl			;2c45   ; saca HL, que se guardo antes de llegar aqui
 	call banco_1		;2c46   ; vuelve a poner el banco 1
 	ld hl,(02a33h)		;2c49   ; la altura del suelo donde esta el espejo
 	ld (hl),0feh		;2c4c   ; 0xFE: sin leer todavia
-	ei			;2c4e   ; con interrupciones
+	ei			;2c4e   ; vuelven las interrupciones, y con ellas la musica
 	halt			;2c4f   ; espera a la interrupcion
-	di			;2c50   ; sin interrupciones
+	di			;2c50   ; sin interrupciones: va a usar la pila o el VDP
 	jp empieza_partida		;2c51   ; entra en la partida, nueva o cargada
 
 ; ----------------------------------------------------------------------
@@ -4373,65 +4373,65 @@ DATA_teclas_grabadas:
 
 
 caras_derechas:		; Pone del derecho las caras de los monjes
-	push iy		;2c6c   ; lo aparta
+	push iy		;2c6c   ; guarda IY mientras llama a voltea
 	ld iy,02595h		;2c6e   ; la ficha de Malaquias
 	ld hl,025d8h		;2c72   ; la cara de cada monje
 	ld b,004h		;2c75   ; 4 vueltas
 caras_derechas_1:
-	push bc			;2c77   ; lo aparta
-	ld e,(hl)			;2c78   ; de la tabla, byte bajo
-	inc hl			;2c79   ; avanza en la tabla
-	ld d,(hl)			;2c7a   ; de la tabla, byte alto
-	inc hl			;2c7b   ; avanza en la tabla
-	push hl			;2c7c   ; lo aparta
+	push bc			;2c77   ; guarda BC mientras llama a voltea
+	ld e,(hl)			;2c78   ; E, byte bajo de la cara de cada monje
+	inc hl			;2c79   ; HL al byte siguiente de la cara de cada monje
+	ld d,(hl)			;2c7a   ; D, byte alto de la cara de cada monje
+	inc hl			;2c7b   ; HL al byte siguiente de la cara de cada monje
+	push hl			;2c7c   ; guarda HL mientras llama a voltea
 	ld a,(iy+006h)		;2c7d   ; si su dibujo esta del reves
-	and a			;2c80   ; es cero?
-	jr z,caras_derechas_2		;2c81   ; si: sigue en caras_derechas
+	and a			;2c80   ; es cero? (si su dibujo esta del reves)
+	jr z,caras_derechas_2		;2c81   ; si: adelante, a 0x2C8E: quince bytes por ficha
 	ld (iy+006h),000h		;2c83   ; si su dibujo esta del reves
-	ex de,hl			;2c87   ; cambia DE por HL
+	ex de,hl			;2c87   ; HL pasa a DE: la cara de cada monje
 	ld bc,01405h		;2c88   ; cinco bytes de ancho, veinte lineas
 	call voltea		;2c8b   ; voltea B dibujos de C bytes de ancho
 caras_derechas_2:
-	pop hl			;2c8e   ; lo recupera
+	pop hl			;2c8e   ; HL otra vez: quince bytes por ficha
 	ld bc,0000fh		;2c8f   ; quince bytes por ficha
-	add iy,bc		;2c92   ; la ficha siguiente
-	pop bc			;2c94   ; lo recupera
-	djnz caras_derechas_1		;2c95   ; y asi hasta acabar
-	pop iy		;2c97   ; lo recupera
-	ret			;2c99   ; vuelve
+	add iy,bc		;2c92   ; IY, 15 mas: a lo que sigue
+	pop bc			;2c94   ; BC otra vez, como en 0x2C77
+	djnz caras_derechas_1		;2c95   ; repite desde 0x2C77, 4 vueltas
+	pop iy		;2c97   ; IY otra vez, como en 0x2C6C
+	ret			;2c99   ; fin de caras_derechas
 que_hueco:		; Que tecla de numero se pulsa
 	ld b,00ah		;2c9a   ; 10 vueltas
 	ld hl,02c54h		;2c9c   ; las teclas 1 a 9 y 0
 que_hueco_1:
-	ld a,(hl)			;2c9f   ; lo lee de HL
-	inc hl			;2ca0   ; avanza en la tabla
-	push hl			;2ca1   ; lo aparta
-	push bc			;2ca2   ; lo aparta
+	ld a,(hl)			;2c9f   ; lee las teclas de los diez huecos
+	inc hl			;2ca0   ; HL al byte siguiente de las teclas de los diez huecos
+	push hl			;2ca1   ; guarda HL mientras llama a tecla_nueva
+	push bc			;2ca2   ; guarda BC mientras llama a tecla_nueva
 	call tecla_nueva		;2ca3   ; Z si la tecla A no se acaba de pulsar
-	pop bc			;2ca6   ; lo recupera
-	pop hl			;2ca7   ; lo recupera
-	ret nz			;2ca8   ; si no es, vuelve
-	djnz que_hueco_1		;2ca9   ; y asi hasta acabar
-	ret			;2cab   ; vuelve
+	pop bc			;2ca6   ; BC otra vez: esa es
+	pop hl			;2ca7   ; HL otra vez: esa es
+	ret nz			;2ca8   ; esa es
+	djnz que_hueco_1		;2ca9   ; repite desde 0x2C9F, 10 vueltas: Z si la tecla A no se acaba de pulsar
+	ret			;2cab   ; fin de que_hueco
 donde_el_hueco:		; Donde esta guardado el hueco B
 	ld de,00400h		;2cac   ; 1024 bytes por hueco
 	ld hl,07c00h		;2caf   ; el primero, en el banco 5
 	inc b			;2cb2   ; es el rapido?
-	jr nz,donde_el_hueco_1		;2cb3   ; no: sigue en donde_el_hueco
+	jr nz,donde_el_hueco_1		;2cb3   ; no: adelante, a 0x2CBD: el hueco que toca
 	ld hl,06900h		;2cb5   ; el rapido, en 0x6900
 	ld de,00000h		;2cb8   ; solo ese
 	ld b,001h		;2cbb   ; 1 vueltas
 donde_el_hueco_1:
 	add hl,de			;2cbd   ; el hueco que toca
-	djnz donde_el_hueco_1		;2cbe   ; y asi hasta acabar
-	di			;2cc0   ; sin interrupciones
+	djnz donde_el_hueco_1		;2cbe   ; repite desde 0x2CBD, 1 vueltas: el hueco que toca
+	di			;2cc0   ; sin interrupciones mientras: el obsequium
 	ld de,022c0h		;2cc1   ; el obsequium
 	ld bc,00338h		;2cc4   ; 824 bytes
-	ret			;2cc7   ; vuelve
+	ret			;2cc7   ; fin de donde_el_hueco
 rehace_fichas:		; Vuelve a enlazar los objetos con quien los lleva
 	ld a,(02571h)		;2cc8   ; la lampara
 	and 080h		;2ccb   ; la lleva alguien?
-	jr z,rehace_fichas_1		;2ccd   ; si: sigue en rehace_fichas
+	jr z,rehace_fichas_1		;2ccd   ; si: adelante, a 0x2CD5: el bit del primer objeto
 	ld hl,02334h		;2ccf   ; los objetos de Adso
 	ld (02573h),hl		;2cd2   ; guarda quien lleva la lampara
 rehace_fichas_1:
@@ -4439,19 +4439,19 @@ rehace_fichas_1:
 	ld b,008h		;2cd7   ; 8 vueltas
 	ld ix,02549h		;2cd9   ; los objetos
 rehace_fichas_2:
-	push bc			;2cdd   ; lo aparta
+	push bc			;2cdd   ; guarda BC: el bucle lo gasta
 	ld a,(ix+000h)		;2cde   ; estado: bit 7, lo lleva alguien
 	and 080h		;2ce1   ; lo lleva alguien?
-	jr z,rehace_fichas_5		;2ce3   ; si: sigue en rehace_fichas
+	jr z,rehace_fichas_5		;2ce3   ; si: adelante, a 0x2CFD: cinco bytes por objeto
 	ld hl,02330h		;2ce5   ; los objetos de Guillermo
 	ld b,005h		;2ce8   ; 5 vueltas
 rehace_fichas_3:
-	ld a,(hl)			;2cea   ; lo lee de HL
+	ld a,(hl)			;2cea   ; lee los objetos de Guillermo
 	and c			;2ceb   ; lo tiene este?
-	jr nz,rehace_fichas_4		;2cec   ; no: sigue en rehace_fichas
+	jr nz,rehace_fichas_4		;2cec   ; no: adelante, a 0x2CF4: de lo que lleva
 	ld de,00007h		;2cee   ; siete bytes por personaje
-	add hl,de			;2cf1   ; el siguiente
-	djnz rehace_fichas_3		;2cf2   ; y asi hasta acabar
+	add hl,de			;2cf1   ; siete bytes mas: el personaje que sigue
+	djnz rehace_fichas_3		;2cf2   ; repite desde 0x2CEA, 5 vueltas: lo tiene este
 rehace_fichas_4:
 	dec hl			;2cf4   ; de lo que lleva
 	dec hl			;2cf5   ; al principio de su linea
@@ -4460,29 +4460,29 @@ rehace_fichas_4:
 	ld (ix+003h),h		;2cfa   ; Y
 rehace_fichas_5:
 	ld de,00005h		;2cfd   ; cinco bytes por objeto
-	add ix,de		;2d00   ; la ficha siguiente
-	pop bc			;2d02   ; lo recupera
-	srl c		;2d03   ; entre 2
-	djnz rehace_fichas_2		;2d05   ; y asi hasta acabar
+	add ix,de		;2d00   ; IX, 5 mas: a lo que sigue
+	pop bc			;2d02   ; BC otra vez: la ficha de cada personaje
+	srl c		;2d03   ; entre 2: cinco bytes por objeto
+	djnz rehace_fichas_2		;2d05   ; repite desde 0x2CDD, 8 vueltas: estado: bit 7, lo lleva alguien
 	ld hl,02d31h		;2d07   ; la ficha de cada personaje
 	ld ix,0231ah		;2d0a   ; las puertas que puede abrir Guillermo
 	ld iy,0232dh		;2d0e   ; lo que lleva cada personaje
 	ld b,006h		;2d12   ; 6 vueltas
 rehace_fichas_6:
-	ld a,(hl)			;2d14   ; lo lee de HL
+	ld a,(hl)			;2d14   ; lee la ficha de cada personaje y lo que puede coger
 	ld (ix+001h),a		;2d15   ; giro del dibujo y permisos
 	ld (iy+001h),a		;2d18   ; la ficha del personaje
-	inc hl			;2d1b   ; avanza en la tabla
-	ld a,(hl)			;2d1c   ; lo lee de HL
+	inc hl			;2d1b   ; HL al byte siguiente de la ficha de cada personaje y lo que puede
+	ld a,(hl)			;2d1c   ; lee la ficha de cada personaje y lo que puede coger
 	ld (ix+002h),a		;2d1d   ; X
 	ld (iy+002h),a		;2d20   ; la ficha, byte alto
-	inc hl			;2d23   ; avanza en la tabla
+	inc hl			;2d23   ; HL al byte siguiente de la ficha de cada personaje y lo que puede
 	ld de,00003h		;2d24   ; tres bytes en una tabla
-	add ix,de		;2d27   ; la ficha siguiente
+	add ix,de		;2d27   ; IX, 3 mas: a lo que sigue
 	ld de,00007h		;2d29   ; siete en la otra
-	add iy,de		;2d2c   ; la ficha siguiente
-	djnz rehace_fichas_6		;2d2e   ; y asi hasta acabar
-	ret			;2d30   ; vuelve
+	add iy,de		;2d2c   ; IY, 7 mas: a lo que sigue
+	djnz rehace_fichas_6		;2d2e   ; repite desde 0x2D14, 6 vueltas: giro del dibujo y permisos
+	ret			;2d30   ; fin de rehace_fichas
 
 ; ----------------------------------------------------------------------
 ; DATOS duenios: La ficha de cada personaje y lo que puede coger
@@ -4498,16 +4498,16 @@ DATA_duenios:
 
 
 dentro_del_fondo:		; Acarreo si IX se sale del fondo
-	push ix		;2d53   ; lo aparta
-	pop hl			;2d55   ; lo recupera
+	push ix		;2d53   ; IX pasa a HL
+	pop hl			;2d55   ; y ya esta en HL
 	ld de,06d00h		;2d56   ; el principio del fondo
-	and a			;2d59   ; es cero?
+	and a			;2d59   ; quita el acarreo antes de restar
 	sbc hl,de		;2d5a   ; por debajo?
-	ret c			;2d5c   ; si no llega, vuelve
+	ret c			;2d5c   ; por debajo del fondo
 	ld de,00780h		;2d5d   ; 1920 bytes
 	sbc hl,de		;2d60   ; por encima?
-	ccf			;2d62   ; al reves
-	ret			;2d63   ; vuelve
+	ccf			;2d62   ; el acarreo, del reves: ahora avisa de lo contrario
+	ret			;2d63   ; sale con el acarreo del reves de dentro_del_fondo
 
 ; ----------------------------------------------------------------------
 ; =====  Empezar la partida  =====
@@ -4521,16 +4521,16 @@ copia_tablas:		; Copia las tablas de la lista 0x2D8A, en un sentido o en otro
 copia_tablas_1:
 	ld e,(ix+000h)		;2d71   ; la direccion, byte bajo
 	ld d,(ix+001h)		;2d74   ; byte alto
-	ld a,d			;2d77   ; a cero?
-	or e			;2d78   ; a cero?
-	ret z			;2d79   ; si es, vuelve
+	ld a,d			;2d77   ; DE es cero? (byte alto)
+	or e			;2d78   ; cero si los dos bytes de DE lo son
+	ret z			;2d79   ; dos ceros: se acabaron las tablas
 	ld c,(ix+002h)		;2d7a   ; el largo
 	ld b,000h		;2d7d   ; menos de 256
 	call copia_ida		;2d7f   ; copia de la tabla al almacen
-	inc ix		;2d82   ; el siguiente
-	inc ix		;2d84   ; el siguiente
-	inc ix		;2d86   ; el siguiente
-	jr copia_tablas_1		;2d88   ; sigue en copia_tablas
+	inc ix		;2d82   ; IX al byte siguiente
+	inc ix		;2d84   ; IX al byte siguiente
+	inc ix		;2d86   ; IX al byte siguiente
+	jr copia_tablas_1		;2d88   ; atras, a 0x2D71: la direccion, byte bajo
 
 ; ----------------------------------------------------------------------
 ; DATOS tablas_a_guardar: Las tablas que se guardan al empezar: direccion y
@@ -4548,10 +4548,10 @@ DATA_tablas_a_guardar:
 
 
 copia_ida:		; Copia de la tabla al almacen
-	ex de,hl			;2dbc   ; cambia DE por HL
-	ldir		;2dbd   ; lo copia
-	ex de,hl			;2dbf   ; cambia DE por HL
-	ret			;2dc0   ; vuelve
+	ex de,hl			;2dbc   ; HL pasa a DE, y al reves
+	ldir		;2dbd   ; copia BC bytes de HL a DE
+	ex de,hl			;2dbf   ; HL pasa a DE, y al reves
+	ret			;2dc0   ; fin de copia_ida
 
 ; ----------------------------------------------------------------------
 ; DATOS copia_vuelta: ldir y ret: copia del almacen a la tabla
@@ -4568,9 +4568,9 @@ llena_de_ceros:		; Pone a cero desde HL
 	ld (hl),000h		;2dc4   ; el primero, a cero
 	ld e,l			;2dc6   ; byte bajo
 	ld d,h			;2dc7   ; y los demas detras
-	inc de			;2dc8   ; avanza el destino
-	ldir		;2dc9   ; lo copia
-	ret			;2dcb   ; vuelve
+	inc de			;2dc8   ; DE al byte siguiente, para la proxima
+	ldir		;2dc9   ; copia BC bytes de HL a DE
+	ret			;2dcb   ; fin de llena_de_ceros
 partida_a_cero:		; Todo a su valor inicial
 	ld hl,03355h		;2dcc   ; lo que lleva el libro envenenando a Guillermo
 	ld bc,00020h		;2dcf   ; 32 bytes
@@ -4583,16 +4583,16 @@ partida_a_cero:		; Todo a su valor inicial
 	ld hl,02358h		;2de4   ; el dibujo de Guillermo
 	ld de,00014h		;2de7   ; veinte bytes por dibujo
 partida_a_cero_1:
-	ld a,(hl)			;2dea   ; lo lee de HL
-	cp 0ffh		;2deb   ; 0xFF: se acaba la lista
-	jr z,partida_a_cero_2		;2ded   ; si: sigue en partida_a_cero
+	ld a,(hl)			;2dea   ; lee el dibujo de Guillermo
+	cp 0ffh		;2deb   ; es 0xFF?
+	jr z,partida_a_cero_2		;2ded   ; si: adelante, a 0x2DF4: la ficha de Guillermo
 	ld (hl),0feh		;2def   ; 0xFE: no se ve
-	add hl,de			;2df1   ; el siguiente
-	jr partida_a_cero_1		;2df2   ; sigue en partida_a_cero
+	add hl,de			;2df1   ; veinte bytes mas: el dibujo que sigue
+	jr partida_a_cero_1		;2df2   ; atras, a 0x2DEA: 0xFE: no se ve
 partida_a_cero_2:
 	ld ix,02577h		;2df4   ; la ficha de Guillermo
 	ld de,0000fh		;2df8   ; quince bytes por ficha
-	xor a			;2dfb   ; cero
+	xor a			;2dfb   ; A a cero, para paso
 	ld b,006h		;2dfc   ; 6 vueltas
 partida_a_cero_3:
 	ld (ix+000h),a		;2dfe   ; paso
@@ -4601,9 +4601,9 @@ partida_a_cero_3:
 	ld (ix+009h),a		;2e07   ; ordenes ya sacadas del byte
 	ld (ix+00ah),0fdh		;2e0a   ; byte de ordenes en curso
 	ld (ix+00bh),a		;2e0e   ; por que byte de ordenes va
-	add ix,de		;2e11   ; la ficha siguiente
-	djnz partida_a_cero_3		;2e13   ; y asi hasta acabar
-	ret			;2e15   ; vuelve
+	add ix,de		;2e11   ; IX + DE
+	djnz partida_a_cero_3		;2e13   ; repite desde 0x2DFE, 6 vueltas: paso
+	ret			;2e15   ; fin de partida_a_cero
 a_la_cinta_final:		; Lee el pergamino del final
 	call lee_final		;2e16   ; busca en la cinta el pergamino del final y lo lee
 pergamino_sin_fin:		; El pergamino del final, una y otra vez
@@ -4633,17 +4633,17 @@ DATA_rampas:
 ; =====  Desplegar las alturas del suelo  =====
 ; ----------------------------------------------------------------------
 bloque_en_rampa:		; Un bloque en rampa: cambia sus propias instrucciones
-	push af			;2e39   ; lo aparta
-	ld a,(de)			;2e3a   ; lo lee de DE
+	push af			;2e39   ; guarda la altura
+	ld a,(de)			;2e3a   ; la instruccion de la rampa en X
 	ld (l2e4dh),a		;2e3b   ; lo escribe dentro de la instruccion de 0x2E4D
-	inc de			;2e3e   ; avanza el destino
-	ld a,(de)			;2e3f   ; lo lee de DE
+	inc de			;2e3e   ; DE al byte siguiente: la instruccion de la rampa en Y
+	ld a,(de)			;2e3f   ; la instruccion de la rampa en Y
 	ld (l2e52h),a		;2e40   ; lo escribe dentro de la instruccion de 0x2E52
-	pop af			;2e43   ; lo recupera
+	pop af			;2e43   ; A y banderas otra vez: las casillas de esta fila
 fila_de_rampa:		; Una fila de la rampa
-	push bc			;2e44   ; lo aparta
-	push hl			;2e45   ; lo aparta
-	push af			;2e46   ; lo aparta
+	push bc			;2e44   ; guarda BC mientras llama a pon_altura
+	push hl			;2e45   ; guarda HL mientras llama a pon_altura
+	push af			;2e46   ; guarda A y banderas mientras llama a pon_altura
 	ld b,c			;2e47   ; las casillas de esta fila
 fila_de_rampa_1:
 	ld c,a			;2e48   ; la altura de esta casilla
@@ -4652,50 +4652,50 @@ fila_de_rampa_1:
 L_2E4D:
 	inc a			;2e4d   ; inc a, dec a o nop: la rampa en X
 	inc l			;2e4e   ; una columna mas
-	djnz fila_de_rampa_1		;2e4f   ; y asi hasta acabar
-	pop af			;2e51   ; lo recupera
+	djnz fila_de_rampa_1		;2e4f   ; repite desde 0x2E48, B vueltas: la altura de esta casilla
+	pop af			;2e51   ; A y banderas otra vez: la rampa en Y
 L_2E52:
 	inc a			;2e52   ; la rampa en Y
-	pop hl			;2e53   ; lo recupera
+	pop hl			;2e53   ; HL otra vez: la fila siguiente
 	inc h			;2e54   ; la fila siguiente
-	pop bc			;2e55   ; lo recupera
-	djnz fila_de_rampa		;2e56   ; y asi hasta acabar
-	ret			;2e58   ; vuelve
+	pop bc			;2e55   ; BC otra vez, como en 0x2E44
+	djnz fila_de_rampa		;2e56   ; repite desde 0x2E44, B vueltas: las casillas de esta fila
+	ret			;2e58   ; fin de fila_de_rampa
 pon_altura:		; Escribe la altura, si cae dentro de la rejilla
 	ld a,h			;2e59   ; la fila
-	sub 000h		;2e5a   ; el numero lo pone el programa sobre la marcha
-	ret c			;2e5c   ; si no llega, vuelve
+	sub 000h		;2e5a   ; el numero se escribe aqui desde 0x2E9C: la esquina en Y
+	ret c			;2e5c   ; por encima de la rejilla
 	cp 018h		;2e5d   ; 24 filas
-	ret nc			;2e5f   ; si pasa, vuelve
-	push hl			;2e60   ; lo aparta
+	ret nc			;2e5f   ; sale de pon_altura si es mayor o igual (24 filas)
+	push hl			;2e60   ; guarda la posicion
 	ld l,a			;2e61   ; la fila, ya buena
 	ld h,000h		;2e62   ; en 16 bits
-	add hl,hl			;2e64   ; x 8
-	add hl,hl			;2e65   ; x 8
-	add hl,hl			;2e66   ; x 8
-	ld d,h			;2e67   ; x 8
+	add hl,hl			;2e64   ; x 8: en 16 bits
+	add hl,hl			;2e65   ; x 8: en 16 bits
+	add hl,hl			;2e66   ; x 8: en 16 bits
+	ld d,h			;2e67   ; lo que ocupan ocho casillas de cada fila
 	ld e,l			;2e68   ; en DE
-	add hl,hl			;2e69   ; x 2
-	add hl,de			;2e6a   ; x 24
+	add hl,hl			;2e69   ; x 2: en DE
+	add hl,de			;2e6a   ; la fila x 24: ya son las 24 casillas
 	ld de,(022cbh)		;2e6b   ; la rejilla de alturas en uso, de 24 x 24
 	add hl,de			;2e6f   ; la celda de esa fila
-	ex de,hl			;2e70   ; cambia DE por HL
-	pop hl			;2e71   ; lo recupera
+	ex de,hl			;2e70   ; HL pasa a DE: la celda de esa fila
+	pop hl			;2e71   ; HL otra vez: la columna
 	ld a,l			;2e72   ; la columna
-	sub 000h		;2e73   ; el numero lo pone el programa sobre la marcha
-	ret c			;2e75   ; si no llega, vuelve
+	sub 000h		;2e73   ; el numero se escribe aqui desde 0x2E8D: la esquina de la rejilla en X
+	ret c			;2e75   ; a la izquierda de la rejilla
 	cp 018h		;2e76   ; 24 columnas
-	ret nc			;2e78   ; si pasa, vuelve
-	add a,e			;2e79   ; DE + A
-	ld e,a			;2e7a   ; DE + A
-	adc a,d			;2e7b   ; DE + A
-	sub e			;2e7c   ; DE + A
-	ld d,a			;2e7d   ; DE + A
+	ret nc			;2e78   ; sale de pon_altura si es mayor o igual (24 columnas)
+	add a,e			;2e79   ; DE + A, sin tocar otros registros
+	ld e,a			;2e7a   ; E, ya sumado
+	adc a,d			;2e7b   ; el acarreo pasa a D
+	sub e			;2e7c   ; sin contar E dos veces
+	ld d,a			;2e7d   ; D, ya sumado: DE listo
 	ld a,c			;2e7e   ; la altura
-	ld (de),a			;2e7f   ; lo escribe en DE
-	ret			;2e80   ; vuelve
+	ld (de),a			;2e7f   ; lo guarda donde apunta DE: la altura
+	ret			;2e80   ; fin de pon_altura
 despliega_alturas:		; Despliega en la rejilla los bloques de la planta
-	push ix		;2e81   ; lo aparta
+	push ix		;2e81   ; guarda IX mientras llama a bloque_siguiente
 	ld ix,(02e37h)		;2e83   ; las alturas de la planta
 	ld a,(01d06h)		;2e87   ; la esquina de la rejilla en X
 	ld (02eech),a		;2e8a   ; lo escribe dentro de la instruccion de 0x2EEB
@@ -4706,71 +4706,71 @@ despliega_alturas:		; Despliega en la rejilla los bloques de la planta
 	ld (02efch),a		;2e99   ; lo escribe dentro de la instruccion de 0x2EFB
 	ld (02e5bh),a		;2e9c   ; lo escribe dentro de la instruccion de 0x2E5A
 	call bloque_siguiente		;2e9f   ; lee un bloque y lo pone
-	pop ix		;2ea2   ; lo recupera
-	ret			;2ea4   ; vuelve
+	pop ix		;2ea2   ; IX otra vez, como en 0x2E81
+	ret			;2ea4   ; fin de despliega_alturas
 bloque_siguiente:		; Lee un bloque y lo pone
 	ld a,(ix+000h)		;2ea5   ; altura y forma del bloque
-	cp 0ffh		;2ea8   ; 0xFF: se acaba la lista
-	ret z			;2eaa   ; si es, vuelve
+	cp 0ffh		;2ea8   ; es 0xFF? (altura y forma del bloque)
+	ret z			;2eaa   ; sale de bloque_siguiente si es igual (altura y forma del bloque)
 	ld d,a			;2eab   ; la altura, en los bits altos
 	and 007h		;2eac   ; la forma
-	ret z			;2eae   ; si es, vuelve
+	ret z			;2eae   ; forma 0: se acaba
 	cp 006h		;2eaf   ; mas de 5 no hay
-	ret nc			;2eb1   ; si pasa, vuelve
+	ret nc			;2eb1   ; sale de bloque_siguiente si es mayor o igual (mas de 5 no hay)
 	bit 3,d		;2eb2   ; lleva el tamanio en dos bytes?
 	ld a,(ix+003h)		;2eb4   ; tamano del bloque
-	jr z,bloque_siguiente_1		;2eb7   ; si: sigue en bloque_siguiente
+	jr z,bloque_siguiente_1		;2eb7   ; si: adelante, a 0x2EBE: el tamanio
 	ld b,(ix+004h)		;2eb9   ; alto del bloque
-	jr bloque_siguiente_2		;2ebc   ; sigue en bloque_siguiente
+	jr bloque_siguiente_2		;2ebc   ; adelante, a 0x2EC9: en C
 bloque_siguiente_1:
 	ld c,a			;2ebe   ; el tamanio
 	and 00fh		;2ebf   ; el alto
 	ld b,a			;2ec1   ; en B
 	ld a,c			;2ec2   ; otra vez
-	rrca			;2ec3   ; entre 16
-	rrca			;2ec4   ; entre 16
-	rrca			;2ec5   ; entre 16
-	rrca			;2ec6   ; entre 16
+	rrca			;2ec3   ; entre 16: otra vez
+	rrca			;2ec4   ; entre 16: otra vez
+	rrca			;2ec5   ; entre 16: otra vez
+	rrca			;2ec6   ; entre 16: otra vez
 	and 00fh		;2ec7   ; el ancho
 bloque_siguiente_2:
 	ld c,a			;2ec9   ; en C
 	ld a,d			;2eca   ; la altura
-	rrca			;2ecb   ; entre 16
-	rrca			;2ecc   ; entre 16
-	rrca			;2ecd   ; entre 16
-	rrca			;2ece   ; entre 16
+	rrca			;2ecb   ; entre 16: la altura
+	rrca			;2ecc   ; entre 16: la altura
+	rrca			;2ecd   ; entre 16: la altura
+	rrca			;2ece   ; entre 16: la altura
 	and 00fh		;2ecf   ; solo eso
 	ld l,(ix+001h)		;2ed1   ; X del bloque
 	ld h,(ix+002h)		;2ed4   ; Y del bloque
 	bit 3,(ix+000h)		;2ed7   ; mira el bit 3: altura y forma del bloque
-	jr z,bloque_siguiente_3		;2edb   ; si: sigue en bloque_siguiente
-	inc ix		;2edd   ; el siguiente
+	jr z,bloque_siguiente_3		;2edb   ; si: adelante, a 0x2EDF
+	inc ix		;2edd   ; IX al byte siguiente
 bloque_siguiente_3:
-	inc ix		;2edf   ; el siguiente
-	inc ix		;2ee1   ; el siguiente
-	inc ix		;2ee3   ; el siguiente
-	inc ix		;2ee5   ; el siguiente
-	ex af,af'			;2ee7   ; los otros A y banderas
+	inc ix		;2edf   ; IX al byte siguiente
+	inc ix		;2ee1   ; IX al byte siguiente
+	inc ix		;2ee3   ; IX al byte siguiente
+	inc ix		;2ee5   ; IX al byte siguiente
+	ex af,af'			;2ee7   ; guarda A en el otro juego: el alto es uno mas
 	inc b			;2ee8   ; el alto es uno mas
 	inc c			;2ee9   ; y el ancho
 	ld a,l			;2eea   ; la X
-	sub 000h		;2eeb   ; el numero lo pone el programa sobre la marcha
-	jr nc,bloque_siguiente_4		;2eed   ; no: sigue en bloque_siguiente
+	sub 000h		;2eeb   ; el numero se escribe aqui desde 0x2E8A: la esquina de la rejilla en X
+	jr nc,bloque_siguiente_4		;2eed   ; no: adelante, a 0x2EF6: 24 columnas
 	neg		;2eef   ; lo que se sale por la izquierda
 	cp c			;2ef1   ; toca la rejilla?
 	jr nc,bloque_siguiente		;2ef2   ; no: lee un bloque y lo pone
-	jr bloque_siguiente_5		;2ef4   ; sigue en bloque_siguiente
+	jr bloque_siguiente_5		;2ef4   ; adelante, a 0x2EFA: la Y
 bloque_siguiente_4:
 	cp 018h		;2ef6   ; 24 columnas
 	jr nc,bloque_siguiente		;2ef8   ; no: lee un bloque y lo pone
 bloque_siguiente_5:
 	ld a,h			;2efa   ; la Y
-	sub 000h		;2efb   ; el numero lo pone el programa sobre la marcha
-	jr nc,bloque_siguiente_6		;2efd   ; no: sigue en bloque_siguiente
+	sub 000h		;2efb   ; el numero se escribe aqui desde 0x2E99: la esquina en Y
+	jr nc,bloque_siguiente_6		;2efd   ; no: adelante, a 0x2F06: 24 filas
 	neg		;2eff   ; lo que se sale por arriba
 	cp b			;2f01   ; toca la rejilla?
 	jr nc,bloque_siguiente		;2f02   ; no: lee un bloque y lo pone
-	jr bloque_siguiente_7		;2f04   ; sigue en bloque_siguiente
+	jr bloque_siguiente_7		;2f04   ; adelante, a 0x2F0A: la forma
 bloque_siguiente_6:
 	cp 018h		;2f06   ; 24 filas
 	jr nc,bloque_siguiente		;2f08   ; no: lee un bloque y lo pone
@@ -4779,53 +4779,53 @@ bloque_siguiente_7:
 	and 007h		;2f0b   ; solo eso
 	cp 005h		;2f0d   ; 5: un bloque plano
 	jr z,bloque_plano		;2f0f   ; si: un bloque plano, recortado a la rejilla
-	add a,a			;2f11   ; x 2
+	add a,a			;2f11   ; x 2: solo eso
 	ld de,02e2bh		;2f12   ; las dos instrucciones de cada rampa
-	add a,e			;2f15   ; DE + A
-	ld e,a			;2f16   ; DE + A
-	adc a,d			;2f17   ; DE + A
-	sub e			;2f18   ; DE + A
-	ld d,a			;2f19   ; DE + A
-	ex af,af'			;2f1a   ; los otros A y banderas
+	add a,e			;2f15   ; DE + A, sin tocar otros registros: las dos instrucciones de cada rampa
+	ld e,a			;2f16   ; E, ya sumado
+	adc a,d			;2f17   ; el acarreo pasa a D
+	sub e			;2f18   ; sin contar E dos veces
+	ld d,a			;2f19   ; D, ya sumado: DE listo
+	ex af,af'			;2f1a   ; recupera el A guardado: un bloque en rampa
 	call bloque_en_rampa		;2f1b   ; un bloque en rampa
 	jr bloque_siguiente		;2f1e   ; lee un bloque y lo pone
 bloque_plano:		; Un bloque plano, recortado a la rejilla
 	ld a,l			;2f20   ; la X
-	sub 000h		;2f21   ; el numero lo pone el programa sobre la marcha
-	jr nc,bloque_plano_2		;2f23   ; no: sigue en bloque_plano
+	sub 000h		;2f21   ; el numero se escribe aqui desde 0x2E90: la esquina de la rejilla en X
+	jr nc,bloque_plano_2		;2f23   ; no: adelante, a 0x2F31: la columna
 	add a,c			;2f25   ; recorta por la izquierda
 	cp 018h		;2f26   ; 24 columnas
-	jr c,bloque_plano_1		;2f28   ; si: sigue en bloque_plano
+	jr c,bloque_plano_1		;2f28   ; si: adelante, a 0x2F2C: el ancho que queda
 	ld a,018h		;2f2a   ; hasta el borde
 bloque_plano_1:
 	ld c,a			;2f2c   ; el ancho que queda
 	ld l,000h		;2f2d   ; desde la columna 0
-	jr bloque_plano_3		;2f2f   ; sigue en bloque_plano
+	jr bloque_plano_3		;2f2f   ; adelante, a 0x2F3B: la Y
 bloque_plano_2:
 	ld l,a			;2f31   ; la columna
 	add a,c			;2f32   ; donde acaba
 	sub 018h		;2f33   ; se sale por la derecha?
-	jr c,bloque_plano_3		;2f35   ; si: sigue en bloque_plano
+	jr c,bloque_plano_3		;2f35   ; si: adelante, a 0x2F3B: la Y
 	neg		;2f37   ; lo que sobra
 	add a,c			;2f39   ; se quita
 	ld c,a			;2f3a   ; el ancho que queda
 bloque_plano_3:
 	ld a,h			;2f3b   ; la Y
-	sub 000h		;2f3c   ; el numero lo pone el programa sobre la marcha
-	jr nc,bloque_plano_5		;2f3e   ; no: sigue en bloque_plano
+	sub 000h		;2f3c   ; el numero se escribe aqui desde 0x2E96: la esquina en Y
+	jr nc,bloque_plano_5		;2f3e   ; no: adelante, a 0x2F4C: la fila
 	add a,b			;2f40   ; recorta por arriba
 	cp 018h		;2f41   ; 24 filas
-	jr c,bloque_plano_4		;2f43   ; si: sigue en bloque_plano
+	jr c,bloque_plano_4		;2f43   ; si: adelante, a 0x2F47: el alto que queda
 	ld a,018h		;2f45   ; hasta el borde
 bloque_plano_4:
 	ld b,a			;2f47   ; el alto que queda
 	ld h,000h		;2f48   ; desde la fila 0
-	jr bloque_plano_6		;2f4a   ; sigue en bloque_plano
+	jr bloque_plano_6		;2f4a   ; adelante, a 0x2F56: la columna
 bloque_plano_5:
 	ld h,a			;2f4c   ; la fila
 	add a,b			;2f4d   ; donde acaba
 	sub 018h		;2f4e   ; se sale por abajo?
-	jr c,bloque_plano_6		;2f50   ; si: sigue en bloque_plano
+	jr c,bloque_plano_6		;2f50   ; si: adelante, a 0x2F56: la columna
 	neg		;2f52   ; lo que sobra
 	add a,b			;2f54   ; se quita
 	ld b,a			;2f55   ; el alto que queda
@@ -4833,48 +4833,48 @@ bloque_plano_6:
 	ld a,l			;2f56   ; la columna
 	ld l,h			;2f57   ; la fila
 	ld h,000h		;2f58   ; 16 bits
-	add hl,hl			;2f5a   ; x 8
-	add hl,hl			;2f5b   ; x 8
-	add hl,hl			;2f5c   ; x 8
-	ld d,h			;2f5d   ; x 8
+	add hl,hl			;2f5a   ; x 8: 16 bits
+	add hl,hl			;2f5b   ; x 8: 16 bits
+	add hl,hl			;2f5c   ; x 8: 16 bits
+	ld d,h			;2f5d   ; lo que ocupan ocho casillas de cada fila
 	ld e,l			;2f5e   ; en DE
-	add hl,hl			;2f5f   ; x 2
-	add hl,de			;2f60   ; x 24
+	add hl,hl			;2f5f   ; x 2: en DE
+	add hl,de			;2f60   ; la fila x 24: ya son las 24 casillas
 	ld de,(022cbh)		;2f61   ; la rejilla de alturas en uso, de 24 x 24
-	add a,l			;2f65   ; HL + A
-	ld l,a			;2f66   ; HL + A
-	adc a,h			;2f67   ; HL + A
-	sub l			;2f68   ; HL + A
-	ld h,a			;2f69   ; HL + A
+	add a,l			;2f65   ; HL + A, sin tocar otros registros
+	ld l,a			;2f66   ; L, ya sumado
+	adc a,h			;2f67   ; el acarreo pasa a H
+	sub l			;2f68   ; sin contar L dos veces
+	ld h,a			;2f69   ; H, ya sumado: HL listo
 	add hl,de			;2f6a   ; la celda
 	ld de,00018h		;2f6b   ; 24 casillas por fila
-	ex af,af'			;2f6e   ; los otros A y banderas
+	ex af,af'			;2f6e   ; guarda A en el otro juego: las casillas de la fila
 bloque_plano_7:
-	push bc			;2f6f   ; lo aparta
-	push hl			;2f70   ; lo aparta
+	push bc			;2f6f   ; guarda BC: el bucle lo gasta
+	push hl			;2f70   ; guarda HL: el bucle lo gasta
 	ld b,c			;2f71   ; las casillas de la fila
 bloque_plano_8:
-	ld (hl),a			;2f72   ; lo escribe en HL
-	inc hl			;2f73   ; avanza en la tabla
-	djnz bloque_plano_8		;2f74   ; y asi hasta acabar
-	pop hl			;2f76   ; lo recupera
+	ld (hl),a			;2f72   ; la altura, en toda la fila
+	inc hl			;2f73   ; HL al byte siguiente, para la proxima
+	djnz bloque_plano_8		;2f74   ; repite desde 0x2F72, B vueltas: la altura, en toda la fila
+	pop hl			;2f76   ; HL otra vez: la fila siguiente
 	add hl,de			;2f77   ; la fila siguiente
-	pop bc			;2f78   ; lo recupera
-	djnz bloque_plano_7		;2f79   ; y asi hasta acabar
+	pop bc			;2f78   ; BC otra vez, como en 0x2F6F
+	djnz bloque_plano_7		;2f79   ; repite desde 0x2F6F, B vueltas: las casillas de la fila
 	jp bloque_siguiente		;2f7b   ; lee un bloque y lo pone
 nada:		; No hace nada: lo que habia aqui se quito
-	ret			;2f7e   ; vuelve
+	ret			;2f7e   ; aqui hubo algo que quitaron
 linea_de_abajo:		; HL, una linea mas abajo en la VRAM
 	ld a,l			;2f7f   ; la linea dentro de la letra
 	inc a			;2f80   ; una mas
 	ld l,a			;2f81   ; es la nueva
 	and 007h		;2f82   ; ocho por letra
-	ret nz			;2f84   ; si no es, vuelve
+	ret nz			;2f84   ; sale de linea_de_abajo si no es cero: ocho por letra
 	ld a,l			;2f85   ; la letra de abajo
 	sub 008h		;2f86   ; ocho atras
 	ld l,a			;2f88   ; es la nueva
 	inc h			;2f89   ; 256 bytes mas
-	ret			;2f8a   ; vuelve
+	ret			;2f8a   ; fin de linea_de_abajo
 
 ; ----------------------------------------------------------------------
 ; =====  Tablas que se calculan al empezar  =====
@@ -4885,12 +4885,12 @@ tabla_de_voltear_1:
 	ld c,l			;2f8e   ; el byte
 	ld b,008h		;2f8f   ; 8 vueltas
 tabla_de_voltear_2:
-	srl c		;2f91   ; entre 2
+	srl c		;2f91   ; los bits salen por la derecha
 	adc a,a			;2f93   ; el bit que sale por la derecha entra por la izquierda
-	djnz tabla_de_voltear_2		;2f94   ; y asi hasta acabar
-	ld (hl),a			;2f96   ; lo escribe en HL
+	djnz tabla_de_voltear_2		;2f94   ; repite desde 0x2F91, 8 vueltas: los bits salen por la derecha
+	ld (hl),a			;2f96   ; lo guarda en cada byte, del reves
 	inc l			;2f97   ; 256 bytes
-	jr nz,tabla_de_voltear_1		;2f98   ; no: sigue en tabla_de_voltear
+	jr nz,tabla_de_voltear_1		;2f98   ; no: atras, a 0x2F8E: el byte
 	ld hl,08000h		;2f9a   ; las alturas de la biblioteca
 	call fin_de_alturas		;2f9d   ; busca el final de los bloques de alturas
 	ld (02a33h),hl		;2fa0   ; guarda la altura del suelo donde esta el espejo
@@ -4898,60 +4898,60 @@ tabla_de_voltear_2:
 	ld b,072h		;2fa6   ; 114 vueltas
 	ld hl,0cf00h		;2fa8   ; los programas de las pantallas
 tabla_de_voltear_3:
-	ld a,(hl)			;2fab   ; lo lee de HL
-	add a,l			;2fac   ; HL + A
-	ld l,a			;2fad   ; HL + A
-	adc a,h			;2fae   ; HL + A
-	sub l			;2faf   ; HL + A
-	ld h,a			;2fb0   ; HL + A
-	djnz tabla_de_voltear_3		;2fb1   ; y asi hasta acabar
+	ld a,(hl)			;2fab   ; lee los programas de las pantallas
+	add a,l			;2fac   ; HL + A, sin tocar otros registros: los programas de las pantallas
+	ld l,a			;2fad   ; L, ya sumado
+	adc a,h			;2fae   ; el acarreo pasa a H
+	sub l			;2faf   ; sin contar L dos veces
+	ld h,a			;2fb0   ; H, ya sumado: HL listo
+	djnz tabla_de_voltear_3		;2fb1   ; repite desde 0x2FAB, 114 vueltas
 	ld b,000h		;2fb3   ; 0 vueltas
 tabla_de_voltear_4:
-	ld a,(hl)			;2fb5   ; lo lee de HL
-	inc hl			;2fb6   ; avanza en la tabla
+	ld a,(hl)			;2fb5   ; lee el byte que toca
+	inc hl			;2fb6   ; HL al byte siguiente, que es el que toca
 	cp 01fh		;2fb7   ; 0x1F: el dibujo del espejo empieza asi
-	jr nz,tabla_de_voltear_5		;2fb9   ; no: sigue en tabla_de_voltear
-	ld a,(hl)			;2fbb   ; lo lee de HL
-	inc hl			;2fbc   ; avanza en la tabla
+	jr nz,tabla_de_voltear_5		;2fb9   ; no: adelante, a 0x2FD2
+	ld a,(hl)			;2fbb   ; lee el byte que toca
+	inc hl			;2fbc   ; HL al byte siguiente: el tercer byte
 	ld c,(hl)			;2fbd   ; el tercer byte
 	dec hl			;2fbe   ; vuelve al segundo
 	cp 0aah		;2fbf   ; es 0xAA?
-	jr nz,tabla_de_voltear_5		;2fc1   ; no: sigue en tabla_de_voltear
+	jr nz,tabla_de_voltear_5		;2fc1   ; no: adelante, a 0x2FD2
 	ld a,c			;2fc3   ; el tercero
 	cp 051h		;2fc4   ; 0x51: pared lisa
-	jr nz,tabla_de_voltear_5		;2fc6   ; no: sigue en tabla_de_voltear
-	inc hl			;2fc8   ; avanza en la tabla
+	jr nz,tabla_de_voltear_5		;2fc6   ; no: adelante, a 0x2FD2
+	inc hl			;2fc8   ; HL al byte siguiente: 0x11: ahi va el espejo
 	ld (hl),011h		;2fc9   ; 0x11: ahi va el espejo
 	ld (02a3ah),hl		;2fcb   ; guarda el byte del decorado que pinta el espejo
 	call banco_1		;2fce   ; vuelve a poner el banco 1
-	ret			;2fd1   ; vuelve
+	ret			;2fd1   ; fin de tabla_de_voltear
 tabla_de_voltear_5:
-	djnz tabla_de_voltear_4		;2fd2   ; y asi hasta acabar
-	ret			;2fd4   ; vuelve
+	djnz tabla_de_voltear_4		;2fd2   ; repite desde 0x2FB5, 256 vueltas: 0x1F: el dibujo del espejo empieza asi
+	ret			;2fd4   ; fin de tabla_de_voltear
 fin_de_alturas:		; Busca el final de los bloques de alturas
-	ld a,(hl)			;2fd5   ; lo lee de HL
-	cp 0ffh		;2fd6   ; 0xFF: se acaba la lista
-	ret z			;2fd8   ; si es, vuelve
+	ld a,(hl)			;2fd5   ; la altura y la forma del bloque
+	cp 0ffh		;2fd6   ; es 0xFF? (la altura y la forma del bloque)
+	ret z			;2fd8   ; sale de fin_de_alturas si es igual (la altura y la forma del bloque)
 	bit 3,a		;2fd9   ; lleva el tamanio en dos bytes?
-	jr z,fin_de_alturas_1		;2fdb   ; si: sigue en fin_de_alturas
-	inc hl			;2fdd   ; avanza en la tabla
+	jr z,fin_de_alturas_1		;2fdb   ; si: adelante, a 0x2FDE
+	inc hl			;2fdd   ; HL al byte siguiente, para la proxima
 fin_de_alturas_1:
-	inc hl			;2fde   ; avanza en la tabla
-	inc hl			;2fdf   ; avanza en la tabla
-	inc hl			;2fe0   ; avanza en la tabla
-	inc hl			;2fe1   ; avanza en la tabla
+	inc hl			;2fde   ; HL al byte siguiente, para la proxima
+	inc hl			;2fdf   ; HL al byte siguiente, para la proxima
+	inc hl			;2fe0   ; HL al byte siguiente, para la proxima
+	inc hl			;2fe1   ; HL al byte siguiente, para la proxima
 	jr fin_de_alturas		;2fe2   ; busca el final de los bloques de alturas
 prepara_losetas:		; Prepara las losetas y las mascaras
-	di			;2fe4   ; sin interrupciones
+	di			;2fe4   ; sin interrupciones mientras: engancha la musica a la interrupcion
 	call pon_musica		;2fe5   ; engancha la musica a la interrupcion
 	ld hl,096c0h		;2fe8   ; losetas que no hay que tocar
 	ld de,0c500h		;2feb   ; se guardan aparte
 	ld bc,00060h		;2fee   ; 96 bytes
-	ldir		;2ff1   ; lo copia
+	ldir		;2ff1   ; copia losetas que no hay que tocar en: donde se montan las figuras antes
 	ld hl,0ad80h		;2ff3   ; y otras tantas
 	ld bc,000c0h		;2ff6   ; 192 bytes
-	ldir		;2ff9   ; lo copia
-	xor a			;2ffb   ; cero
+	ldir		;2ff9   ; copia y otras tantas en: donde se montan las figuras antes
+	xor a			;2ffb   ; A a cero, para de dos bits por punto a mascara y dibujo
 	ld ix,09100h		;2ffc   ; todas las losetas
 	call separa_mascara		;3000   ; de dos bits por punto a mascara y dibujo
 	ld a,001h		;3003   ; la segunda vez, con lo contrario
@@ -4959,38 +4959,38 @@ prepara_losetas:		; Prepara las losetas y las mascaras
 	ld hl,0c500h		;3008   ; las que se guardaron
 	ld de,096c0h		;300b   ; a su sitio
 	ld bc,00060h		;300e   ; 96 bytes
-	ldir		;3011   ; lo copia
+	ldir		;3011   ; copia donde se montan las figuras antes de ir en: a su sitio
 	ld de,0ad80h		;3013   ; y las otras
 	ld bc,000c0h		;3016   ; 192 bytes
-	ldir		;3019   ; lo copia
+	ldir		;3019   ; copia donde se montan las figuras antes de ir en: y las otras
 	ld hl,07700h		;301b   ; la tabla para mezclar los dibujos
 prepara_losetas_1:
 	ld a,l			;301e   ; el byte
-	rrca			;301f   ; entre 16
-	rrca			;3020   ; entre 16
-	rrca			;3021   ; entre 16
-	rrca			;3022   ; entre 16
+	rrca			;301f   ; entre 16: el byte
+	rrca			;3020   ; entre 16: el byte
+	rrca			;3021   ; entre 16: el byte
+	rrca			;3022   ; entre 16: el byte
 	ld e,a			;3023   ; la parte alta, abajo
 	or l			;3024   ; un bit a uno si hay algo de los dos
 	cpl			;3025   ; la mascara: donde no hay nada
-	ld (hl),a			;3026   ; lo escribe en HL
+	ld (hl),a			;3026   ; lo guarda en la tabla para mezclar los dibujos
 	rld		;3027   ; los medios bytes, cambiados
 	inc h			;3029   ; la otra tabla, 256 mas alla
 	ld a,e			;302a   ; la parte alta
 	xor l			;302b   ; el dibujo: donde solo hay uno
-	ld (hl),a			;302c   ; lo escribe en HL
+	ld (hl),a			;302c   ; lo guarda en la tabla para mezclar los dibujos
 	rld		;302d   ; los medios bytes, cambiados
 	dec h			;302f   ; vuelve a la primera
 	inc l			;3030   ; 256 valores
-	jr nz,prepara_losetas_1		;3031   ; no: sigue en prepara_losetas
-	ret			;3033   ; vuelve
+	jr nz,prepara_losetas_1		;3031   ; no: atras, a 0x301E: el byte
+	ret			;3033   ; fin de prepara_losetas
 separa_mascara:		; De dos bits por punto a mascara y dibujo
 	ld bc,00800h		;3034   ; 2048 losetas de dos en dos bytes
 	ld (03061h),a		;3037   ; lo escribe dentro de la instruccion de 0x305F
 	xor 001h		;303a   ; la segunda pasada, al reves
 	ld (03067h),a		;303c   ; lo escribe dentro de la instruccion de 0x3065
 separa_mascara_1:
-	push bc			;303f   ; lo aparta
+	push bc			;303f   ; guarda cuantas quedan
 	ld l,(ix+001h)		;3040   ; el segundo byte
 	ld h,(ix+000h)		;3043   ; el primero
 	ld a,l			;3046   ; el segundo
@@ -4999,10 +4999,10 @@ separa_mascara_1:
 	ld a,h			;304a   ; el primero
 	and 0f0h		;304b   ; su parte alta
 	ld d,a			;304d   ; se guarda
-	add hl,hl			;304e   ; x 16
-	add hl,hl			;304f   ; x 16
-	add hl,hl			;3050   ; x 16
-	add hl,hl			;3051   ; x 16
+	add hl,hl			;304e   ; x 16: se guarda
+	add hl,hl			;304f   ; x 16: se guarda
+	add hl,hl			;3050   ; x 16: se guarda
+	add hl,hl			;3051   ; x 16: se guarda
 	ld a,h			;3052   ; lo del medio
 	and 00fh		;3053   ; los cuatro puntos de un lado
 	or d			;3055   ; con los otros
@@ -5019,21 +5019,21 @@ separa_mascara_1:
 	xor d			;3063   ; distinto del primero?
 	and d			;3064   ; solo donde esta puesto el primero
 	ld (ix+001h),a		;3065   ; el dibujo
-	inc ix		;3068   ; el siguiente
-	inc ix		;306a   ; el siguiente
-	pop bc			;306c   ; lo recupera
-	dec bc			;306d   ; uno menos
-	ld a,b			;306e   ; a cero?
-	or c			;306f   ; a cero?
-	jr nz,separa_mascara_1		;3070   ; no: sigue en separa_mascara
-	ret			;3072   ; vuelve
+	inc ix		;3068   ; IX al byte siguiente
+	inc ix		;306a   ; IX al byte siguiente
+	pop bc			;306c   ; BC otra vez, como en 0x303F
+	dec bc			;306d   ; BC, una vuelta menos
+	ld a,b			;306e   ; queda algo en BC?
+	or c			;306f   ; cero si los dos bytes de BC lo son
+	jr nz,separa_mascara_1		;3070   ; no: atras, a 0x303F: cuantas quedan
+	ret			;3072   ; fin de separa_mascara
 
 ; ----------------------------------------------------------------------
 ; =====  Escribir  =====
 ; ----------------------------------------------------------------------
 escribe_letra:		; Escribe la letra A en el cursor
 	ld c,0ffh		;3073   ; sin subrayar
-	jr $+4		;3075   ; sigue en escribe_letra
+	jr $+4		;3075   ; adelante, a 0x3079: siete bits
 
 ; ----------------------------------------------------------------------
 ; DATOS subrayado: Ya no se usa
@@ -5050,52 +5050,52 @@ escribe_letra_1:
 	and 07fh		;3079   ; siete bits
 	cp 020h		;307b   ; el espacio
 	ld de,02e23h		;307d   ; ocho ceros
-	jr z,escribe_letra_2		;3080   ; si: sigue en escribe_letra
+	jr z,escribe_letra_2		;3080   ; si: adelante, a 0x3090: donde se escribe la letra siguiente
 	sub 02dh		;3082   ; el guion es la primera letra
-	ret c			;3084   ; si no llega, vuelve
+	ret c			;3084   ; lo que va antes del guion no tiene dibujo
 	ld l,a			;3085   ; la letra
 	ld h,000h		;3086   ; en 16 bits
-	add hl,hl			;3088   ; x 8
-	add hl,hl			;3089   ; x 8
-	add hl,hl			;308a   ; x 8
+	add hl,hl			;3088   ; x 8: en 16 bits
+	add hl,hl			;3089   ; x 8: en 16 bits
+	add hl,hl			;308a   ; x 8: en 16 bits
 	ld de,031b9h		;308b   ; ocho lineas por letra
 	add hl,de			;308e   ; el dibujo de la letra
-	ex de,hl			;308f   ; cambia DE por HL
+	ex de,hl			;308f   ; HL pasa a DE: el dibujo de la letra
 escribe_letra_2:
 	ld hl,(022d8h)		;3090   ; donde se escribe la letra siguiente
-	push hl			;3093   ; lo aparta
+	push hl			;3093   ; guarda HL mientras llama a a_vram y vram_escribir
 	call a_vram		;3094   ; de columna y linea a direccion de la VRAM
 	ld b,008h		;3097   ; 8 vueltas
 escribe_letra_3:
-	ld a,(de)			;3099   ; lo lee de DE
+	ld a,(de)			;3099   ; lee el byte que toca: prepara la VRAM para escribir en HL
 	call vram_escribir		;309a   ; prepara la VRAM para escribir en HL
 	out (098h),a		;309d   ; a la VRAM
 	call linea_de_abajo		;309f   ; HL, una linea mas abajo en la VRAM
-	inc de			;30a2   ; avanza el destino
-	djnz escribe_letra_3		;30a3   ; y asi hasta acabar
-	pop hl			;30a5   ; lo recupera
+	inc de			;30a2   ; DE al byte siguiente, para la proxima
+	djnz escribe_letra_3		;30a3   ; repite desde 0x3099, 8 vueltas: prepara la VRAM para escribir en HL
+	pop hl			;30a5   ; HL otra vez: una letra a la derecha
 	inc l			;30a6   ; una letra a la derecha
 	inc l			;30a7   ; son ocho puntos, cuatro por numero
 	ld (022d8h),hl		;30a8   ; guarda donde se escribe la letra siguiente
-	ret			;30ab   ; vuelve
+	ret			;30ab   ; fin de escribe_letra
 sigue_frase:		; Una letra mas de la frase, que pasa por el marco
 	ld a,(022dbh)		;30ac   ; ritmo de la frase
 	inc a			;30af   ; una vuelta mas
 	cp 007h		;30b0   ; cada siete vueltas, una letra
 	ld (022dbh),a		;30b2   ; guarda ritmo de la frase
-	xor a			;30b5   ; cero
+	xor a			;30b5   ; A a cero, para ritmo de la frase
 	ld (022dbh),a		;30b6   ; guarda ritmo de la frase
 	ld a,(022e3h)		;30b9   ; hay una frase saliendo
-	and a			;30bc   ; es cero?
-	ret z			;30bd   ; si es, vuelve
-	push ix		;30be   ; lo aparta
-	push hl			;30c0   ; lo aparta
+	and a			;30bc   ; es cero? (hay una frase saliendo)
+	ret z			;30bd   ; sale de sigue_frase si es cero: hay una frase saliendo
+	push ix		;30be   ; guarda IX mientras llama a s_voz y pinta_frase
+	push hl			;30c0   ; guarda HL mientras llama a s_voz y pinta_frase
 	ld hl,(022d8h)		;30c1   ; donde se escribe la letra siguiente
-	push hl			;30c4   ; lo aparta
-	push de			;30c5   ; lo aparta
-	push bc			;30c6   ; lo aparta
-	ex af,af'			;30c7   ; los otros A y banderas
-	push af			;30c8   ; lo aparta
+	push hl			;30c4   ; guarda HL mientras llama a s_voz y pinta_frase
+	push de			;30c5   ; guarda DE mientras llama a s_voz y pinta_frase
+	push bc			;30c6   ; guarda BC mientras llama a s_voz y pinta_frase
+	ex af,af'			;30c7   ; guarda A en el otro juego: el murmullo de la voz
+	push af			;30c8   ; guarda A y banderas mientras llama a s_voz y pinta_frase
 	call s_voz		;30c9   ; el murmullo de la voz
 sigue_frase_1:
 	ld a,(022e1h)		;30cc   ; 1: toca palabra nueva
@@ -5103,48 +5103,48 @@ sigue_frase_1:
 	jr z,$+104		;30d0   ; si: la palabra que sigue, del diccionario
 	ld hl,(022ddh)		;30d2   ; la letra que toca de la palabra
 	bit 7,(hl)		;30d5   ; el bit 7: la ultima letra
-	jr z,sigue_frase_2		;30d7   ; si: sigue en sigue_frase
+	jr z,sigue_frase_2		;30d7   ; si: adelante, a 0x30DE: la letra decide el tono del murmullo
 	ld a,001h		;30d9   ; que luego pida otra palabra
 	ld (022e1h),a		;30db   ; guarda 1: toca palabra nueva
 sigue_frase_2:
-	ld a,(hl)			;30de   ; lo lee de HL
+	ld a,(hl)			;30de   ; lee la letra que toca de la palabra
 	and 007h		;30df   ; la letra decide el tono del murmullo
 	ld (055ebh),a		;30e1   ; un desplazamiento
 	ld (055f1h),a		;30e4   ; el mismo
 	neg		;30e7   ; de signo contrario
 	ld (055eeh),a		;30e9   ; y para la vuelta
-	ld a,(hl)			;30ec   ; lo lee de HL
+	ld a,(hl)			;30ec   ; lee la letra que toca de la palabra
 	and 07fh		;30ed   ; sin la marca
-	inc hl			;30ef   ; avanza en la tabla
+	inc hl			;30ef   ; HL al byte siguiente de la letra que toca de la palabra
 	ld (022ddh),hl		;30f0   ; guarda la letra que toca de la palabra
 sigue_frase_3:
-	push af			;30f3   ; lo aparta
+	push af			;30f3   ; guarda A y banderas, que saldra en BC
 	ld hl,0a410h		;30f4   ; la linea 164, en el centro del marco
 	ld (022d8h),hl		;30f7   ; guarda donde se escribe la letra siguiente
 	ld hl,03127h		;30fa   ; lo que se ve de la frase, desde la segunda letra
 	ld de,03126h		;30fd   ; lo que se ve de la frase
 	ld bc,0000fh		;3100   ; quince letras
-	ldir		;3103   ; lo copia
+	ldir		;3103   ; copia lo que se ve de la frase en: lo que se ve de la frase
 	ld (03135h),a		;3105   ; guarda la ultima letra de la frase
 	call pinta_frase		;3108   ; pinta los dieciseis huecos de la frase
-	pop bc			;310b   ; lo recupera
+	pop bc			;310b   ; BC, con lo que habia en A y banderas
 	ld a,b			;310c   ; la letra que ha entrado
 	cp 020h		;310d   ; un espacio?
 	ld a,006h		;310f   ; volumen 6 si hay letra
-	jr nz,sigue_frase_4		;3111   ; no: sigue en sigue_frase
-	xor a			;3113   ; cero
+	jr nz,sigue_frase_4		;3111   ; no: adelante, a 0x3114: volumen del murmullo
+	xor a			;3113   ; A a cero, para volumen del murmullo
 sigue_frase_4:
 	ld (05624h),a		;3114   ; guarda volumen del murmullo
 sigue_frase_5:
-	pop af			;3117   ; lo recupera
-	ex af,af'			;3118   ; los otros A y banderas
-	pop bc			;3119   ; lo recupera
-	pop de			;311a   ; lo recupera
-	pop hl			;311b   ; lo recupera
+	pop af			;3117   ; A y banderas otra vez, como en 0x30C8
+	ex af,af'			;3118   ; recupera el A guardado
+	pop bc			;3119   ; BC otra vez: donde se escribe la letra siguiente
+	pop de			;311a   ; DE otra vez: donde se escribe la letra siguiente
+	pop hl			;311b   ; HL otra vez: donde se escribe la letra siguiente
 	ld (022d8h),hl		;311c   ; guarda donde se escribe la letra siguiente
-	pop hl			;311f   ; lo recupera
-	pop ix		;3120   ; lo recupera
-	ret			;3122   ; vuelve
+	pop hl			;311f   ; HL otra vez, como en 0x30C0
+	pop ix		;3120   ; IX otra vez, como en 0x30BE
+	ret			;3122   ; fin de sigue_frase
 pinta_frase:		; Pinta los dieciseis huecos de la frase
 	call escribe_texto		;3123   ; escribe el texto que va detras de la llamada, hasta 0xFF
 
@@ -5160,24 +5160,24 @@ DATA_frase_en_marco:
 ; ======================================================================
 
 
-	ret			;3137   ; vuelve
+	ret			;3137   ; fin de pinta_frase
 palabra_siguiente:		; La palabra que sigue, del diccionario
 	ld a,(022dch)		;3138   ; blancos que quedan para acabar la frase
-	and a			;313b   ; es cero?
-	jr z,palabra_siguiente_1		;313c   ; si: sigue en palabra_siguiente
+	and a			;313b   ; es cero? (blancos que quedan para acabar la frase)
+	jr z,palabra_siguiente_1		;313c   ; si: adelante, a 0x314D: 1: toca palabra nueva
 	dec a			;313e   ; un blanco menos
 	ld (022dch),a		;313f   ; guarda blancos que quedan para acabar la frase
 	ld a,020h		;3142   ; un espacio, para que salga del todo
-	jr nz,$-81		;3144   ; no: sigue en sigue_frase
-	xor a			;3146   ; cero
+	jr nz,$-81		;3144   ; no: atras, a 0x30F3: la linea 164, en el centro del marco
+	xor a			;3146   ; A a cero, para hay una frase saliendo
 	ld (022e3h),a		;3147   ; guarda hay una frase saliendo
-	jp sigue_frase_5		;314a   ; sigue en sigue_frase
+	jp sigue_frase_5		;314a   ; atras, a 0x3117
 palabra_siguiente_1:
 	ld (022e1h),a		;314d   ; guarda 1: toca palabra nueva
 	ld hl,(022dfh)		;3150   ; la palabra que toca de la frase
-	ld a,(hl)			;3153   ; lo lee de HL
-	cp 0ffh		;3154   ; 0xFF: se acaba la lista
-	jr nz,palabra_siguiente_2		;3156   ; no: sigue en palabra_siguiente
+	ld a,(hl)			;3153   ; lee la palabra que toca de la frase
+	cp 0ffh		;3154   ; 0xFF: se acabo la frase?
+	jr nz,palabra_siguiente_2		;3156   ; no: adelante, a 0x3164: 0xFA en adelante: un signo
 	ld a,011h		;3158   ; 17 blancos para que pase entera
 	ld (022dch),a		;315a   ; guarda blancos que quedan para acabar la frase
 	ld a,001h		;315d   ; pide la siguiente
@@ -5186,53 +5186,53 @@ palabra_siguiente_1:
 palabra_siguiente_2:
 	cp 0fah		;3164   ; 0xFA en adelante: un signo
 	jr nc,signo		;3166   ; no: un signo de puntuacion
-	inc hl			;3168   ; avanza en la tabla
+	inc hl			;3168   ; HL al byte siguiente de la palabra que toca de la frase
 	cp 0f9h		;3169   ; 0xF9: un final pegado a la palabra
 	ld c,020h		;316b   ; separada con un espacio
-	jr c,palabra_siguiente_3		;316d   ; si: sigue en palabra_siguiente
+	jr c,palabra_siguiente_3		;316d   ; si: adelante, a 0x3173: la palabra que toca de la frase
 	ld c,000h		;316f   ; pegada a la de antes
-	ld a,(hl)			;3171   ; lo lee de HL
-	inc hl			;3172   ; avanza en la tabla
+	ld a,(hl)			;3171   ; lee la palabra que toca de la frase
+	inc hl			;3172   ; HL al byte siguiente de la palabra que toca de la frase
 palabra_siguiente_3:
 	ld (022dfh),hl		;3173   ; guarda la palabra que toca de la frase
 	ld hl,08a00h		;3176   ; el diccionario
 	ld b,a			;3179   ; la palabra que toca
-	and a			;317a   ; es cero?
+	and a			;317a   ; mira si A es cero
 	call nz,busca_palabra		;317b   ; salta B palabras en el diccionario
 	ld (022ddh),hl		;317e   ; guarda la letra que toca de la palabra
 	ld a,c			;3181   ; lleva espacio delante?
-	and a			;3182   ; es cero?
-	jp z,sigue_frase_1		;3183   ; si: sigue en sigue_frase
-	jp sigue_frase_3		;3186   ; sigue en sigue_frase
+	and a			;3182   ; es cero? (lleva espacio delante)
+	jp z,sigue_frase_1		;3183   ; si: atras, a 0x30CC: 1: toca palabra nueva
+	jp sigue_frase_3		;3186   ; atras, a 0x30F3: la linea 164, en el centro del marco
 signo:		; Un signo de puntuacion
 	sub 0fah		;3189   ; 0xFA es el primero
-	inc hl			;318b   ; avanza en la tabla
+	inc hl			;318b   ; HL al byte siguiente, para la proxima
 	ld (022dfh),hl		;318c   ; guarda la palabra que toca de la frase
 	ld hl,02e1eh		;318f   ; los signos
-	call hl_mas_a		;3192   ; HL + A
+	call hl_mas_a		;3192   ; HL + A, sin tocar otros registros: los cinco signos de las frases, y el espacio
 	ld (022ddh),hl		;3195   ; guarda la letra que toca de la palabra
-	jp sigue_frase_1		;3198   ; sigue en sigue_frase
+	jp sigue_frase_1		;3198   ; atras, a 0x30CC: 1: toca palabra nueva
 busca_palabra:		; Salta B palabras en el diccionario
 	bit 7,(hl)		;319b   ; el bit 7: es la ultima letra
-	inc hl			;319d   ; avanza en la tabla
+	inc hl			;319d   ; HL al byte siguiente de los cinco signos de las frases, y el espacio
 	jr z,busca_palabra		;319e   ; si: salta B palabras en el diccionario
-	djnz busca_palabra		;31a0   ; y asi hasta acabar
-	ret			;31a2   ; vuelve
+	djnz busca_palabra		;31a0   ; repite desde 0x319B, B vueltas: el bit 7: es la ultima letra
+	ret			;31a2   ; fin de busca_palabra
 a_vram:		; De columna y linea a direccion de la VRAM
-	srl l		;31a3   ; entre 2
-	push af			;31a5   ; lo aparta
-	sla l		;31a6   ; x 8
-	sla l		;31a8   ; x 8
-	sla l		;31aa   ; x 8
+	srl l		;31a3   ; el bit bajo de la columna, al acarreo: que medio byte es
+	push af			;31a5   ; guarda el bit que sale: medio byte
+	sla l		;31a6   ; x 8: el bit que sale: medio byte
+	sla l		;31a8   ; x 8: el bit que sale: medio byte
+	sla l		;31aa   ; x 8: el bit que sale: medio byte
 	ld a,h			;31ac   ; la linea dentro de la letra
 	and 007h		;31ad   ; son ocho
 	or l			;31af   ; con la columna
 	ld l,a			;31b0   ; el byte bajo
-	srl h		;31b1   ; entre 8
-	srl h		;31b3   ; entre 8
-	srl h		;31b5   ; entre 8
-	pop af			;31b7   ; lo recupera
-	ret			;31b8   ; vuelve
+	srl h		;31b1   ; entre 8: el byte bajo
+	srl h		;31b3   ; entre 8: el byte bajo
+	srl h		;31b5   ; entre 8: el byte bajo
+	pop af			;31b7   ; A y banderas otra vez, como en 0x31A5
+	ret			;31b8   ; fin de a_vram
 
 ; ----------------------------------------------------------------------
 ; DATOS letras: Las letras, ocho bytes cada una
@@ -5344,76 +5344,76 @@ DATA_lo_que_ve:
 ; =====  El lenguaje de los personajes  =====
 ; ----------------------------------------------------------------------
 guarda_en_variable:		; rst 0x10: calcula la expresion y la guarda en la variable
-	pop hl			;347f   ; lo recupera
-	ld a,(hl)			;3480   ; lo lee de HL
-	inc hl			;3481   ; avanza en la tabla
-	push hl			;3482   ; lo aparta
+	pop hl			;347f   ; saca HL, que se guardo antes de llegar aqui
+	ld a,(hl)			;3480   ; que variable es
+	inc hl			;3481   ; HL al byte siguiente, para la proxima
+	push hl			;3482   ; guarda HL mientras llama a direccion_variable
 	call direccion_variable		;3483   ; en HL, la direccion de la variable A
 	ld (03490h),hl		;3486   ; lo escribe dentro de la instruccion de 0x348F
-	pop hl			;3489   ; lo recupera
+	pop hl			;3489   ; HL otra vez: calcula en C la expresion que hay en HL
 	call expresion		;348a   ; calcula en C la expresion que hay en HL
-	push hl			;348d   ; lo aparta
+	push hl			;348d   ; guarda HL: se saca mas adelante, en otra parte
 	ld a,c			;348e   ; el resultado
-	ld (00000h),a		;348f   ; el numero lo pone el programa sobre la marcha
-	ret			;3492   ; vuelve
+	ld (00000h),a		;348f   ; el numero se escribe aqui desde 0x3486: en HL, la direccion de la variable A
+	ret			;3492   ; fin de guarda_en_variable
 direccion_variable:		; En HL, la direccion de la variable A
-	add a,a			;3493   ; x 2
+	add a,a			;3493   ; x 2: cada variable es una direccion
 	ld hl,033edh		;3494   ; la tabla de variables
-	add a,l			;3497   ; HL + A
-	ld l,a			;3498   ; HL + A
-	adc a,h			;3499   ; HL + A
-	sub l			;349a   ; HL + A
-	ld h,a			;349b   ; HL + A
-	ld e,(hl)			;349c   ; de la tabla, byte bajo
-	inc hl			;349d   ; avanza en la tabla
-	ld d,(hl)			;349e   ; de la tabla, byte alto
-	ex de,hl			;349f   ; cambia DE por HL
-	ret			;34a0   ; vuelve
+	add a,l			;3497   ; HL + A, sin tocar otros registros: las variables del lenguaje, de la 0x80 en adelante
+	ld l,a			;3498   ; L, ya sumado
+	adc a,h			;3499   ; el acarreo pasa a H
+	sub l			;349a   ; sin contar L dos veces
+	ld h,a			;349b   ; H, ya sumado: HL listo
+	ld e,(hl)			;349c   ; E, byte bajo de la direccion leida
+	inc hl			;349d   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;349e   ; D, byte alto de la direccion leida
+	ex de,hl			;349f   ; HL pasa a DE, y al reves
+	ret			;34a0   ; fin de direccion_variable
 calcula:		; rst 8: calcula la expresion; Z si es cierta
-	pop hl			;34a1   ; lo recupera
+	pop hl			;34a1   ; saca HL, que se guardo antes de llegar aqui
 	call expresion		;34a2   ; calcula en C la expresion que hay en HL
-	push hl			;34a5   ; lo aparta
+	push hl			;34a5   ; guarda HL: se saca mas adelante, en otra parte
 	ld a,c			;34a6   ; el resultado
-	and a			;34a7   ; es cero?
-	ret			;34a8   ; vuelve
+	and a			;34a7   ; sale sin acarreo, y con Z si A es cero
+	ret			;34a8   ; sale con Z si A es cero, y sin acarreo de calcula
 expresion:		; Calcula en C la expresion que hay en HL
 	call lee_operando		;34a9   ; un numero o una variable
 sigue_expresion:		; Mira si se acaba o que signo viene
-	ld a,(hl)			;34ac   ; lo lee de HL
+	ld a,(hl)			;34ac   ; el byte que sigue
 	cp 020h		;34ad   ; jr nz: lo que sigue ya es codigo
-	ret z			;34af   ; si es, vuelve
+	ret z			;34af   ; sale de sigue_expresion si es igual (jr nz: lo que sigue ya es codigo)
 	cp 0d7h		;34b0   ; rst 0x10
-	ret z			;34b2   ; si es, vuelve
+	ret z			;34b2   ; sale de sigue_expresion si es igual (rst)
 	cp 0c2h		;34b3   ; jp nz
-	ret z			;34b5   ; si es, vuelve
+	ret z			;34b5   ; sale de sigue_expresion si es igual (jp nz)
 	cp 0cdh		;34b6   ; call
-	ret z			;34b8   ; si es, vuelve
+	ret z			;34b8   ; sale de sigue_expresion si es igual (call)
 	cp 0cfh		;34b9   ; rst 8
-	ret z			;34bb   ; si es, vuelve
+	ret z			;34bb   ; sale de sigue_expresion si es igual (rst 8)
 	cp 0c9h		;34bc   ; ret
-	ret z			;34be   ; si es, vuelve
+	ret z			;34be   ; sale de sigue_expresion si es igual (ret)
 	cp 0c3h		;34bf   ; jp
-	ret z			;34c1   ; si es, vuelve
+	ret z			;34c1   ; sale de sigue_expresion si es igual (jp)
 	cp 018h		;34c2   ; jr
-	ret z			;34c4   ; si es, vuelve
-	inc hl			;34c5   ; avanza en la tabla
-	pop de			;34c6   ; lo recupera
+	ret z			;34c4   ; sale de sigue_expresion si es igual (jr)
+	inc hl			;34c5   ; HL al byte siguiente, para la proxima
+	pop de			;34c6   ; saca DE, que se guardo antes de llegar aqui
 	cp 03dh		;34c7   ; el signo =
-	jr z,con_resultado_6		;34c9   ; si: sigue en con_resultado
+	jr z,con_resultado_6		;34c9   ; si: adelante, a 0x350E: el segundo
 	cp 03eh		;34cb   ; el signo >
-	jr z,con_resultado_4		;34cd   ; si: sigue en con_resultado
+	jr z,con_resultado_4		;34cd   ; si: adelante, a 0x34FC: el primero
 	cp 03ch		;34cf   ; el signo <
-	jr z,con_resultado_5		;34d1   ; si: sigue en con_resultado
+	jr z,con_resultado_5		;34d1   ; si: adelante, a 0x3505: el primero
 	cp 02ah		;34d3   ; el signo *
-	jr z,con_resultado_3		;34d5   ; si: sigue en con_resultado
+	jr z,con_resultado_3		;34d5   ; si: adelante, a 0x34F8: el segundo
 	cp 026h		;34d7   ; el signo &
-	jr z,con_resultado_2		;34d9   ; si: sigue en con_resultado
+	jr z,con_resultado_2		;34d9   ; si: adelante, a 0x34F4: el segundo
 	cp 02bh		;34db   ; el signo +
-	jr z,con_resultado_1		;34dd   ; si: sigue en con_resultado
+	jr z,con_resultado_1		;34dd   ; si: adelante, a 0x34F0: el segundo
 	cp 02dh		;34df   ; el signo -
-	jr z,sigue_expresion_1		;34e1   ; si: sigue en sigue_expresion
-	push de			;34e3   ; lo aparta
-	push bc			;34e4   ; lo aparta
+	jr z,sigue_expresion_1		;34e1   ; si: adelante, a 0x34EB: el primero
+	push de			;34e3   ; guarda DE: se saca mas adelante, en otra parte
+	push bc			;34e4   ; guarda BC: se saca mas adelante, en otra parte
 	dec hl			;34e5   ; no es un signo: es otro numero
 	call lee_operando		;34e6   ; un numero o una variable
 	jr sigue_expresion		;34e9   ; mira si se acaba o que signo viene
@@ -5457,26 +5457,26 @@ con_resultado_6:
 	dec c			;3514   ; 0xFF: falso
 	jr sigue_expresion		;3515   ; mira si se acaba o que signo viene
 lee_operando:		; Un numero o una variable
-	ld a,(hl)			;3517   ; lo lee de HL
-	inc hl			;3518   ; avanza en la tabla
+	ld a,(hl)			;3517   ; el operando
+	inc hl			;3518   ; HL al byte siguiente: el numero
 	cp 040h		;3519   ; 0x40: el numero va detras, porque no cabe
-	jr nz,lee_operando_1		;351b   ; no: sigue en lee_operando
+	jr nz,lee_operando_1		;351b   ; no: adelante, a 0x3520: 0x80 en adelante es una variable
 	ld c,(hl)			;351d   ; el numero
-	inc hl			;351e   ; avanza en la tabla
-	ret			;351f   ; vuelve
+	inc hl			;351e   ; HL al byte siguiente, para la proxima
+	ret			;351f   ; fin de lee_operando
 lee_operando_1:
 	cp 080h		;3520   ; 0x80 en adelante es una variable
 	ld c,a			;3522   ; el numero
-	ret c			;3523   ; si no llega, vuelve
-	push hl			;3524   ; lo aparta
+	ret c			;3523   ; menor de 0x80: es el propio numero
+	push hl			;3524   ; guarda HL mientras llama a direccion_variable
 	call direccion_variable		;3525   ; en HL, la direccion de la variable A
 	ld c,(hl)			;3528   ; lo que vale la variable
-	pop hl			;3529   ; lo recupera
-	ret			;352a   ; vuelve
+	pop hl			;3529   ; HL otra vez, como en 0x3524
+	ret			;352a   ; fin de lee_operando
 no_te_muevas:		; El personaje se queda donde esta
 	ld a,001h		;352b   ; 1: que no se mueva
 	ld (0336ch),a		;352d   ; guarda 1: este personaje no se mueve
-	ret			;3530   ; vuelve
+	ret			;3530   ; fin de no_te_muevas
 cerca_de_guillermo:		; Z si tiene a Guillermo delante y cerca
 	ld a,(0257bh)		;3531   ; altura de Guillermo
 	call planta		;3534   ; en B, la altura a la que empieza su planta
@@ -5485,39 +5485,39 @@ cerca_de_guillermo:		; Z si tiene a Guillermo delante y cerca
 	call planta		;353b   ; en B, la altura a la que empieza su planta
 	ld a,b			;353e   ; la suya
 	cp l			;353f   ; la misma?
-	ret nz			;3540   ; si no es, vuelve
+	ret nz			;3540   ; no: sale de cerca_de_guillermo
 	ld a,(iy+001h)		;3541   ; hacia donde mira
-	add a,a			;3544   ; x 4
-	add a,a			;3545   ; x 4
+	add a,a			;3544   ; x 4: hacia donde mira
+	add a,a			;3545   ; x 4: hacia donde mira
 	ld hl,0346fh		;3546   ; la distancia, segun hacia donde mira
-	call hl_mas_a		;3549   ; HL + A
+	call hl_mas_a		;3549   ; HL + A, sin tocar otros registros: por cada orientacion
 	ld a,(02579h)		;354c   ; X de Guillermo
 	add a,(hl)			;354f   ; en X
-	inc hl			;3550   ; avanza en la tabla
+	inc hl			;3550   ; HL al byte siguiente: dentro de lo que ve
 	sub (iy+002h)		;3551   ; X
 	cp (hl)			;3554   ; dentro de lo que ve?
 	jr nc,lejos		;3555   ; no: no esta cerca
-	inc hl			;3557   ; avanza en la tabla
+	inc hl			;3557   ; HL al byte siguiente: en Y
 	ld a,(0257ah)		;3558   ; Y de Guillermo
 	add a,(hl)			;355b   ; en Y
-	inc hl			;355c   ; avanza en la tabla
+	inc hl			;355c   ; HL al byte siguiente: dentro de lo que ve
 	sub (iy+003h)		;355d   ; Y
 	cp (hl)			;3560   ; dentro de lo que ve?
 	jr nc,lejos		;3561   ; no: no esta cerca
-	xor a			;3563   ; cero
-	ret			;3564   ; vuelve
+	xor a			;3563   ; A a cero y Z
+	ret			;3564   ; sale con A a cero y Z de cerca_de_guillermo
 lejos:		; No esta cerca
 	or 0ffh		;3565   ; no Z
-	ret			;3567   ; vuelve
+	ret			;3567   ; fin de lejos
 si_ha_llegado:		; Si ha llegado, pasa al estado siguiente
 	ld a,(ix-001h)		;3568   ; a donde va
 	cp (ix-003h)		;356b   ; a donde ha llegado
-	ret nz			;356e   ; si no es, vuelve
+	ret nz			;356e   ; sale de si_ha_llegado si no es igual (a donde ha llegado)
 	inc (ix-002h)		;356f   ; su estado
-	xor a			;3572   ; cero
-	ret			;3573   ; vuelve
+	xor a			;3572   ; A a cero y Z
+	ret			;3573   ; sale con A a cero y Z de si_ha_llegado
 puertas_permitidas:		; Abre o cierra en el plano las puertas que puede pasar
-	push ix		;3574   ; lo aparta
+	push ix		;3574   ; guarda IX mientras llama a hl_mas_a y pon_o_quita
 	ld a,(0ce00h)		;3576   ; un numero al azar
 	ld (0336dh),a		;3579   ; guarda un numero al azar
 	ld a,(03376h)		;357c   ; las puertas que se pueden abrir
@@ -5526,52 +5526,52 @@ puertas_permitidas:		; Abre o cierra en el plano las puertas que puede pasar
 	ld ix,03337h		;3581   ; las puertas que abre cada bit
 	ld b,006h		;3585   ; 6 vueltas
 puertas_permitidas_1:
-	srl c		;3587   ; entre 2
+	srl c		;3587   ; el bit de esta puerta, al acarreo
 	ld a,03fh		;3589   ; abierta: las conexiones, enteras
-	jr c,puertas_permitidas_2		;358b   ; si: sigue en puertas_permitidas
-	xor a			;358d   ; cero
+	jr c,puertas_permitidas_2		;358b   ; si: adelante, a 0x358E: lo pone en la instruccion
+	xor a			;358d   ; cero: que es quitar las conexiones
 puertas_permitidas_2:
-	ld (l35a7h),a		;358e   ; lo escribe dentro de la instruccion de 0x35A7
+	ld (l35a7h),a		;358e   ; lo pone en la instruccion: con acarreo o sin el
 puertas_permitidas_3:
 	ld hl,0013dh		;3591   ; las conexiones de la planta baja
 	ld a,(ix+000h)		;3594   ; la pantalla
-	inc ix		;3597   ; el siguiente
-	cp 0ffh		;3599   ; 0xFF: se acaba la lista
-	jr z,puertas_permitidas_4		;359b   ; si: sigue en puertas_permitidas
-	call hl_mas_a		;359d   ; HL + A
+	inc ix		;3597   ; IX al byte siguiente: que lado de esa pantalla
+	cp 0ffh		;3599   ; es 0xFF? (la pantalla)
+	jr z,puertas_permitidas_4		;359b   ; si: adelante, a 0x35AE
+	call hl_mas_a		;359d   ; HL + A, sin tocar otros registros: por que lados se puede salir de cada pantalla
 	ld a,(ix+000h)		;35a0   ; que lado de esa pantalla
-	inc ix		;35a3   ; el siguiente
+	inc ix		;35a3   ; IX al byte siguiente
 	ld e,(hl)			;35a5   ; lo que habia
-	and a			;35a6   ; es cero?
+	and a			;35a6   ; es cero? (que lado de esa pantalla)
 L_35A7:
 	nop			;35a7   ; aqui un and: segun este abierta o no
 	call pon_o_quita		;35a8   ; pone o quita la conexion
-	ld (hl),a			;35ab   ; lo escribe en HL
-	jr puertas_permitidas_3		;35ac   ; sigue en puertas_permitidas
+	ld (hl),a			;35ab   ; lo guarda donde apunta HL: pone o quita la conexion
+	jr puertas_permitidas_3		;35ac   ; atras, a 0x3591: las conexiones de la planta baja
 puertas_permitidas_4:
-	djnz puertas_permitidas_1		;35ae   ; y asi hasta acabar
-	pop ix		;35b0   ; lo recupera
-	ret			;35b2   ; vuelve
+	djnz puertas_permitidas_1		;35ae   ; repite desde 0x3587, 6 vueltas: el bit de esta puerta, al acarreo
+	pop ix		;35b0   ; IX otra vez, como en 0x3574
+	ret			;35b2   ; fin de puertas_permitidas
 pon_o_quita:		; Pone o quita la conexion
-	jr nc,pon_o_quita_1		;35b3   ; no: sigue en pon_o_quita
+	jr nc,pon_o_quita_1		;35b3   ; no: adelante, a 0x35B8: lo pone
 	cpl			;35b5   ; lo contrario de ese lado
 	and e			;35b6   ; lo quita
-	ret			;35b7   ; vuelve
+	ret			;35b7   ; fin de pon_o_quita
 pon_o_quita_1:
 	or e			;35b8   ; lo pone
-	ret			;35b9   ; vuelve
+	ret			;35b9   ; fin de pon_o_quita
 pasa_la_hora:		; Si toca, pasa a la hora siguiente
 	ld a,(022e3h)		;35ba   ; hay una frase saliendo
 	ld (022e2h),a		;35bd   ; guarda hay alguien hablando
 	ld hl,(022c9h)		;35c0   ; la ficha del personaje al que sigue la camara
 	bit 0,(hl)		;35c3   ; el bit 0: a medio paso no
-	ret nz			;35c5   ; si no es, vuelve
+	ret nz			;35c5   ; sale de pasa_la_hora si no es cero: el bit 0: a medio paso no
 	ld a,(0336ah)		;35c6   ; 1: que pase la hora
-	and a			;35c9   ; es cero?
+	and a			;35c9   ; es cero? (1: que pase la hora)
 	jp z,l_hora		;35ca   ; si: lo que pasa al empezar cada hora
 	ld a,(022e2h)		;35cd   ; hay alguien hablando
-	and a			;35d0   ; es cero?
-	ret nz			;35d1   ; si no es, vuelve
+	and a			;35d0   ; es cero? (hay alguien hablando)
+	ret nz			;35d1   ; sale de pasa_la_hora si no es cero: hay alguien hablando
 	ld (0336ah),a		;35d2   ; guarda 1: que pase la hora
 	call hora_siguiente		;35d5   ; pasa a la hora siguiente
 	jp l_hora		;35d8   ; lo que pasa al empezar cada hora
@@ -5589,28 +5589,28 @@ DATA_frase_a_decir:
 ; ======================================================================
 
 
-	ret			;35df   ; vuelve
+	ret			;35df   ; fin de dice_la_frase
 segun:		; Salta a la rutina que diga el numero, de la tabla que sigue
-	pop hl			;35e0   ; lo recupera
+	pop hl			;35e0   ; saca HL, que se guardo antes de llegar aqui
 	ld b,001h		;35e1   ; 1 vueltas
-	jr z,segun_1		;35e3   ; si: sigue en segun
+	jr z,segun_1		;35e3   ; si: adelante, a 0x35E8
 	ld b,c			;35e5   ; el numero que se ha calculado
-	inc hl			;35e6   ; avanza en la tabla
-	inc hl			;35e7   ; avanza en la tabla
+	inc hl			;35e6   ; HL al byte siguiente, para la proxima
+	inc hl			;35e7   ; HL al byte siguiente, que es el que toca
 segun_1:
-	ld e,(hl)			;35e8   ; de la tabla, byte bajo
-	inc hl			;35e9   ; avanza en la tabla
-	ld d,(hl)			;35ea   ; de la tabla, byte alto
-	inc hl			;35eb   ; avanza en la tabla
-	ld a,d			;35ec   ; a cero?
-	or e			;35ed   ; a cero?
-	jr z,segun_2		;35ee   ; si: sigue en segun
-	djnz segun_1		;35f0   ; y asi hasta acabar
-	ex de,hl			;35f2   ; cambia DE por HL
+	ld e,(hl)			;35e8   ; E, byte bajo de la direccion leida
+	inc hl			;35e9   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;35ea   ; D, byte alto de la direccion leida
+	inc hl			;35eb   ; HL al byte siguiente, para la proxima
+	ld a,d			;35ec   ; DE es cero?
+	or e			;35ed   ; cero si los dos bytes de DE lo son
+	jr z,segun_2		;35ee   ; si: adelante, a 0x35F4
+	djnz segun_1		;35f0   ; repite desde 0x35E8, 1 vueltas
+	ex de,hl			;35f2   ; HL pasa a DE, y al reves
 	jp (hl)			;35f3   ; a la rutina
 segun_2:
-	push hl			;35f4   ; lo aparta
-	ret			;35f5   ; vuelve
+	push hl			;35f4   ; la direccion a la que salta el ret
+	ret			;35f5   ; fin de segun
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_4: Resto
@@ -5640,14 +5640,14 @@ color_de_noche:		; El color de la pantalla de noche
 	ld hl,035fbh		;360d   ; los tres de noche
 pon_color:		; El color depende de la planta: baja, media o biblioteca
 	ld a,(022b8h)		;3610   ; planta que se ve
-	and a			;3613   ; es cero?
-	jr z,pon_color_1		;3614   ; si: sigue en pon_color
-	inc hl			;3616   ; avanza en la tabla
+	and a			;3613   ; es cero? (planta que se ve)
+	jr z,pon_color_1		;3614   ; si: adelante, a 0x361C: los colores
+	inc hl			;3616   ; HL al byte siguiente de los tres de noche
 	cp 014h		;3617   ; 0x14: ya es la biblioteca
-	jr c,pon_color_1		;3619   ; si: sigue en pon_color
-	inc hl			;361b   ; avanza en la tabla
+	jr c,pon_color_1		;3619   ; si: adelante, a 0x361C: los colores
+	inc hl			;361b   ; HL al byte siguiente de los tres de noche
 pon_color_1:
-	di			;361c   ; sin interrupciones
+	di			;361c   ; sin interrupciones mientras: los colores
 	ld de,02000h		;361d   ; los colores
 	ld a,e			;3620   ; byte bajo
 	out (099h),a		;3621   ; al VDP
@@ -5655,19 +5655,19 @@ pon_color_1:
 	and 03fh		;3624   ; 14 bits
 	or 040h		;3626   ; para escribir
 	out (099h),a		;3628   ; al VDP
-	ex (sp),hl			;362a   ; espera al VDP
-	ex (sp),hl			;362b   ; espera al VDP
+	ex (sp),hl			;362a   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;362b   ; tiempo muerto: el VDP no va mas deprisa
 	ld e,(hl)			;362c   ; el color
 	ld bc,01400h		;362d   ; 5120 bytes: la zona de juego
 pon_color_2:
 	ld a,e			;3630   ; tinta y papel
 	out (098h),a		;3631   ; a la VRAM
-	dec bc			;3633   ; uno menos
-	ld a,b			;3634   ; a cero?
-	or c			;3635   ; a cero?
-	jr nz,pon_color_2		;3636   ; no: sigue en pon_color
-	ei			;3638   ; con interrupciones
-	ret			;3639   ; vuelve
+	dec bc			;3633   ; BC, una vuelta menos
+	ld a,b			;3634   ; queda algo en BC?
+	or c			;3635   ; cero si los dos bytes de BC lo son
+	jr nz,pon_color_2		;3636   ; no: atras, a 0x3630: tinta y papel
+	ei			;3638   ; vuelven las interrupciones, y con ellas la musica
+	ret			;3639   ; fin de pon_color
 
 ; ----------------------------------------------------------------------
 ; DATOS lados_de_espiral: Lo que queda de cada lado
@@ -5681,15 +5681,15 @@ DATA_lados_de_espiral:
 
 
 espiral:		; La espiral que tapa y destapa la pantalla al pasar la hora
-	push ix		;363e   ; lo aparta
+	push ix		;363e   ; guarda IX mientras llama a una_espiral
 	ld c,0ffh		;3640   ; del revestido
 	call una_espiral		;3642   ; una vuelta en espiral hacia el centro, de color C
 	ld c,000h		;3645   ; y luego, borrando
 	call una_espiral		;3647   ; una vuelta en espiral hacia el centro, de color C
-	pop ix		;364a   ; lo recupera
-	xor a			;364c   ; cero
+	pop ix		;364a   ; IX otra vez: X de la pantalla que se ve
+	xor a			;364c   ; A a cero, para X de la pantalla que se ve
 	ld (022b6h),a		;364d   ; guarda X de la pantalla que se ve
-	ret			;3650   ; vuelve
+	ret			;3650   ; fin de espiral
 una_espiral:		; Una vuelta en espiral hacia el centro, de color C
 	ld hl,00000h		;3651   ; esquina de arriba
 	ld ix,0363ah		;3654   ; los cuatro lados
@@ -5698,11 +5698,11 @@ una_espiral:		; Una vuelta en espiral hacia el centro, de color C
 	ld (ix+002h),01eh		;3660   ; 30 al volver
 	ld (ix+003h),025h		;3664   ; 37 al subir
 	ld b,010h		;3668   ; 16 vueltas
-	push bc			;366a   ; lo aparta
+	push bc			;366a   ; guarda BC: se saca mas adelante, en otra parte
 	ld b,01fh		;366b   ; 31 vueltas
-	jr una_espiral_2		;366d   ; sigue en una_espiral
+	jr una_espiral_2		;366d   ; adelante, a 0x3676: dos menos
 una_espiral_1:
-	push bc			;366f   ; lo aparta
+	push bc			;366f   ; guarda BC mientras llama a trozo_de_espiral y espera_bc
 	ld b,(ix+000h)		;3670   ; el lado de arriba
 	dec (ix+000h)		;3673   ; dos menos cada vez
 una_espiral_2:
@@ -5712,7 +5712,7 @@ una_espiral_3:
 	call trozo_de_espiral		;367c   ; un trozo de la espiral
 	inc l			;367f   ; dos columnas
 	inc l			;3680   ; a la derecha
-	djnz una_espiral_3		;3681   ; y asi hasta acabar
+	djnz una_espiral_3		;3681   ; repite desde 0x367C, B vueltas: un trozo de la espiral
 	ld de,0ff0fh		;3683   ; la esquina
 	call trozo_de_espiral		;3686   ; un trozo de la espiral
 	inc h			;3689   ; cuatro lineas
@@ -5729,7 +5729,7 @@ una_espiral_4:
 	inc h			;369d   ; hacia
 	inc h			;369e   ; abajo
 	inc h			;369f   ; cuatro
-	djnz una_espiral_4		;36a0   ; y asi hasta acabar
+	djnz una_espiral_4		;36a0   ; repite desde 0x3699, B vueltas: un trozo de la espiral
 	ld de,00fffh		;36a2   ; la esquina
 	call trozo_de_espiral		;36a5   ; un trozo de la espiral
 	dec l			;36a8   ; dos columnas
@@ -5740,12 +5740,12 @@ una_espiral_4:
 	dec (ix+002h)		;36b3   ; cada vez
 	inc b			;36b6   ; queda algo?
 	dec b			;36b7   ; cero?
-	jr z,una_espiral_6		;36b8   ; si: sigue en una_espiral
+	jr z,una_espiral_6		;36b8   ; si: adelante, a 0x36C1: la esquina
 una_espiral_5:
 	call trozo_de_espiral		;36ba   ; un trozo de la espiral
 	dec l			;36bd   ; dos columnas
 	dec l			;36be   ; a la izquierda
-	djnz una_espiral_5		;36bf   ; y asi hasta acabar
+	djnz una_espiral_5		;36bf   ; repite desde 0x36BA, B vueltas: un trozo de la espiral
 una_espiral_6:
 	ld de,0f0ffh		;36c1   ; la esquina
 	call trozo_de_espiral		;36c4   ; un trozo de la espiral
@@ -5763,37 +5763,37 @@ una_espiral_7:
 	dec h			;36db   ; hacia
 	dec h			;36dc   ; arriba
 	dec h			;36dd   ; cuatro
-	djnz una_espiral_7		;36de   ; y asi hasta acabar
+	djnz una_espiral_7		;36de   ; repite desde 0x36D7, B vueltas: un trozo de la espiral
 	ld de,0fff0h		;36e0   ; la esquina
 	call trozo_de_espiral		;36e3   ; un trozo de la espiral
 	inc l			;36e6   ; dos columnas
 	inc l			;36e7   ; a la derecha
 	ld bc,01388h		;36e8   ; una pausa
 	call espera_bc		;36eb   ; cuenta BC hasta cero
-	pop bc			;36ee   ; lo recupera
+	pop bc			;36ee   ; BC otra vez: una vuelta menos
 	dec b			;36ef   ; una vuelta menos
-	jp nz,una_espiral_1		;36f0   ; no: sigue en una_espiral
-	ret			;36f3   ; vuelve
+	jp nz,una_espiral_1		;36f0   ; no: atras, a 0x366F: el lado de arriba
+	ret			;36f3   ; fin de una_espiral
 trozo_de_espiral:		; Un trozo de la espiral
-	push hl			;36f4   ; lo aparta
-	push bc			;36f5   ; lo aparta
+	push hl			;36f4   ; guarda HL mientras llama a a_vram y vram_escribir
+	push bc			;36f5   ; guarda BC mientras llama a a_vram y vram_escribir
 	call a_vram		;36f6   ; de columna y linea a direccion de la VRAM
 	call vram_escribir		;36f9   ; prepara la VRAM para escribir en HL
 	ld a,c			;36fc   ; el color
 	and d			;36fd   ; la parte de arriba
 	out (098h),a		;36fe   ; a la VRAM
-	ex (sp),hl			;3700   ; espera al VDP
-	ex (sp),hl			;3701   ; espera al VDP
+	ex (sp),hl			;3700   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;3701   ; tiempo muerto: el VDP no va mas deprisa
 	out (098h),a		;3702   ; a la VRAM
 	ld a,c			;3704   ; el color
 	and e			;3705   ; la parte de abajo
 	out (098h),a		;3706   ; a la VRAM
-	ex (sp),hl			;3708   ; espera al VDP
-	ex (sp),hl			;3709   ; espera al VDP
+	ex (sp),hl			;3708   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;3709   ; tiempo muerto: el VDP no va mas deprisa
 	out (098h),a		;370a   ; a la VRAM
-	pop bc			;370c   ; lo recupera
-	pop hl			;370d   ; lo recupera
-	ret			;370e   ; vuelve
+	pop bc			;370c   ; BC otra vez, como en 0x36F5
+	pop hl			;370d   ; HL otra vez, como en 0x36F4
+	ret			;370e   ; fin de trozo_de_espiral
 
 ; ----------------------------------------------------------------------
 ; =====  Colocar objetos y gente  =====
@@ -5804,11 +5804,11 @@ quita_lampara:		; Adso se queda sin la lampara, que vuelve a la cocina
 	ld hl,(03357h)		;3714   ; lo que lleva encendida la lampara
 	or h			;3717   ; o se ha usado algo
 	or l			;3718   ; en total
-	ret z			;3719   ; si es, vuelve
-	xor a			;371a   ; cero
+	ret z			;3719   ; sale de quita_lampara si es cero: en total
+	xor a			;371a   ; A a cero, para la lampara ya ha vuelto a la cocina
 	ld (03361h),a		;371b   ; guarda la lampara ya ha vuelto a la cocina
-	ld l,a			;371e   ; cero
-	ld h,a			;371f   ; cero
+	ld l,a			;371e   ; la cuenta de lo gastado, a cero, byte bajo
+	ld h,a			;371f   ; la cuenta de lo gastado, a cero, byte alto
 	ld (03357h),hl		;3720   ; guarda lo que lleva encendida la lampara
 	ld (0335bh),a		;3723   ; guarda la lampara esta encendida
 	ld hl,02334h		;3726   ; los objetos de Adso
@@ -5831,7 +5831,7 @@ DATA_sin_lampara:
 quita_llave_malaquias:		; Malaquias deja su llave
 	ld a,(0233eh)		;373a   ; los objetos de Malaquias
 	bit 1,a		;373d   ; tiene la llave?
-	ret z			;373f   ; si es, vuelve
+	ret z			;373f   ; no: sale de quita_llave_malaquias
 	and 0fdh		;3740   ; sin ella
 	ld (0233eh),a		;3742   ; guarda los objetos de Malaquias
 	call coloca		;3745   ; copia los cinco bytes que van detras de la llamada
@@ -5854,9 +5854,9 @@ quita_gafas:		; A Guillermo le quitan las gafas
 	ld a,(0234ch)		;3757   ; los objetos de Berengario
 	and 0dfh		;375a   ; sin las gafas
 	ld (0234ch),a		;375c   ; guarda los objetos de Berengario
-	push ix		;375f   ; lo aparta
+	push ix		;375f   ; guarda IX mientras llama a pinta_mochila
 	call pinta_mochila		;3761   ; pinta lo que lleva Guillermo en el marco
-	pop ix		;3764   ; lo recupera
+	pop ix		;3764   ; IX otra vez: la cara de Berengario
 	call coloca		;3766   ; copia los cinco bytes que van detras de la llamada
 
 ; ----------------------------------------------------------------------
@@ -5905,7 +5905,7 @@ DATA_sitio_jorge_final:
 llega_jorge:		; Jorge ocupa el sitio de Berengario
 	ld hl,(025bfh)		;3790   ; las ordenes de Berengario
 	ld (hl),010h		;3793   ; 0x10: que se este quieto
-	xor a			;3795   ; cero
+	xor a			;3795   ; A a cero, para por que orden va Berengario
 	ld (025bdh),a		;3796   ; guarda por que orden va Berengario
 	ld (025beh),a		;3799   ; guarda por que byte de ordenes va Berengario
 	ld hl,025dch		;379c   ; la cara de Berengario
@@ -5929,41 +5929,41 @@ cara_encapuchado:		; Berengario se pone la capucha
 	ld de,0c15bh		;37b2   ; la cara encapuchada
 pon_cara:		; Cambia la cara de un monje
 	ld (hl),e			;37b5   ; byte bajo
-	inc hl			;37b6   ; avanza en la tabla
+	inc hl			;37b6   ; HL al byte siguiente: byte alto
 	ld (hl),d			;37b7   ; byte alto
-	inc hl			;37b8   ; avanza en la tabla
-	ret			;37b9   ; vuelve
+	inc hl			;37b8   ; HL al byte siguiente de la cara de Berengario
+	ret			;37b9   ; fin de pon_cara
 cara_y_sitio:		; Cambia la cara y lo coloca
-	push hl			;37ba   ; lo aparta
-	push de			;37bb   ; lo aparta
+	push hl			;37ba   ; guarda HL mientras llama a caras_derechas
+	push de			;37bb   ; guarda DE mientras llama a caras_derechas
 	call caras_derechas		;37bc   ; pone del derecho las caras de los monjes
-	pop de			;37bf   ; lo recupera
-	pop hl			;37c0   ; lo recupera
+	pop de			;37bf   ; DE otra vez: cambia la cara de un monje
+	pop hl			;37c0   ; HL otra vez: cambia la cara de un monje
 	call pon_cara		;37c1   ; cambia la cara de un monje
 	jp coloca		;37c4   ; copia los cinco bytes que van detras de la llamada
 jorge_deja_libro:		; Jorge deja el libro
-	push ix		;37c7   ; lo aparta
-	push iy		;37c9   ; lo aparta
+	push ix		;37c7   ; guarda IX: se saca mas adelante, en otra parte
+	push iy		;37c9   ; guarda IY: se saca mas adelante, en otra parte
 	ld ix,02350h		;37cb   ; lo que lleva Jorge
 	jr deja_objeto		;37cf   ; el personaje deja lo que lleva
 abad_deja_pergamino:		; El abad deja el pergamino
 	ld a,(02345h)		;37d1   ; los objetos del abad
 	and 010h		;37d4   ; lleva el pergamino?
-	ret z			;37d6   ; si es, vuelve
-	xor a			;37d7   ; cero
+	ret z			;37d6   ; no: sale de abad_deja_pergamino
+	xor a			;37d7   ; A a cero, para lo que puede coger el abad
 	ld (02347h),a		;37d8   ; guarda lo que puede coger el abad
-	push ix		;37db   ; lo aparta
-	push iy		;37dd   ; lo aparta
+	push ix		;37db   ; guarda IX mientras llama a deja_primero
+	push iy		;37dd   ; guarda IY mientras llama a deja_primero
 	ld ix,02342h		;37df   ; como si fuera Guillermo quien deja
 deja_objeto:		; El personaje deja lo que lleva
 	call deja_primero		;37e3   ; deja delante el primer objeto que lleve
-	pop iy		;37e6   ; lo recupera
-	pop ix		;37e8   ; lo recupera
-	xor a			;37ea   ; cero
+	pop iy		;37e6   ; IY otra vez: vueltas sin que Guillermo se mueva
+	pop ix		;37e8   ; IX otra vez: vueltas sin que Guillermo se mueva
+	xor a			;37ea   ; A a cero, para vueltas sin que Guillermo se mueva
 	ld (03363h),a		;37eb   ; guarda vueltas sin que Guillermo se mueva
-	ret			;37ee   ; vuelve
+	ret			;37ee   ; fin de deja_objeto
 deja_objeto_1:
-	ret			;37ef   ; vuelve
+	ret			;37ef   ; fin de deja_objeto
 pergamino_escondido:		; El pergamino, en la habitacion secreta de la biblioteca
 	call coloca		;37f0   ; copia los cinco bytes que van detras de la llamada
 
@@ -6010,8 +6010,8 @@ DATA_sitio_libro:
 
 coloca_lampara:		; La lampara, en la cocina, si no esta ya
 	ld a,(03361h)		;3813   ; la lampara ya ha vuelto a la cocina
-	and a			;3816   ; es cero?
-	ret nz			;3817   ; si no es, vuelve
+	and a			;3816   ; es cero? (la lampara ya ha vuelto a la cocina)
+	ret nz			;3817   ; sale de coloca_lampara si no es cero: la lampara ya ha vuelto a la cocina
 	inc a			;3818   ; una sola vez
 	ld (03361h),a		;3819   ; guarda la lampara ya ha vuelto a la cocina
 	call coloca		;381c   ; copia los cinco bytes que van detras de la llamada
@@ -6098,33 +6098,33 @@ DATA_sin_llave_1b:
 
 
 coloca:		; Copia los cinco bytes que van detras de la llamada
-	pop hl			;3858   ; lo recupera
-	ld e,(hl)			;3859   ; de la tabla, byte bajo
-	inc hl			;385a   ; avanza en la tabla
-	ld d,(hl)			;385b   ; de la tabla, byte alto
-	inc hl			;385c   ; avanza en la tabla
+	pop hl			;3858   ; saca HL, que se guardo antes de llegar aqui
+	ld e,(hl)			;3859   ; E, byte bajo: X, Y, altura y lo demas: cinco bytes
+	inc hl			;385a   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;385b   ; D, byte alto: X, Y, altura y lo demas: cinco bytes
+	inc hl			;385c   ; HL al byte siguiente, para la proxima
 	ld bc,00005h		;385d   ; X, Y, altura y lo demas: cinco bytes
-	ldir		;3860   ; lo copia
-	ret			;3862   ; vuelve
+	ldir		;3860   ; copia BC bytes de HL a DE
+	ret			;3862   ; fin de coloca
 
 ; ----------------------------------------------------------------------
 ; =====  A quien sigue la camara  =====
 ; ----------------------------------------------------------------------
 mira_quieto:		; Mira si se pulsa alguna tecla de andar
-	jr nc,mira_quieto_1		;3863   ; no: sigue en mira_quieto
+	jr nc,mira_quieto_1		;3863   ; no: adelante, a 0x3871: Z si la tecla A no esta pulsada
 	ld a,032h		;3865   ; 50 vueltas: ya mismo
 	ld (03363h),a		;3867   ; guarda vueltas sin que Guillermo se mueva
 	ld a,005h		;386a   ; el quinto: Severino
 	ld (03362h),a		;386c   ; guarda a quien pide seguir la logica de la camara
-	xor a			;386f   ; cero
-	ret			;3870   ; vuelve
+	xor a			;386f   ; A a cero y Z
+	ret			;3870   ; sale con A a cero y Z de mira_quieto
 mira_quieto_1:
-	xor a			;3871   ; cero
+	xor a			;3871   ; A a cero, para Z si la tecla A no esta pulsada
 	call tecla		;3872   ; Z si la tecla A no esta pulsada
-	ret nz			;3875   ; si no es, vuelve
+	ret nz			;3875   ; sale de mira_quieto si tecla vuelve con NZ
 	ld a,008h		;3876   ; flecha izquierda
 	call tecla		;3878   ; Z si la tecla A no esta pulsada
-	ret nz			;387b   ; si no es, vuelve
+	ret nz			;387b   ; sale de mira_quieto si tecla vuelve con NZ
 	ld a,001h		;387c   ; flecha derecha
 	jp tecla		;387e   ; Z si la tecla A no esta pulsada
 
@@ -6142,19 +6142,19 @@ DATA_alguien_viene:
 jorge_habla:		; Acarreo si Jorge esta hablando en el final
 	ld a,(02330h)		;3882   ; los objetos de Guillermo
 	and 040h		;3885   ; tiene los guantes?
-	ret z			;3887   ; si es, vuelve
+	ret z			;3887   ; no: sale de jorge_habla
 	ld a,(033d0h)		;3888   ; el estado de Severino
 	cp 00dh		;388b   ; 13: va a hablar
-	scf			;388d   ; acarreo: asi avisa a quien llama
-	ret z			;388e   ; si es, vuelve
+	scf			;388d   ; acarreo: jorge_habla dice que no
+	ret z			;388e   ; Jorge va a hablar
 	cp 00eh		;388f   ; 14: habla
-	scf			;3891   ; acarreo: asi avisa a quien llama
-	ret z			;3892   ; si es, vuelve
+	scf			;3891   ; acarreo: jorge_habla dice que no
+	ret z			;3892   ; Jorge esta hablando
 	cp 00fh		;3893   ; 15: se lo ha creido
-	scf			;3895   ; acarreo: asi avisa a quien llama
-	ret z			;3896   ; si es, vuelve
-	and a			;3897   ; es cero?
-	ret			;3898   ; vuelve
+	scf			;3895   ; acarreo: jorge_habla dice que no
+	ret z			;3896   ; Jorge ya ha hablado
+	and a			;3897   ; sale sin acarreo, y con Z si A es cero
+	ret			;3898   ; sale con Z si A es cero, y sin acarreo de jorge_habla
 elige_a_quien_seguir:		; Si Guillermo se para, la camara se va con quien pida la logica
 	call l_camara		;3899   ; A quien debe seguir la camara, y los logros
 	call jorge_habla		;389c   ; acarreo si Jorge esta hablando en el final
@@ -6165,39 +6165,39 @@ elige_a_quien_seguir:		; Si Guillermo se para, la camara se va con quien pida la
 	inc a			;38a9   ; una vuelta mas quieto
 	ld (03363h),a		;38aa   ; guarda vueltas sin que Guillermo se mueva
 	cp 032h		;38ad   ; 50 vueltas de espera
-	ret c			;38af   ; si no llega, vuelve
+	ret c			;38af   ; todavia no ha esperado bastante
 	dec a			;38b0   ; que no pase de ahi
 	ld (03363h),a		;38b1   ; guarda vueltas sin que Guillermo se mueva
 	ld a,(022e2h)		;38b4   ; hay alguien hablando
-	and a			;38b7   ; es cero?
-	call nz,cambia_de_seguido_1		;38b8   ; sigue en cambia_de_seguido
-	call z,cambia_de_seguido_2		;38bb   ; sigue en cambia_de_seguido
+	and a			;38b7   ; es cero? (hay alguien hablando)
+	call nz,cambia_de_seguido_1		;38b8   ; adelante, a 0x38D2: la musica de los pasos
+	call z,cambia_de_seguido_2		;38bb   ; adelante, a 0x38D5
 	call s_viene		;38be   ; la musica de que alguien viene
 	ld a,(0335fh)		;38c1   ; a quien sigue la camara
 	ld c,a			;38c4   ; el que se sigue
 	ld a,(03362h)		;38c5   ; a quien pide seguir la logica de la camara
 	cp c			;38c8   ; es el mismo?
-	ret z			;38c9   ; si es, vuelve
+	ret z			;38c9   ; si: sale de elige_a_quien_seguir
 cambia_de_seguido:		; Cambia el personaje seguido
 	ld (0335fh),a		;38ca   ; guarda a quien sigue la camara
 	ld (03363h),a		;38cd   ; guarda vueltas sin que Guillermo se mueva
-	and a			;38d0   ; es cero?
-	ret nz			;38d1   ; si no es, vuelve
+	and a			;38d0   ; mira si A es cero
+	ret nz			;38d1   ; si no es Guillermo, sin sonido de pasos
 cambia_de_seguido_1:
 	ld a,(03336h)		;38d2   ; la musica de los pasos
 cambia_de_seguido_2:
 	ld (01b9eh),a		;38d5   ; lo escribe dentro de la instruccion de 0x1B9D
-	ret			;38d8   ; vuelve
+	ret			;38d8   ; fin de cambia_de_seguido
 tecla_de_programador:		; Siempre Z: asi se anularon las teclas de los programadores
-	xor a			;38d9   ; cero
-	ret			;38da   ; vuelve
+	xor a			;38d9   ; A a cero y Z
+	ret			;38da   ; sale con A a cero y Z de tecla_de_programador
 espera_camara:		; Guarda el numero que va detras de la llamada
-	pop hl			;38db   ; lo recupera
-	ld a,(hl)			;38dc   ; lo lee de HL
-	inc hl			;38dd   ; avanza en la tabla
+	pop hl			;38db   ; saca HL, que se guardo antes de llegar aqui
+	ld a,(hl)			;38dc   ; cuantas vueltas esperar
+	inc hl			;38dd   ; HL al byte siguiente, para la proxima
 	ld (03363h),a		;38de   ; guarda vueltas sin que Guillermo se mueva
-	push hl			;38e1   ; lo aparta
-	ret			;38e2   ; vuelve
+	push hl			;38e1   ; la direccion a la que salta el ret
+	ret			;38e2   ; fin de espera_camara
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_5: Resto: elegir a quien seguir, que nadie llama
@@ -6214,13 +6214,13 @@ apunta_seguido:		; La ficha del personaje al que sigue la camara
 	call elige_a_quien_seguir		;38e9   ; si Guillermo se para, la camara se va con quien pida la logica
 	ld hl,03905h		;38ec   ; la tabla de fichas
 	ld a,(0335fh)		;38ef   ; a quien sigue la camara
-	add a,a			;38f2   ; x 2
-	call hl_mas_a		;38f3   ; HL + A
-	ld e,(hl)			;38f6   ; de la tabla, byte bajo
-	inc hl			;38f7   ; avanza en la tabla
-	ld d,(hl)			;38f8   ; de la tabla, byte alto
+	add a,a			;38f2   ; x 2: a quien sigue la camara
+	call hl_mas_a		;38f3   ; HL + A, sin tocar otros registros: las fichas de los seis personajes
+	ld e,(hl)			;38f6   ; E, byte bajo de las fichas de los seis personajes
+	inc hl			;38f7   ; HL al byte siguiente de las fichas de los seis personajes
+	ld d,(hl)			;38f8   ; D, byte alto de las fichas de los seis personajes
 	ld (022c9h),de		;38f9   ; guarda la ficha del personaje al que sigue la camara
-	ret			;38fd   ; vuelve
+	ret			;38fd   ; fin de apunta_seguido
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_6: Resto: las teclas de elegir a quien seguir
@@ -6244,54 +6244,54 @@ gasta_lampara:		; Gasta la lampara en la biblioteca a oscuras
 	ld c,a			;3914   ; lo que ya se ha avisado
 	ld a,(02334h)		;3915   ; los objetos de Adso
 	and 080h		;3918   ; la lleva?
-	ret z			;391a   ; si es, vuelve
+	ret z			;391a   ; no: sale de gasta_lampara
 	ld a,(0335bh)		;391b   ; la lampara esta encendida
-	and a			;391e   ; es cero?
-	ret z			;391f   ; si es, vuelve
+	and a			;391e   ; es cero? (la lampara esta encendida)
+	ret z			;391f   ; sale de gasta_lampara si es cero: la lampara esta encendida
 	ld a,(00b08h)		;3920   ; no 0: a oscuras en la biblioteca
-	and a			;3923   ; es cero?
-	ret z			;3924   ; si es, vuelve
+	and a			;3923   ; es cero? (no 0: a oscuras en la biblioteca)
+	ret z			;3924   ; sale de gasta_lampara si es cero: no 0: a oscuras en la biblioteca
 	ld hl,(03357h)		;3925   ; lo que lleva encendida la lampara
-	inc hl			;3928   ; avanza en la tabla
+	inc hl			;3928   ; HL al byte siguiente de lo que lleva encendida la lampara
 	ld (03357h),hl		;3929   ; guarda lo que lleva encendida la lampara
 	ld a,l			;392c   ; cada 256 vueltas
-	and a			;392d   ; es cero?
-	ret nz			;392e   ; si no es, vuelve
+	and a			;392d   ; es cero? (cada 256 vueltas)
+	ret nz			;392e   ; sale de gasta_lampara si no es cero: cada 256 vueltas
 	ld a,c			;392f   ; solo un aviso cada vez
-	and a			;3930   ; es cero?
-	ret nz			;3931   ; si no es, vuelve
+	and a			;3930   ; es cero? (solo un aviso cada vez)
+	ret nz			;3931   ; sale de gasta_lampara si no es cero: solo un aviso cada vez
 	ld a,h			;3932   ; el tiempo gastado
 	ld c,001h		;3933   ; 1: se agota
 	cp 003h		;3935   ; 3: 768 vueltas
-	ret z			;3937   ; si es, vuelve
+	ret z			;3937   ; sale de gasta_lampara si es igual (3: 768 vueltas)
 	inc c			;3938   ; 2: agotada
 	cp 006h		;3939   ; 6: 1536 vueltas
-	ret z			;393b   ; si es, vuelve
+	ret z			;393b   ; sale de gasta_lampara si es igual (6: 1536 vueltas)
 	ld c,000h		;393c   ; nada que avisar
-	ret			;393e   ; vuelve
+	ret			;393e   ; fin de gasta_lampara
 mira_amanecer:		; Avisa cuando la noche se acaba
 	ld c,000h		;393f   ; nada que avisar
 	ld hl,(022c7h)		;3941   ; tiempo que queda de la hora
-	ld a,h			;3944   ; a cero?
-	or l			;3945   ; a cero?
-	ret z			;3946   ; si es, vuelve
+	ld a,h			;3944   ; HL es cero? (tiempo que queda de la hora)
+	or l			;3945   ; cero si los dos bytes de HL lo son
+	ret z			;3946   ; sale de mira_amanecer si es cero
 	ld a,l			;3947   ; cada 256 vueltas
-	and a			;3948   ; es cero?
-	ret nz			;3949   ; si no es, vuelve
+	and a			;3948   ; es cero? (cada 256 vueltas)
+	ret nz			;3949   ; sale de mira_amanecer si no es cero: cada 256 vueltas
 	ld a,(022c2h)		;394a   ; la hora del dia
-	and a			;394d   ; es cero?
-	ret nz			;394e   ; si no es, vuelve
+	and a			;394d   ; es cero? (la hora del dia)
+	ret nz			;394e   ; sale de mira_amanecer si no es cero: la hora del dia
 	ld a,h			;394f   ; lo que queda de la noche
 	inc c			;3950   ; 1: amanecera pronto
 	cp 002h		;3951   ; quedan 512 vueltas?
-	ret z			;3953   ; si es, vuelve
+	ret z			;3953   ; si: sale de mira_amanecer
 	dec c			;3954   ; nada
-	and a			;3955   ; es cero?
-	ret nz			;3956   ; si no es, vuelve
+	and a			;3955   ; es cero? (lo que queda de la noche)
+	ret nz			;3956   ; sale de mira_amanecer si no es cero: nada
 	inc a			;3957   ; cero: que pase la hora
 	ld (0336ah),a		;3958   ; guarda 1: que pase la hora
-	ret			;395b   ; vuelve
-apaga_y_huye:		; Jorge apaga la lampara y se va con el libro
+	ret			;395b   ; fin de mira_amanecer
+apaga_y_huye:		; Todo a oscuras: Jorge le quita el libro a Guillermo y se va
 	ld a,001h		;395c   ; 1: sin luz
 	ld (00b08h),a		;395e   ; guarda no 0: a oscuras en la biblioteca
 	call pantalla_negra		;3961   ; llena de negro la zona de juego
@@ -6314,21 +6314,21 @@ DATA_sin_libro:
 ; ======================================================================
 
 
-	ret			;397c   ; vuelve
+	ret			;397c   ; fin de apaga_y_huye
 
 ; ----------------------------------------------------------------------
 ; =====  El final  =====
 ; ----------------------------------------------------------------------
 cuanto_has_resuelto:		; El tanto por ciento de la aventura
 	ld a,(03377h)		;397d   ; 0: la partida acaba bien
-	and a			;3980   ; es cero?
+	and a			;3980   ; es cero? (0: la partida acaba bien)
 	jp z,todo_resuelto		;3981   ; si: el cien por cien
 	ld a,(022c1h)		;3984   ; el dia
 	dec a			;3987   ; desde cero
 	ld b,a			;3988   ; en B
-	add a,a			;3989   ; x 2
+	add a,a			;3989   ; x 2: desde cero
 	ld c,a			;398a   ; x 2, en C
-	add a,a			;398b   ; x 2
+	add a,a			;398b   ; x 2: desde cero
 	add a,b			;398c   ; x 4 y uno mas
 	add a,c			;398d   ; x 7: siete horas por dia
 	ld c,a			;398e   ; en C
@@ -6337,22 +6337,22 @@ cuanto_has_resuelto:		; El tanto por ciento de la aventura
 	ld hl,(022ffh)		;3993   ; los logros de la partida
 	ld b,010h		;3996   ; 16 vueltas
 cuanto_has_resuelto_1:
-	add hl,hl			;3998   ; x 2
-	jr nc,cuanto_has_resuelto_2		;3999   ; no: sigue en cuanto_has_resuelto
+	add hl,hl			;3998   ; el logro siguiente, al acarreo
+	jr nc,cuanto_has_resuelto_2		;3999   ; no: adelante, a 0x399D: por debajo de 5 no cuenta
 	add a,004h		;399b   ; cuatro puntos por logro
 cuanto_has_resuelto_2:
-	djnz cuanto_has_resuelto_1		;399d   ; y asi hasta acabar
+	djnz cuanto_has_resuelto_1		;399d   ; repite desde 0x3998, 16 vueltas: el logro siguiente, al acarreo
 	cp 005h		;399f   ; por debajo de 5 no cuenta
-	jr nc,cuanto_has_resuelto_3		;39a1   ; no: sigue en cuanto_has_resuelto
-	xor a			;39a3   ; cero
+	jr nc,cuanto_has_resuelto_3		;39a1   ; no: adelante, a 0x39A4: las decenas
+	xor a			;39a3   ; cero: por debajo de 5 no puntua
 cuanto_has_resuelto_3:
 	ld bc,00000h		;39a4   ; las decenas
 cuanto_has_resuelto_4:
 	ld b,a			;39a7   ; las unidades
 	sub 00ah		;39a8   ; menos diez
-	jr c,cuanto_has_resuelto_5		;39aa   ; si: sigue en cuanto_has_resuelto
+	jr c,cuanto_has_resuelto_5		;39aa   ; si: adelante, a 0x39AF: sin centena
 	inc c			;39ac   ; una decena mas
-	jr cuanto_has_resuelto_4		;39ad   ; sigue en cuanto_has_resuelto
+	jr cuanto_has_resuelto_4		;39ad   ; atras, a 0x39A7: las unidades
 cuanto_has_resuelto_5:
 	ld a,020h		;39af   ; sin centena
 cuanto_has_resuelto_6:
@@ -6376,7 +6376,7 @@ DATA_texto_resultado:
 todo_resuelto:		; El cien por cien
 	ld a,031h		;39c5   ; un 1: cien por cien
 	ld bc,00000h		;39c7   ; y dos ceros
-	jr $-25		;39ca   ; sigue en cuanto_has_resuelto
+	jr $-25		;39ca   ; atras, a 0x39B1: los numeros, en letras
 apunta_logros:		; Apunta lo que lleva encima, y mira el libro envenenado
 	ld a,(02330h)		;39cc   ; los objetos de Guillermo
 	ld c,a			;39cf   ; en C
@@ -6391,15 +6391,15 @@ apunta_logros:		; Apunta lo que lleva encima, y mira el libro envenenado
 	ld (022ffh),a		;39de   ; guarda los logros de la partida
 	ld a,c			;39e1   ; otra vez
 	and 080h		;39e2   ; lleva el libro?
-	ret z			;39e4   ; si es, vuelve
+	ret z			;39e4   ; no: sale de apunta_logros
 	bit 6,c		;39e5   ; lleva los guantes?
-	ret nz			;39e7   ; si no es, vuelve
+	ret nz			;39e7   ; si: sale de apunta_logros
 	ld a,(03355h)		;39e8   ; lo que lleva el libro envenenando a Guillermo
 	inc a			;39eb   ; una vuelta mas envenenandose
 	ld (03355h),a		;39ec   ; guarda lo que lleva el libro envenenando a Guillermo
-	ret nz			;39ef   ; si no es, vuelve
+	ret nz			;39ef   ; sale de apunta_logros si no es cero: una vuelta mas envenenandose
 	ld a,(0235ah)		;39f0   ; la linea del dibujo de Guillermo
-	srl a		;39f3   ; entre 2
+	srl a		;39f3   ; entre 2: la linea del dibujo de Guillermo
 	ld (01dech),a		;39f5   ; lo escribe dentro de la instruccion de 0x1DEB
 	ld a,0feh		;39f8   ; 0xFE: sube, no baja
 	ld (01e0eh),a		;39fa   ; lo escribe dentro de la instruccion de 0x1E0D
@@ -6418,16 +6418,16 @@ DATA_frase_22b:
 ; ======================================================================
 
 
-	ret			;3a06   ; vuelve
+	ret			;3a06   ; fin de apunta_logros
 fin_de_partida:		; La partida se ha acabado: pantalla negra y resultado
 	ld a,(03367h)		;3a07   ; no 0: la partida se ha acabado
-	and a			;3a0a   ; es cero?
-	ret z			;3a0b   ; si es, vuelve
+	and a			;3a0a   ; es cero? (no 0: la partida se ha acabado)
+	ret z			;3a0b   ; sale de fin_de_partida si es cero: no 0: la partida se ha acabado
 	ld a,080h		;3a0c   ; 0x80: la camara, con nadie
 	ld (0335fh),a		;3a0e   ; guarda a quien sigue la camara
 	ld a,(022e2h)		;3a11   ; hay alguien hablando
-	and a			;3a14   ; es cero?
-	ret nz			;3a15   ; si no es, vuelve
+	and a			;3a14   ; es cero? (hay alguien hablando)
+	ret nz			;3a15   ; sale de fin_de_partida si no es cero: hay alguien hablando
 	call color_de_dia		;3a16   ; el color de la pantalla de dia
 	call pantalla_negra		;3a19   ; llena de negro la zona de juego
 	call cuanto_has_resuelto		;3a1c   ; el tanto por ciento de la aventura
@@ -6501,7 +6501,7 @@ espera_otra:		; Espera el espacio y vuelve a empezar
 	ld a,02fh		;3a9c   ; el espacio
 	call tecla		;3a9e   ; Z si la tecla A no esta pulsada
 	jr z,espera_otra		;3aa1   ; si: espera el espacio y vuelve a empezar
-	pop hl			;3aa3   ; lo recupera
+	pop hl			;3aa3   ; saca HL, que se guardo antes de llegar aqui
 	jp espera_empezar		;3aa4   ; espera el espacio y pone la partida a cero
 final_bueno:		; El final de verdad: lee el pergamino de la cinta
 	call escribe_texto		;3aa7   ; escribe el texto que va detras de la llamada, hasta 0xFF
@@ -6522,7 +6522,7 @@ DATA_t_casete:
 alarga_la_hora:		; La hora no se acaba mientras tanto
 	ld hl,00000h		;3ac7   ; cero: no hay cuenta
 	ld (022c7h),hl		;3aca   ; guarda tiempo que queda de la hora
-	ret			;3acd   ; vuelve
+	ret			;3acd   ; fin de alarga_la_hora
 
 ; ----------------------------------------------------------------------
 ; DATOS malaquias_sube: Si Malaquias tiene que subir, y su cuenta
@@ -6539,21 +6539,21 @@ muere_malaquias:		; Malaquias se eleva y desaparece
 	ld a,(03acfh)		;3ad0   ; cuenta de la muerte de Malaquias
 	and 00fh		;3ad3   ; cada 16 vueltas
 	ld (03acfh),a		;3ad5   ; guarda cuenta de la muerte de Malaquias
-	ret nz			;3ad8   ; si no es, vuelve
+	ret nz			;3ad8   ; solo una de cada 16 vueltas
 	ld a,001h		;3ad9   ; que suba
 	ld (03aceh),a		;3adb   ; guarda 1: Malaquias tiene que subir
 	ld a,(02599h)		;3ade   ; altura de Malaquias
 	inc a			;3ae1   ; un poco mas arriba
 	ld (02599h),a		;3ae2   ; guarda altura de Malaquias
 	cp 014h		;3ae5   ; a esa altura ya no se le ve
-	ret c			;3ae7   ; si no llega, vuelve
-	xor a			;3ae8   ; cero
+	ret c			;3ae7   ; sale de muere_malaquias si es menor (a esa altura ya no se le ve)
+	xor a			;3ae8   ; A a cero, para X de Malaquias
 	ld (02597h),a		;3ae9   ; guarda X de Malaquias
 	ld a,002h		;3aec   ; 2: muerto
 	ld (03372h),a		;3aee   ; guarda 1: Malaquias se esta muriendo; 2, muerto
-	xor a			;3af1   ; cero
+	xor a			;3af1   ; A a cero, para a donde ha llegado Malaquias
 	ld (03378h),a		;3af2   ; guarda a donde ha llegado Malaquias
-	ret			;3af5   ; vuelve
+	ret			;3af5   ; fin de muere_malaquias
 
 ; ----------------------------------------------------------------------
 ; =====  Guillermo, en su sitio  =====
@@ -6561,21 +6561,21 @@ muere_malaquias:		; Malaquias se eleva y desaparece
 sitio_en_la_iglesia:		; Mira si Guillermo esta en su sitio de la iglesia
 	ld de,04b84h		;3af6   ; Y 0x4B y X 0x84: su sitio
 	call mira_su_sitio		;3af9   ; 0, no esta
-	and a			;3afc   ; es cero?
-	ret nz			;3afd   ; si no es, vuelve
+	and a			;3afc   ; es cero? (0, no esta)
+	ret nz			;3afd   ; sale de sitio_en_la_iglesia si no es cero: 0, no esta
 	ld de,03080h		;3afe   ; si no, la pantalla de al lado
 	jr mira_su_sitio		;3b01   ; 0, no esta
 sitio_en_el_refectorio:		; Mira si Guillermo esta en su sitio del refectorio
 	ld de,03938h		;3b03   ; Y 0x39 y X 0x38: su sitio
 	call mira_su_sitio		;3b06   ; 0, no esta
-	and a			;3b09   ; es cero?
-	ret nz			;3b0a   ; si no es, vuelve
+	and a			;3b09   ; es cero? (0, no esta)
+	ret nz			;3b0a   ; sale de sitio_en_el_refectorio si no es cero: 0, no esta
 	ld de,03020h		;3b0b   ; si no, la pantalla de al lado
 mira_su_sitio:		; 0, no esta; 1, bien puesto; 2, cerca pero mal
 	ld c,000h		;3b0e   ; 0: no ha venido
 	ld a,(0257bh)		;3b10   ; altura de Guillermo
 	cp 00bh		;3b13   ; 0x0B: arriba seguro que no esta
-	jr nc,mira_su_sitio_1		;3b15   ; no: sigue en mira_su_sitio
+	jr nc,mira_su_sitio_1		;3b15   ; no: adelante, a 0x3B32: el resultado
 	ld a,(02579h)		;3b17   ; X de Guillermo
 	xor e			;3b1a   ; que cambia en X
 	ld e,a			;3b1b   ; se guarda
@@ -6583,34 +6583,34 @@ mira_su_sitio:		; 0, no esta; 1, bien puesto; 2, cerca pero mal
 	xor d			;3b1f   ; que cambia en Y
 	or e			;3b20   ; o en los dos
 	cp 010h		;3b21   ; 16: otra pantalla
-	jr nc,mira_su_sitio_1		;3b23   ; no: sigue en mira_su_sitio
+	jr nc,mira_su_sitio_1		;3b23   ; no: adelante, a 0x3B32: el resultado
 	ld c,002h		;3b25   ; 2: ha venido, pero no esta en su sitio
-	and a			;3b27   ; es cero?
-	jr nz,mira_su_sitio_1		;3b28   ; no: sigue en mira_su_sitio
+	and a			;3b27   ; es cero? (o en los dos)
+	jr nz,mira_su_sitio_1		;3b28   ; no: adelante, a 0x3B32: el resultado
 	ld a,(02578h)		;3b2a   ; hacia donde mira Guillermo
 	cp 001h		;3b2d   ; mira hacia el altar?
-	jr nz,mira_su_sitio_1		;3b2f   ; no: sigue en mira_su_sitio
+	jr nz,mira_su_sitio_1		;3b2f   ; no: adelante, a 0x3B32: el resultado
 	dec c			;3b31   ; 1: esta bien puesto
 mira_su_sitio_1:
 	ld a,c			;3b32   ; el resultado
 	ld (0336bh),a		;3b33   ; guarda Guillermo en su sitio: 0, no esta; 1, bien; 2, mal colocado
-	ret			;3b36   ; vuelve
+	ret			;3b36   ; fin de mira_su_sitio
 mira_pergamino:		; Mira si el pergamino sigue en el scriptorium
 	ld a,(03375h)		;3b37   ; la visita guiada
 	and 001h		;3b3a   ; el bit 0: ya se ha avisado
-	ret nz			;3b3c   ; si no es, vuelve
+	ret nz			;3b3c   ; sale de mira_pergamino si no es cero: el bit 0: ya se ha avisado
 	ld a,(02330h)		;3b3d   ; los objetos de Guillermo
 	and 010h		;3b40   ; el pergamino
 	cp 010h		;3b42   ; lo lleva Guillermo?
-	ret z			;3b44   ; si es, vuelve
+	ret z			;3b44   ; si: sale de mira_pergamino
 	ld a,(02558h)		;3b45   ; el pergamino
 	bit 7,a		;3b48   ; lo lleva alguien?
-	ret nz			;3b4a   ; si no es, vuelve
+	ret nz			;3b4a   ; si: sale de mira_pergamino
 	ld a,(0255ch)		;3b4b   ; altura del pergamino
 	call planta		;3b4e   ; en B, la altura a la que empieza su planta
 	ld a,b			;3b51   ; sigue arriba?
-	and a			;3b52   ; es cero?
-	ret			;3b53   ; vuelve
+	and a			;3b52   ; sale sin acarreo, y con Z si A es cero
+	ret			;3b53   ; sale con Z si A es cero, y sin acarreo de mira_pergamino
 
 ; ----------------------------------------------------------------------
 ; DATOS ordenes_de_andar: Las ordenes de andar y girar, en bits, y cuantos son
@@ -6647,7 +6647,7 @@ busca_por_casilla:		; Busca hasta una casilla, si se puede entrar en ella
 	ld a,0c9h		;3b99   ; un ret: solo probar
 	ld (prueba_sola),a		;3b9b   ; lo escribe dentro de la instruccion de 0x3CA3
 	call altura_posible		;3b9e   ; un escalon como mucho, y sitio para las cuatro casillas del cuerpo
-	xor a			;3ba1   ; cero
+	xor a			;3ba1   ; cero, que es un nop: a buscar de verdad
 	ld (prueba_sola),a		;3ba2   ; lo escribe dentro de la instruccion de 0x3CA3
 	bit 7,(ix+000h)		;3ba5   ; mira el bit 7: la celda del suelo
 	jp z,acaba_busqueda		;3ba9   ; si: deja la pila como estaba y vuelve
@@ -6659,34 +6659,34 @@ busca_en_rejilla:		; Marca los bordes y va llenando hacia fuera
 	ld e,l			;3bba   ; la primera fila
 	ld d,h			;3bbb   ; en DE
 	add hl,bc			;3bbc   ; la ultima
-	ex de,hl			;3bbd   ; cambia DE por HL
+	ex de,hl			;3bbd   ; HL pasa a DE: la rejilla de alturas en uso, de 24 x 24
 	ld ix,(022cbh)		;3bbe   ; la rejilla de alturas en uso, de 24 x 24
 	ld b,018h		;3bc2   ; 24 vueltas
 busca_en_rejilla_1:
 	set 7,(hl)		;3bc4   ; 0x80: el borde de abajo, ya visto
 	set 7,(ix+000h)		;3bc6   ; pone el bit 7: la celda del suelo
 	set 7,(ix+017h)		;3bca   ; pone el bit 7: la celda de enfrente en Y
-	ld a,(de)			;3bce   ; lo lee de DE
+	ld a,(de)			;3bce   ; la primera fila
 	or 080h		;3bcf   ; 0x80: y el de arriba
-	ld (de),a			;3bd1   ; lo escribe en DE
+	ld (de),a			;3bd1   ; la primera fila, ya vista
 	ld a,b			;3bd2   ; el contador
 	ld bc,00018h		;3bd3   ; 24: una fila mas abajo
-	add ix,bc		;3bd6   ; la ficha siguiente
+	add ix,bc		;3bd6   ; IX, 24 mas: a lo que sigue
 	ld b,a			;3bd8   ; de vuelta al contador
-	inc de			;3bd9   ; avanza el destino
-	inc hl			;3bda   ; avanza en la tabla
-	djnz busca_en_rejilla_1		;3bdb   ; y asi hasta acabar
+	inc de			;3bd9   ; DE al byte siguiente, para la proxima
+	inc hl			;3bda   ; HL al byte siguiente, para la proxima
+	djnz busca_en_rejilla_1		;3bdb   ; repite desde 0x3BC4, 24 vueltas: 0x80: el borde de abajo, ya visto
 	ld (022f1h),sp		;3bdd   ; guarda la pila de verdad, mientras se usa como lista
 	ld sp,0ccfeh		;3be1   ; la pila es la cola de casillas
 	ld a,001h		;3be4   ; un paso
 	ld (03b63h),a		;3be6   ; guarda pasos del camino
 	ld de,(022f3h)		;3be9   ; la casilla de destino
-	push de			;3bed   ; lo aparta
-	ex de,hl			;3bee   ; cambia DE por HL
+	push de			;3bed   ; guarda DE: se saca mas adelante, en otra parte
+	ex de,hl			;3bee   ; HL pasa a DE: la casilla de destino
 	call celda_de_hl		;3bef   ; en IX, la celda de la columna L y la fila H
 	set 7,(ix+000h)		;3bf2   ; pone el bit 7: la celda del suelo
 	ld hl,0ffffh		;3bf6   ; 0xFFFF: separa una vuelta de otra
-	push hl			;3bf9   ; lo aparta
+	push hl			;3bf9   ; guarda HL: se saca mas adelante, en otra parte
 	ld hl,0ccfeh		;3bfa   ; el principio de la cola
 casilla_de_la_cola:		; Saca una casilla de la cola y mira sus cuatro vecinas
 	dec hl			;3bfd   ; la siguiente
@@ -6696,47 +6696,47 @@ casilla_de_la_cola:		; Saca una casilla de la cola y mira sus cuatro vecinas
 	ld a,e			;3c01   ; la columna
 	and 080h		;3c02   ; 0x80: es el separador
 	jr z,cuatro_vecinas		;3c04   ; si: las cuatro casillas de alrededor
-	xor a			;3c06   ; cero
+	xor a			;3c06   ; cero, para restar sin acarreo
 	ld b,h			;3c07   ; el sitio
 	ld c,l			;3c08   ; en BC
 	sbc hl,sp		;3c09   ; se ha acabado la cola?
 	ld l,c			;3c0b   ; como estaba
 	ld h,b			;3c0c   ; como estaba
 	jp z,acaba_busqueda		;3c0d   ; si: deja la pila como estaba y vuelve
-	push de			;3c10   ; lo aparta
+	push de			;3c10   ; guarda DE: se saca mas adelante, en otra parte
 	ld a,(03b63h)		;3c11   ; pasos del camino
 	inc a			;3c14   ; un paso mas
 	ld (03b63h),a		;3c15   ; guarda pasos del camino
 	jr casilla_de_la_cola		;3c18   ; saca una casilla de la cola y mira sus cuatro vecinas
 cuatro_vecinas:		; Las cuatro casillas de alrededor
-	push hl			;3c1a   ; lo aparta
-	push de			;3c1b   ; lo aparta
-	ex de,hl			;3c1c   ; cambia DE por HL
+	push hl			;3c1a   ; guarda HL mientras llama a celda_de_hl
+	push de			;3c1b   ; guarda DE mientras llama a celda_de_hl
+	ex de,hl			;3c1c   ; HL pasa a DE, y al reves
 	call celda_de_hl		;3c1d   ; en IX, la celda de la columna L y la fila H
-	pop de			;3c20   ; lo recupera
-	pop hl			;3c21   ; lo recupera
+	pop de			;3c20   ; DE otra vez: la celda del suelo
+	pop hl			;3c21   ; HL otra vez: la celda del suelo
 	ld a,(ix+000h)		;3c22   ; la celda del suelo
 	and 00fh		;3c25   ; solo la altura
 	ld (03c66h),a		;3c27   ; lo escribe dentro de la instruccion de 0x3C65
 	ld a,002h		;3c2a   ; 2: viene de ese lado
-	inc ix		;3c2c   ; el siguiente
+	inc ix		;3c2c   ; IX al byte siguiente
 	inc e			;3c2e   ; la de la derecha
 	call casilla_libre		;3c2f   ; mira si se puede entrar en la casilla
 	ld a,003h		;3c32   ; 3: del otro
 	ld bc,0ffe7h		;3c34   ; una fila arriba y una a la izquierda
-	add ix,bc		;3c37   ; la ficha siguiente
+	add ix,bc		;3c37   ; IX, 25 menos: a lo que sigue
 	dec e			;3c39   ; una columna atras
 	dec d			;3c3a   ; y una fila arriba
 	call casilla_libre		;3c3b   ; mira si se puede entrar en la casilla
 	ld a,000h		;3c3e   ; 0: del tercero
 	ld bc,00017h		;3c40   ; una fila abajo, menos una
-	add ix,bc		;3c43   ; la ficha siguiente
+	add ix,bc		;3c43   ; IX, 23 mas: a lo que sigue
 	inc d			;3c45   ; la fila de antes
 	dec e			;3c46   ; la columna de la izquierda
 	call casilla_libre		;3c47   ; mira si se puede entrar en la casilla
 	ld a,001h		;3c4a   ; 1: del cuarto
 	ld bc,00019h		;3c4c   ; una fila abajo y una a la derecha
-	add ix,bc		;3c4f   ; la ficha siguiente
+	add ix,bc		;3c4f   ; IX, 25 mas: a lo que sigue
 	inc d			;3c51   ; la fila de abajo
 	inc e			;3c52   ; la columna de antes
 	call casilla_libre		;3c53   ; mira si se puede entrar en la casilla
@@ -6745,34 +6745,34 @@ casilla_libre:		; Mira si se puede entrar en la casilla
 	ld c,(ix+000h)		;3c58   ; la celda del suelo
 	ld (03b62h),a		;3c5b   ; guarda de que lado ha llegado la busqueda
 	bit 7,c		;3c5e   ; 0x80: ya vista
-	ret nz			;3c60   ; si no es, vuelve
+	ret nz			;3c60   ; ya se habia mirado
 altura_posible:		; Un escalon como mucho, y sitio para las cuatro casillas del cuerpo
 	ld a,c			;3c61   ; la altura
 	and 03fh		;3c62   ; sin las marcas
 	ld c,a			;3c64   ; en C
-	ld a,000h		;3c65   ; el numero lo pone el programa sobre la marcha
+	ld a,000h		;3c65   ; el numero se escribe aqui desde 0x3B8E y 0x3C27 y 0x3CEA: solo la altura
 	sub c			;3c67   ; la diferencia
 	inc a			;3c68   ; mas uno
 	cp 003h		;3c69   ; 0, 1 o 2: un escalon como mucho
-	ret nc			;3c6b   ; si pasa, vuelve
+	ret nc			;3c6b   ; sale de altura_posible si es mayor o igual (0, 1 o 2: un escalon como mucho)
 	ld a,(ix-001h)		;3c6c   ; la celda de al lado en X
 	and 03fh		;3c6f   ; la altura de al lado
 	sub c			;3c71   ; menos la suya
 	jr z,en_escalera		;3c72   ; si: lo mismo, con la escalera en la otra direccion
 	inc a			;3c74   ; mas uno
 	cp 003h		;3c75   ; un escalon como mucho
-	ret nc			;3c77   ; si pasa, vuelve
+	ret nc			;3c77   ; sale de altura_posible si es mayor o igual (un escalon como mucho)
 	ld b,a			;3c78   ; en B
 	ld a,(ix-018h)		;3c79   ; la celda de al lado en Y
 	and 03fh		;3c7c   ; la de la otra
 	sub c			;3c7e   ; menos la suya
-	ret nz			;3c7f   ; si no es, vuelve
+	ret nz			;3c7f   ; no estan al mismo nivel: no cabe
 	ld a,(ix-019h)		;3c80   ; la celda en diagonal
 	and 03fh		;3c83   ; la de la diagonal
 	sub c			;3c85   ; menos la suya
 	inc a			;3c86   ; mas uno
 	cp b			;3c87   ; las dos igual: es una escalera recta
-	ret nz			;3c88   ; si no es, vuelve
+	ret nz			;3c88   ; sale de altura_posible si no es igual (las dos igual: es una escalera recta)
 	jr marca_y_encola		;3c89   ; la marca, y la mete en la cola
 en_escalera:		; Lo mismo, con la escalera en la otra direccion
 	ld a,(ix-018h)		;3c8b   ; la celda de al lado en Y
@@ -6780,14 +6780,14 @@ en_escalera:		; Lo mismo, con la escalera en la otra direccion
 	sub c			;3c90   ; menos la suya
 	inc a			;3c91   ; mas uno
 	cp 003h		;3c92   ; un escalon como mucho
-	ret nc			;3c94   ; si pasa, vuelve
+	ret nc			;3c94   ; sale de en_escalera si es mayor o igual (un escalon como mucho)
 	ld b,a			;3c95   ; en B
 	ld a,(ix-019h)		;3c96   ; la celda en diagonal
 	and 03fh		;3c99   ; la de la diagonal
 	sub c			;3c9b   ; menos la suya
 	inc a			;3c9c   ; mas uno
 	cp b			;3c9d   ; las dos igual?
-	ret nz			;3c9e   ; si no es, vuelve
+	ret nz			;3c9e   ; no: sale de en_escalera
 marca_y_encola:		; La marca, y la mete en la cola
 	set 7,(ix+000h)		;3c9f   ; pone el bit 7: la celda del suelo
 prueba_sola:		; Aqui un ret deja solo la comprobacion
@@ -6797,19 +6797,19 @@ prueba_sola:		; Aqui un ret deja solo la comprobacion
 	ld a,(03b62h)		;3cac   ; de que lado ha llegado la busqueda
 	jr nz,ha_llegado		;3caf   ; no: ha llegado a la meta
 	set 7,(ix+000h)		;3cb1   ; pone el bit 7: la celda del suelo
-	pop bc			;3cb5   ; lo recupera
-	push de			;3cb6   ; lo aparta
-	push bc			;3cb7   ; lo aparta
-	ret			;3cb8   ; vuelve
+	pop bc			;3cb5   ; saca BC, que se guardo antes de llegar aqui
+	push de			;3cb6   ; guarda DE: se saca mas adelante, en otra parte
+	push bc			;3cb7   ; guarda BC: se saca mas adelante, en otra parte
+	ret			;3cb8   ; fin de prueba_sola
 ha_llegado:		; Ha llegado a la meta
-	pop bc			;3cb9   ; lo recupera
+	pop bc			;3cb9   ; saca BC, que se guardo antes de llegar aqui
 	ld (03b62h),a		;3cba   ; guarda de que lado ha llegado la busqueda
 	ld a,0ffh		;3cbd   ; 0xFF: hay camino
 acaba_busqueda:		; Deja la pila como estaba y vuelve
 	ld (022f7h),a		;3cbf   ; guarda como ha acabado la busqueda del camino
 	ld sp,(022f1h)		;3cc2   ; la pila de verdad, mientras se usa como lista
-	ei			;3cc6   ; con interrupciones
-	ret			;3cc7   ; vuelve
+	ei			;3cc6   ; vuelven las interrupciones, y con ellas la musica
+	ret			;3cc7   ; fin de acaba_busqueda
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_7: Resto
@@ -6838,70 +6838,70 @@ prepara_apartar:		; Quita a Adso del suelo para mirar alrededor
 	ld a,(ix+000h)		;3ce5   ; la celda del suelo
 	and 00fh		;3ce8   ; solo la altura
 	ld (03c66h),a		;3cea   ; lo escribe dentro de la instruccion de 0x3C65
-	ret			;3ced   ; vuelve
+	ret			;3ced   ; fin de prepara_apartar
 aparta_de_guillermo:		; Adso se aparta hacia el lado contrario
 	call prepara_apartar		;3cee   ; quita a Adso del suelo para mirar alrededor
 	ld de,(02579h)		;3cf1   ; X de Guillermo
-	ld c,000h		;3cf5   ; cero
+	ld c,000h		;3cf5   ; C a cero: aun no se sabe en que caso esta
 	ld a,(02588h)		;3cf7   ; X de Adso
 	sub e			;3cfa   ; la distancia en X
-	jr nc,aparta_de_guillermo_1		;3cfb   ; no: sigue en aparta_de_guillermo
+	jr nc,aparta_de_guillermo_1		;3cfb   ; no: adelante, a 0x3D01: en E
 	neg		;3cfd   ; positiva
 	set 2,c		;3cff   ; se marca el signo
 aparta_de_guillermo_1:
 	ld e,a			;3d01   ; en E
 	ld a,(02589h)		;3d02   ; Y de Adso
 	sub d			;3d05   ; la distancia en Y
-	jr nc,aparta_de_guillermo_2		;3d06   ; no: sigue en aparta_de_guillermo
+	jr nc,aparta_de_guillermo_2		;3d06   ; no: adelante, a 0x3D0C: cual es mayor
 	neg		;3d08   ; positiva
 	set 1,c		;3d0a   ; se marca el signo
 aparta_de_guillermo_2:
 	cp e			;3d0c   ; cual es mayor?
-	jr nc,aparta_de_guillermo_3		;3d0d   ; no: sigue en aparta_de_guillermo
+	jr nc,aparta_de_guillermo_3		;3d0d   ; no: adelante, a 0x3D10: cual de los ocho casos
 	inc c			;3d0f   ; se marca
 aparta_de_guillermo_3:
 	ld a,c			;3d10   ; cual de los ocho casos
 prueba_tres_lados:		; Prueba tres lados, por orden
-	add a,a			;3d11   ; x 4
-	add a,a			;3d12   ; x 4
+	add a,a			;3d11   ; x 4: cuatro bytes por caso
+	add a,a			;3d12   ; x 4: cuatro bytes por caso
 	ld hl,03d69h		;3d13   ; los lados, por orden, en cada caso
-	call hl_mas_a		;3d16   ; HL + A
-	ex de,hl			;3d19   ; cambia DE por HL
+	call hl_mas_a		;3d16   ; HL + A, sin tocar otros registros: los tres lados que prueba Adso en cada uno
+	ex de,hl			;3d19   ; HL pasa a DE: los tres lados que prueba Adso en cada uno
 	ld b,003h		;3d1a   ; 3 vueltas
 prueba_tres_lados_1:
-	ld a,(de)			;3d1c   ; lo lee de DE
+	ld a,(de)			;3d1c   ; lee el byte que toca: el lado
 	ld c,a			;3d1d   ; el lado
-	push bc			;3d1e   ; lo aparta
-	push ix		;3d1f   ; lo aparta
-	push de			;3d21   ; lo aparta
+	push bc			;3d1e   ; guarda BC mientras llama a hl_mas_a y altura_posible
+	push ix		;3d1f   ; guarda IX mientras llama a hl_mas_a y altura_posible
+	push de			;3d21   ; guarda DE mientras llama a hl_mas_a y altura_posible
 	ld hl,03d61h		;3d22   ; como llegar a la casilla de ese lado
-	add a,a			;3d25   ; x 2
-	call hl_mas_a		;3d26   ; HL + A
-	ld c,(hl)			;3d29   ; de la tabla, byte bajo
-	inc hl			;3d2a   ; avanza en la tabla
-	ld b,(hl)			;3d2b   ; de la tabla, byte alto
-	add ix,bc		;3d2c   ; la ficha siguiente
+	add a,a			;3d25   ; x 2: lo que se suma ocupa dos bytes
+	call hl_mas_a		;3d26   ; HL + A, sin tocar otros registros: lo que hay que sumar para ir a cada lado
+	ld c,(hl)			;3d29   ; C, byte bajo de lo que hay que sumar para ir a cada lado
+	inc hl			;3d2a   ; HL al byte siguiente de lo que hay que sumar para ir a cada lado
+	ld b,(hl)			;3d2b   ; B, byte alto de lo que hay que sumar para ir a cada lado
+	add ix,bc		;3d2c   ; IX + BC
 	res 7,(ix+000h)		;3d2e   ; quita el bit 7: la celda del suelo
 	ld c,(ix+000h)		;3d32   ; la celda del suelo
 	call altura_posible		;3d35   ; un escalon como mucho, y sitio para las cuatro casillas del cuerpo
 	bit 7,(ix+000h)		;3d38   ; mira el bit 7: la celda del suelo
 	jr nz,lado_libre		;3d3c   ; no: hay sitio
-	pop de			;3d3e   ; lo recupera
-	pop ix		;3d3f   ; lo recupera
-	pop bc			;3d41   ; lo recupera
-	inc de			;3d42   ; avanza el destino
-	djnz prueba_tres_lados_1		;3d43   ; y asi hasta acabar
+	pop de			;3d3e   ; DE otra vez, como en 0x3D21
+	pop ix		;3d3f   ; IX otra vez: cero
+	pop bc			;3d41   ; BC otra vez: cero
+	inc de			;3d42   ; DE al byte siguiente, para la proxima
+	djnz prueba_tres_lados_1		;3d43   ; repite desde 0x3D1C, 3 vueltas: el lado
 vuelve_al_suelo:		; Vuelve a poner a Adso en el suelo
-	xor a			;3d45   ; cero
+	xor a			;3d45   ; cero, que es un nop: la busqueda, como estaba
 	ld (03ca3h),a		;3d46   ; lo escribe dentro de la instruccion de 0x3CA3
 	ld c,(iy+00eh)		;3d49   ; la marca que deja en el suelo
 	call pon_en_el_suelo		;3d4c   ; escribe C en las cuatro casillas que ocupa
-	ret			;3d4f   ; vuelve
+	ret			;3d4f   ; fin de vuelve_al_suelo
 lado_libre:		; Hay sitio: anda hacia ahi
 	res 7,(ix+000h)		;3d50   ; quita el bit 7: la celda del suelo
-	pop de			;3d54   ; lo recupera
-	pop ix		;3d55   ; lo recupera
-	pop bc			;3d57   ; lo recupera
+	pop de			;3d54   ; saca DE, que se guardo antes de llegar aqui
+	pop ix		;3d55   ; saca IX, que se guardo antes de llegar aqui
+	pop bc			;3d57   ; saca BC, que se guardo antes de llegar aqui
 	call gira_sin_andar		;3d58   ; pasa el camino a ordenes, pero solo un paso
 	call vuelve_al_suelo		;3d5b   ; vuelve a poner a Adso en el suelo
 	jp adso		;3d5e   ; decide y mueve a Adso
@@ -6932,7 +6932,7 @@ gira_sin_andar:		; Pasa el camino a ordenes, pero solo un paso
 	call saca_ordenes		;3d8f   ; saca las ordenes del camino sin mover de verdad al personaje
 	ld hl,recorre_al_reves		;3d92   ; la rutina: sigue la cola hacia atras para sacar el camino
 	ld (03f4bh),hl		;3d95   ; lo escribe dentro de la instruccion de 0x3F4A
-	ret			;3d98   ; vuelve
+	ret			;3d98   ; fin de gira_sin_andar
 un_paso:		; Un solo paso del camino
 	ld a,(iy+001h)		;3d99   ; hacia donde mira
 	ld (iy+001h),c		;3d9c   ; hacia donde mira
@@ -6940,69 +6940,69 @@ un_paso:		; Un solo paso del camino
 	call nz,orden_de_girar		;3da0   ; la orden de girar hacia la derecha o la izquierda
 	call mira_delante		;3da3   ; las 16 alturas de delante, menos la suya
 	call orden_de_andar		;3da6   ; la orden que toca
-	ret			;3da9   ; vuelve
+	ret			;3da9   ; fin de un_paso
 recorre_al_reves:		; Sigue la cola hacia atras para sacar el camino
 	ld (022f1h),sp		;3daa   ; guarda la pila de verdad, mientras se usa como lista
-	di			;3dae   ; sin interrupciones
+	di			;3dae   ; sin interrupciones mientras: 0xFF: que no suene el paso
 	ld a,0ffh		;3daf   ; 0xFF: que no suene el paso
 	ld (0526dh),a		;3db1   ; guarda interrupciones que lleva esta vuelta
-	ld sp,00000h		;3db4   ; el numero lo pone el programa sobre la marcha
-	pop de			;3db7   ; lo recupera
+	ld sp,00000h		;3db4   ; el numero se escribe aqui desde 0x04A8 y 0x068D: busca hasta una casilla marcada
+	pop de			;3db7   ; saca DE, que se guardo antes de llegar aqui
 	ld hl,0c500h		;3db8   ; la lista del camino
 	ld (hl),0ffh		;3dbb   ; 0xFF: el final
-	inc hl			;3dbd   ; avanza en la tabla
+	inc hl			;3dbd   ; HL al byte siguiente: la casilla de salida, byte bajo
 	ld bc,(022f5h)		;3dbe   ; la casilla de salida
 	ld (hl),c			;3dc2   ; la casilla de salida, byte bajo
-	inc hl			;3dc3   ; avanza en la tabla
+	inc hl			;3dc3   ; HL al byte siguiente: byte alto
 	ld (hl),b			;3dc4   ; byte alto
-	inc hl			;3dc5   ; avanza en la tabla
+	inc hl			;3dc5   ; HL al byte siguiente de donde se montan las figuras antes de ir
 	ld a,(03b62h)		;3dc6   ; de que lado ha llegado la busqueda
 	xor 002h		;3dc9   ; al reves: se recorre hacia atras
-	ld (hl),a			;3dcb   ; lo escribe en HL
+	ld (hl),a			;3dcb   ; lo guarda en donde se montan las figuras antes de ir a la pantalla
 	ld a,(03b63h)		;3dcc   ; pasos del camino
 	cp 001h		;3dcf   ; el camino de un paso
 	jr z,camino_a_ordenes		;3dd1   ; si: pasa el camino a ordenes de andar y girar
 busca_padre:		; Busca en la cola la casilla de la que salio esta
-	pop bc			;3dd3   ; lo recupera
+	pop bc			;3dd3   ; saca BC, que se guardo antes de llegar aqui
 	ld a,b			;3dd4   ; la fila
 	and 080h		;3dd5   ; 0x80: es un separador
 	jr z,busca_padre		;3dd7   ; si: busca en la cola la casilla de la que salio esta
-	inc hl			;3dd9   ; avanza en la tabla
+	inc hl			;3dd9   ; HL al byte siguiente: la columna
 	ld (hl),e			;3dda   ; la columna
-	inc hl			;3ddb   ; avanza en la tabla
+	inc hl			;3ddb   ; HL al byte siguiente: la fila
 	ld (hl),d			;3ddc   ; la fila
 busca_padre_1:
-	pop bc			;3ddd   ; lo recupera
+	pop bc			;3ddd   ; saca BC, que se guardo antes de llegar aqui
 	ld a,b			;3dde   ; la fila
 	sub d			;3ddf   ; menos la de esta
 	inc a			;3de0   ; mas uno
 	cp 003h		;3de1   ; 0, 1 o 2: esta al lado
-	jr nc,busca_padre_1		;3de3   ; no: sigue en busca_padre
+	jr nc,busca_padre_1		;3de3   ; no: atras, a 0x3DDD: la fila
 	ld (03df2h),a		;3de5   ; lo escribe dentro de la instruccion de 0x3DF1
 	ld a,c			;3de8   ; la columna
 	sub e			;3de9   ; menos la de esta
 	inc a			;3dea   ; mas uno
 	cp 003h		;3deb   ; esta al lado?
-	jr nc,busca_padre_1		;3ded   ; no: sigue en busca_padre
-	add a,a			;3def   ; x 4
-	add a,a			;3df0   ; x 4
-	add a,000h		;3df1   ; el numero lo pone el programa sobre la marcha
+	jr nc,busca_padre_1		;3ded   ; no: atras, a 0x3DDD: la fila
+	add a,a			;3def   ; x 4: mas uno
+	add a,a			;3df0   ; x 4: mas uno
+	add a,000h		;3df1   ; el numero se escribe aqui desde 0x3DE5: 0, 1 o 2: esta al lado
 	ld (busca_padre_2+1),bc		;3df3   ; lo escribe dentro de la instruccion de 0x3E0C
 	ld b,000h		;3df7   ; 0: el primer lado
 	cp 001h		;3df9   ; 1: ese es
-	jr z,busca_padre_2		;3dfb   ; si: sigue en busca_padre
+	jr z,busca_padre_2		;3dfb   ; si: adelante, a 0x3E0C: la casilla de la cola, que se escribe aqui
 	inc b			;3dfd   ; el segundo
 	cp 006h		;3dfe   ; 6: ese es
-	jr z,busca_padre_2		;3e00   ; si: sigue en busca_padre
+	jr z,busca_padre_2		;3e00   ; si: adelante, a 0x3E0C: la casilla de la cola, que se escribe aqui
 	inc b			;3e02   ; el tercero
 	cp 009h		;3e03   ; 9: ese es
-	jr z,busca_padre_2		;3e05   ; si: sigue en busca_padre
+	jr z,busca_padre_2		;3e05   ; si: adelante, a 0x3E0C: la casilla de la cola, que se escribe aqui
 	inc b			;3e07   ; el cuarto
 	cp 004h		;3e08   ; 4: ese es
-	jr nz,busca_padre_1		;3e0a   ; no: sigue en busca_padre
+	jr nz,busca_padre_1		;3e0a   ; no: atras, a 0x3DDD: la fila
 busca_padre_2:
-	ld de,00000h		;3e0c   ; el numero lo pone el programa sobre la marcha
-	inc hl			;3e0f   ; avanza en la tabla
+	ld de,00000h		;3e0c   ; la casilla de la cola, que se escribe aqui
+	inc hl			;3e0f   ; HL al byte siguiente: el lado
 	ld (hl),b			;3e10   ; el lado
 	ld a,(022f3h)		;3e11   ; la casilla de destino
 	cp e			;3e14   ; es la de salida, en X?
@@ -7012,18 +7012,18 @@ busca_padre_2:
 	jr nz,busca_padre		;3e1b   ; no: busca en la cola la casilla de la que salio esta
 camino_a_ordenes:		; Pasa el camino a ordenes de andar y girar
 	ld sp,(022f1h)		;3e1d   ; la pila de verdad, mientras se usa como lista
-	ei			;3e21   ; con interrupciones
-	push hl			;3e22   ; lo aparta
-	pop ix		;3e23   ; lo recupera
+	ei			;3e21   ; vuelven las interrupciones, y con ellas la musica
+	push hl			;3e22   ; HL pasa a IX
+	pop ix		;3e23   ; y ya esta en IX
 paso_del_camino:		; Un paso del camino
 	ld b,(iy+001h)		;3e25   ; hacia donde mira
 	ld c,(ix+000h)		;3e28   ; hacia donde tiene que mirar
 	bit 7,(iy+005h)		;3e2b   ; mira el bit 7: si va por una escalera, y como
-	jr z,paso_del_camino_1		;3e2f   ; si: sigue en paso_del_camino
+	jr z,paso_del_camino_1		;3e2f   ; si: adelante, a 0x3E3F: a donde miraba
 	ld a,b			;3e31   ; lo que mira
 	xor c			;3e32   ; distinto?
 	and 001h		;3e33   ; par o impar: cambia de eje?
-	jr z,paso_del_camino_1		;3e35   ; si: sigue en paso_del_camino
+	jr z,paso_del_camino_1		;3e35   ; si: adelante, a 0x3E3F: a donde miraba
 	ld a,(iy+005h)		;3e37   ; si va por una escalera, y como
 	xor 020h		;3e3a   ; cambia la marca de lado
 	ld (iy+005h),a		;3e3c   ; si va por una escalera, y como
@@ -7032,93 +7032,93 @@ paso_del_camino_1:
 	ld (iy+001h),c		;3e40   ; hacia donde mira
 	cp c			;3e43   ; ya mira hacia ahi?
 	call nz,orden_de_girar		;3e44   ; la orden de girar hacia la derecha o la izquierda
-	push ix		;3e47   ; lo aparta
+	push ix		;3e47   ; guarda IX mientras llama a mira_delante y orden_de_andar
 	call mira_delante		;3e49   ; las 16 alturas de delante, menos la suya
 	call orden_de_andar		;3e4c   ; la orden que toca
-	pop ix		;3e4f   ; lo recupera
+	pop ix		;3e4f   ; IX otra vez: atras
 paso_anterior:		; El paso que sigue
 	dec ix		;3e51   ; atras
 	dec ix		;3e53   ; una ficha
 	dec ix		;3e55   ; de tres bytes
 	ld a,(ix+000h)		;3e57   ; el lado de la ficha
-	cp 0ffh		;3e5a   ; 0xFF: se acaba la lista
-	ret z			;3e5c   ; si es, vuelve
+	cp 0ffh		;3e5a   ; es 0xFF? (el lado de la ficha)
+	ret z			;3e5c   ; sale de paso_anterior si es igual (el lado de la ficha)
 	ld l,(iy+002h)		;3e5d   ; X
 	ld h,(iy+003h)		;3e60   ; Y
 	call dentro_de_rejilla		;3e63   ; resta la esquina
 	ld e,(ix+001h)		;3e66   ; la columna del paso
 	ld d,(ix+002h)		;3e69   ; la fila
-	and a			;3e6c   ; es cero?
+	and a			;3e6c   ; quita el acarreo antes de restar
 	sbc hl,de		;3e6d   ; es donde esta?
 	jr z,paso_del_camino		;3e6f   ; si: un paso del camino
 	jr paso_anterior		;3e71   ; el paso que sigue
 orden_de_andar:		; La orden que toca: andar en llano, subir o bajar
 	res 4,(iy+005h)		;3e73   ; quita el bit 4: si va por una escalera, y como
 	bit 7,(iy+005h)		;3e77   ; mira el bit 7: si va por una escalera, y como
-	jr z,orden_de_andar_3		;3e7b   ; si: sigue en orden_de_andar
+	jr z,orden_de_andar_3		;3e7b   ; si: adelante, a 0x3EC3: un escalon arriba
 	bit 5,(iy+005h)		;3e7d   ; mira el bit 5: si va por una escalera, y como
-	jr z,orden_de_andar_1		;3e81   ; si: sigue en orden_de_andar
-	exx			;3e83   ; los otros registros
+	jr z,orden_de_andar_1		;3e81   ; si: adelante, a 0x3E8B: altura
+	exx			;3e83   ; cambia al otro juego de registros: andar en llano
 	ld hl,03b64h		;3e84   ; andar en llano
-	exx			;3e87   ; los otros registros
-	jp sin_subir_1		;3e88   ; sigue en sin_subir
+	exx			;3e87   ; vuelve a los de antes
+	jp sin_subir_1		;3e88   ; adelante, a 0x3EFE: suma a X e Y lo que toca
 orden_de_andar_1:
 	inc (iy+004h)		;3e8b   ; altura
-	exx			;3e8e   ; los otros registros
+	exx			;3e8e   ; cambia al otro juego de registros: subir
 	ld hl,03b64h		;3e8f   ; subir
-	exx			;3e92   ; los otros registros
+	exx			;3e92   ; vuelve a los de antes: un escalon arriba
 	cp 001h		;3e93   ; un escalon arriba?
-	jr z,orden_de_andar_2		;3e95   ; si: sigue en orden_de_andar
-	exx			;3e97   ; los otros registros
+	jr z,orden_de_andar_2		;3e95   ; si: adelante, a 0x3EA6: las dos casillas, iguales
+	exx			;3e97   ; cambia al otro juego de registros: bajar
 	ld hl,03b6ah		;3e98   ; bajar
-	exx			;3e9b   ; los otros registros
+	exx			;3e9b   ; vuelve a los de antes: altura
 	dec (iy+004h)		;3e9c   ; altura
 	set 4,(iy+005h)		;3e9f   ; pone el bit 4: si va por una escalera, y como
 	dec (iy+004h)		;3ea3   ; altura
 orden_de_andar_2:
 	cp c			;3ea6   ; las dos casillas, iguales?
 	jr nz,sin_subir		;3ea7   ; no: anda sin cambiar de altura
-	exx			;3ea9   ; los otros registros
-	inc hl			;3eaa   ; avanza en la tabla
-	inc hl			;3eab   ; avanza en la tabla
-	inc hl			;3eac   ; avanza en la tabla
-	exx			;3ead   ; los otros registros
+	exx			;3ea9   ; cambia al otro juego de registros
+	inc hl			;3eaa   ; HL al byte siguiente, para la proxima
+	inc hl			;3eab   ; HL al byte siguiente, para la proxima
+	inc hl			;3eac   ; HL al byte siguiente, para la proxima
+	exx			;3ead   ; vuelve a los de antes: si va por una escalera, y como
 	ld a,(iy+005h)		;3eae   ; si va por una escalera, y como
 	and 010h		;3eb1   ; si va bajando o no
 	ld (iy+005h),a		;3eb3   ; si va por una escalera, y como
-	push hl			;3eb6   ; lo aparta
+	push hl			;3eb6   ; guarda HL mientras llama a suma_desplazamiento
 	call suma_desplazamiento		;3eb7   ; suma a X e Y lo que toca
-	pop hl			;3eba   ; lo recupera
+	pop hl			;3eba   ; HL otra vez: Z segun hacia donde mira
 	call mira_hacia_el_eje		;3ebb   ; Z segun hacia donde mira
 	call z,suma_desplazamiento		;3ebe   ; suma a X e Y lo que toca
 	jr mete_orden		;3ec1   ; mete la orden en la lista
 orden_de_andar_3:
 	cp 001h		;3ec3   ; un escalon arriba?
-	jr z,orden_de_andar_4		;3ec5   ; si: sigue en orden_de_andar
-	cp 0ffh		;3ec7   ; 0xFF: se acaba la lista
-	jr z,orden_de_andar_5		;3ec9   ; si: sigue en orden_de_andar
-	exx			;3ecb   ; los otros registros
+	jr z,orden_de_andar_4		;3ec5   ; si: adelante, a 0x3ED2: altura
+	cp 0ffh		;3ec7   ; 0xFF es -1: un escalon abajo?
+	jr z,orden_de_andar_5		;3ec9   ; si: adelante, a 0x3EDE: altura
+	exx			;3ecb   ; cambia al otro juego de registros: andar en llano
 	ld hl,03b70h		;3ecc   ; andar en llano
-	exx			;3ecf   ; los otros registros
+	exx			;3ecf   ; vuelve a los de antes
 	jr sin_subir		;3ed0   ; anda sin cambiar de altura
 orden_de_andar_4:
 	inc (iy+004h)		;3ed2   ; altura
 	ld a,080h		;3ed5   ; 0x80: en escalera
-	exx			;3ed7   ; los otros registros
+	exx			;3ed7   ; cambia al otro juego de registros: empezar a subir
 	ld hl,03b67h		;3ed8   ; empezar a subir
-	exx			;3edb   ; los otros registros
-	jr orden_de_andar_6		;3edc   ; sigue en orden_de_andar
+	exx			;3edb   ; vuelve a los de antes
+	jr orden_de_andar_6		;3edc   ; adelante, a 0x3EE8: si va por una escalera, y como
 orden_de_andar_5:
 	dec (iy+004h)		;3ede   ; altura
 	ld a,090h		;3ee1   ; 0x90: en escalera, bajando
-	exx			;3ee3   ; los otros registros
+	exx			;3ee3   ; cambia al otro juego de registros: empezar a bajar
 	ld hl,03b6dh		;3ee4   ; empezar a bajar
-	exx			;3ee7   ; los otros registros
+	exx			;3ee7   ; vuelve a los de antes: si va por una escalera, y como
 orden_de_andar_6:
 	ld (iy+005h),a		;3ee8   ; si va por una escalera, y como
-	push hl			;3eeb   ; lo aparta
+	push hl			;3eeb   ; guarda HL mientras llama a suma_desplazamiento
 	call suma_desplazamiento		;3eec   ; suma a X e Y lo que toca
-	pop hl			;3eef   ; lo recupera
+	pop hl			;3eef   ; HL otra vez: Z segun hacia donde mira
 	call mira_hacia_el_eje		;3ef0   ; Z segun hacia donde mira
 	call nz,suma_desplazamiento		;3ef3   ; suma a X e Y lo que toca
 	jr mete_orden		;3ef6   ; mete la orden en la lista
@@ -7126,68 +7126,68 @@ sin_subir:		; Anda sin cambiar de altura
 	sub c			;3ef8   ; la diferencia
 	inc a			;3ef9   ; mas uno
 	cp 003h		;3efa   ; entre -1 y 1
-	jr sin_subir_1		;3efc   ; sigue en sin_subir
+	jr sin_subir_1		;3efc   ; adelante, a 0x3EFE: suma a X e Y lo que toca
 sin_subir_1:
 	call suma_desplazamiento		;3efe   ; suma a X e Y lo que toca
 mete_orden:		; Mete la orden en la lista
-	exx			;3f01   ; los otros registros
+	exx			;3f01   ; cambia al otro juego de registros: los bits de la orden
 	ld d,(hl)			;3f02   ; los bits de la orden
-	inc hl			;3f03   ; avanza en la tabla
-	ld e,(hl)			;3f04   ; de la tabla, byte bajo
-	inc hl			;3f05   ; avanza en la tabla
-	ld b,(hl)			;3f06   ; de la tabla, byte alto
-	ex de,hl			;3f07   ; cambia DE por HL
+	inc hl			;3f03   ; HL al byte siguiente, que es el que toca
+	ld e,(hl)			;3f04   ; E, byte bajo: mete en su lista B bits de HL
+	inc hl			;3f05   ; HL al byte siguiente, que es el que toca
+	ld b,(hl)			;3f06   ; B, byte alto: mete en su lista B bits de HL
+	ex de,hl			;3f07   ; HL pasa a DE, y al reves
 	call mete_ordenes		;3f08   ; mete en su lista B bits de HL
-	exx			;3f0b   ; los otros registros
-	ret			;3f0c   ; vuelve
+	exx			;3f0b   ; vuelve a los de antes
+	ret			;3f0c   ; fin de mete_orden
 orden_de_girar:		; La orden de girar hacia la derecha o la izquierda
 	sub c			;3f0d   ; menos lo que miraba
-	jr nc,orden_de_girar_1		;3f0e   ; no: sigue en orden_de_girar
+	jr nc,orden_de_girar_1		;3f0e   ; no: adelante, a 0x3F18: cuantos cuartos
 	neg		;3f10   ; positivo
 	xor 002h		;3f12   ; al otro lado
-	jr nz,orden_de_girar_1		;3f14   ; no: sigue en orden_de_girar
+	jr nz,orden_de_girar_1		;3f14   ; no: adelante, a 0x3F18: cuantos cuartos
 	ld a,002h		;3f16   ; media vuelta: dos cuartos
 orden_de_girar_1:
 	ld c,a			;3f18   ; cuantos cuartos
 	ld hl,03b56h		;3f19   ; cuantos bits tiene la orden
-	call hl_mas_a		;3f1c   ; HL + A
+	call hl_mas_a		;3f1c   ; HL + A, sin tocar otros registros: cuantos bits tiene la orden
 	ld b,(hl)			;3f1f   ; los bits
 	ld hl,03b5ah		;3f20   ; las ordenes de girar
 	ld a,c			;3f23   ; cuantos cuartos
-	add a,a			;3f24   ; x 2
-	call hl_mas_a		;3f25   ; HL + A
+	add a,a			;3f24   ; x 2: cuantos cuartos
+	call hl_mas_a		;3f25   ; HL + A, sin tocar otros registros: las ordenes de girar
 	ld d,(hl)			;3f28   ; los bits
-	inc hl			;3f29   ; avanza en la tabla
+	inc hl			;3f29   ; HL al byte siguiente: mas bits
 	ld e,(hl)			;3f2a   ; mas bits
-	ex de,hl			;3f2b   ; cambia DE por HL
+	ex de,hl			;3f2b   ; HL pasa a DE: las ordenes de girar
 	call mete_ordenes		;3f2c   ; mete en su lista B bits de HL
-	ret			;3f2f   ; vuelve
+	ret			;3f2f   ; fin de orden_de_girar
 saca_ordenes:		; Saca las ordenes del camino sin mover de verdad al personaje
 	ld d,(iy+003h)		;3f30   ; Y
 	ld e,(iy+002h)		;3f33   ; X
-	push de			;3f36   ; lo aparta
+	push de			;3f36   ; guarda DE, que saldra en HL
 	ld d,(iy+001h)		;3f37   ; hacia donde mira
 	ld e,(iy+004h)		;3f3a   ; altura
-	push de			;3f3d   ; lo aparta
+	push de			;3f3d   ; guarda DE, que saldra en HL
 	ld (iy+009h),000h		;3f3e   ; ordenes ya sacadas del byte
 	ld (iy+00bh),000h		;3f42   ; por que byte de ordenes va
 	ld a,(iy+005h)		;3f46   ; si va por una escalera, y como
-	push af			;3f49   ; lo aparta
+	push af			;3f49   ; guarda A y banderas mientras llama a recorre_al_reves
 	call recorre_al_reves		;3f4a   ; sigue la cola hacia atras para sacar el camino
-	pop af			;3f4d   ; lo recupera
+	pop af			;3f4d   ; A y banderas otra vez: si va por una escalera, y como
 	ld (iy+005h),a		;3f4e   ; si va por una escalera, y como
 	ld hl,01000h		;3f51   ; la orden de acabar: un 1
 	ld b,00ch		;3f54   ; doce bits
 	call mete_ordenes		;3f56   ; mete en su lista B bits de HL
-	pop hl			;3f59   ; lo recupera
+	pop hl			;3f59   ; HL, con lo que habia en DE
 	ld (iy+004h),l		;3f5a   ; altura
 	ld (iy+001h),h		;3f5d   ; hacia donde mira
-	pop hl			;3f60   ; lo recupera
+	pop hl			;3f60   ; HL, con lo que habia en DE
 	ld (iy+002h),l		;3f61   ; X
 	ld (iy+003h),h		;3f64   ; Y
 	ld (iy+009h),000h		;3f67   ; ordenes ya sacadas del byte
 	ld (iy+00bh),000h		;3f6b   ; por que byte de ordenes va
-	ret			;3f6f   ; vuelve
+	ret			;3f6f   ; fin de saca_ordenes
 busca_por_pantallas:		; Lo mismo, por el plano de pantallas
 	ld hl,(022f5h)		;3f70   ; la casilla de salida
 	call celda_del_plano		;3f73   ; en IX, la pantalla de la columna L y la fila H
@@ -7196,12 +7196,12 @@ busca_en_plano:		; Va llenando el plano desde la salida
 	ld (022f1h),sp		;3f7a   ; guarda la pila de verdad, mientras se usa como lista
 	ld sp,0ccfeh		;3f7e   ; la pila es la cola
 	ld de,(022f3h)		;3f81   ; la casilla de destino
-	push de			;3f85   ; lo aparta
-	ex de,hl			;3f86   ; cambia DE por HL
+	push de			;3f85   ; guarda DE: se saca mas adelante, en otra parte
+	ex de,hl			;3f86   ; HL pasa a DE: la casilla de destino
 	call celda_del_plano		;3f87   ; en IX, la pantalla de la columna L y la fila H
 	set 7,(ix+000h)		;3f8a   ; pone el bit 7: la pantalla del plano
 	ld hl,0ffffh		;3f8e   ; 0xFFFF: separa una vuelta de otra
-	push hl			;3f91   ; lo aparta
+	push hl			;3f91   ; guarda HL: se saca mas adelante, en otra parte
 	ld hl,0ccfeh		;3f92   ; el principio de la cola
 busca_en_plano_1:
 	dec hl			;3f95   ; la siguiente
@@ -7210,72 +7210,72 @@ busca_en_plano_1:
 	ld e,(hl)			;3f98   ; la columna
 	ld a,e			;3f99   ; la columna
 	and 080h		;3f9a   ; 0x80: es el separador
-	jr z,busca_en_plano_2		;3f9c   ; si: sigue en busca_en_plano
-	xor a			;3f9e   ; cero
+	jr z,busca_en_plano_2		;3f9c   ; si: adelante, a 0x3FAB: en IX
+	xor a			;3f9e   ; cero, para restar sin acarreo
 	ld b,h			;3f9f   ; el sitio
 	ld c,l			;3fa0   ; en BC
 	sbc hl,sp		;3fa1   ; se ha acabado la cola?
 	ld l,c			;3fa3   ; como estaba
 	ld h,b			;3fa4   ; como estaba
 	jp z,acaba_busqueda		;3fa5   ; si: deja la pila como estaba y vuelve
-	push de			;3fa8   ; lo aparta
-	jr busca_en_plano_1		;3fa9   ; sigue en busca_en_plano
+	push de			;3fa8   ; guarda DE: se saca mas adelante, en otra parte
+	jr busca_en_plano_1		;3fa9   ; atras, a 0x3F95: la siguiente
 busca_en_plano_2:
-	push hl			;3fab   ; lo aparta
-	push de			;3fac   ; lo aparta
-	ex de,hl			;3fad   ; cambia DE por HL
+	push hl			;3fab   ; guarda HL mientras llama a celda_del_plano
+	push de			;3fac   ; guarda DE mientras llama a celda_del_plano
+	ex de,hl			;3fad   ; HL pasa a DE, y al reves
 	call celda_del_plano		;3fae   ; en IX, la pantalla de la columna L y la fila H
-	pop de			;3fb1   ; lo recupera
-	pop hl			;3fb2   ; lo recupera
-	inc ix		;3fb3   ; el siguiente
+	pop de			;3fb1   ; DE otra vez: la pantalla de la derecha
+	pop hl			;3fb2   ; HL otra vez: la pantalla de la derecha
+	inc ix		;3fb3   ; IX al byte siguiente
 	inc e			;3fb5   ; la pantalla de la derecha
 	ld bc,00204h		;3fb6   ; que haya paso por ese lado
 	call pantalla_libre		;3fb9   ; mira si se puede pasar a esa pantalla
 	ld bc,0ffefh		;3fbc   ; la de arriba
-	add ix,bc		;3fbf   ; la ficha siguiente
+	add ix,bc		;3fbf   ; IX, 17 menos: a lo que sigue
 	ld bc,00308h		;3fc1   ; que haya paso por ese lado
 	dec e			;3fc4   ; la columna de antes
 	dec d			;3fc5   ; la fila de arriba
 	call pantalla_libre		;3fc6   ; mira si se puede pasar a esa pantalla
 	ld bc,0000fh		;3fc9   ; la de la izquierda
-	add ix,bc		;3fcc   ; la ficha siguiente
+	add ix,bc		;3fcc   ; IX, 15 mas: a lo que sigue
 	inc d			;3fce   ; la fila de antes
 	dec e			;3fcf   ; una columna atras
 	ld bc,00001h		;3fd0   ; que haya paso
 	call pantalla_libre		;3fd3   ; mira si se puede pasar a esa pantalla
-	ld bc,00011h		;3fd6   ; rst 0x10, la direccion
-	add ix,bc		;3fd9   ; la ficha siguiente
+	ld bc,00011h		;3fd6   ; 17: una fila abajo y una columna mas
+	add ix,bc		;3fd9   ; IX, 17 mas: a lo que sigue
 	inc d			;3fdb   ; la fila de abajo
 	inc e			;3fdc   ; la columna de antes
 	ld bc,00102h		;3fdd   ; que haya paso por ese lado
 	call pantalla_libre		;3fe0   ; mira si se puede pasar a esa pantalla
-	jr busca_en_plano_1		;3fe3   ; sigue en busca_en_plano
+	jr busca_en_plano_1		;3fe3   ; atras, a 0x3F95: la siguiente
 pantalla_libre:		; Mira si se puede pasar a esa pantalla
 	ld a,(ix+000h)		;3fe5   ; la pantalla del plano
 	and c			;3fe8   ; hay paso por ese lado?
-	ret nz			;3fe9   ; si no es, vuelve
+	ret nz			;3fe9   ; hay muro por ese lado: no se pasa
 	ld a,b			;3fea   ; de que lado viene
 	bit 6,(ix+000h)		;3feb   ; mira el bit 6: la pantalla del plano
 	jp nz,ha_llegado		;3fef   ; no: ha llegado a la meta
 	bit 7,(ix+000h)		;3ff2   ; mira el bit 7: la pantalla del plano
-	ret nz			;3ff6   ; si no es, vuelve
+	ret nz			;3ff6   ; ya se habia mirado esa pantalla
 	set 7,(ix+000h)		;3ff7   ; pone el bit 7: la pantalla del plano
-	pop bc			;3ffb   ; lo recupera
-	push de			;3ffc   ; lo aparta
-	push bc			;3ffd   ; lo aparta
-	ret			;3ffe   ; vuelve
+	pop bc			;3ffb   ; saca BC, que se guardo antes de llegar aqui
+	push de			;3ffc   ; guarda DE: se saca mas adelante, en otra parte
+	push bc			;3ffd   ; guarda BC: se saca mas adelante, en otra parte
+	ret			;3ffe   ; fin de pantalla_libre
 celda_del_plano:		; En IX, la pantalla de la columna L y la fila H
 	ld a,h			;3fff   ; la fila
-	add a,a			;4000   ; x 16
-	add a,a			;4001   ; x 16
-	add a,a			;4002   ; x 16
-	add a,a			;4003   ; x 16
+	add a,a			;4000   ; x 16: la fila
+	add a,a			;4001   ; x 16: la fila
+	add a,a			;4002   ; x 16: la fila
+	add a,a			;4003   ; x 16: la fila
 	or l			;4004   ; la columna
 	ld e,a			;4005   ; en DE
 	ld d,000h		;4006   ; 16 bits
 	ld ix,(03b54h)		;4008   ; las conexiones entre pantallas de la planta
-	add ix,de		;400c   ; la ficha siguiente
-	ret			;400e   ; vuelve
+	add ix,de		;400c   ; IX + DE
+	ret			;400e   ; fin de celda_del_plano
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_8: Resto: un salto al arranque
@@ -7313,88 +7313,88 @@ DATA_listas_de_figuras:
 ; =====  Dibujar las figuras  =====
 ; ----------------------------------------------------------------------
 espera_bc:		; Cuenta BC hasta cero
-	dec bc			;4058   ; uno menos
-	ld a,b			;4059   ; a cero?
-	or c			;405a   ; a cero?
+	dec bc			;4058   ; BC, una vuelta menos
+	ld a,b			;4059   ; queda algo en BC?
+	or c			;405a   ; cero si los dos bytes de BC lo son
 	jr nz,espera_bc		;405b   ; no: cuenta BC hasta cero
-	ret			;405d   ; vuelve
+	ret			;405d   ; fin de espera_bc
 dibuja_figuras:		; Dibuja todas las figuras que hayan cambiado
 	ld (04054h),sp		;405e   ; guarda la pila mientras se dibujan las figuras
 	ld hl,0c500h		;4062   ; la zona de montaje
 	ld (04052h),hl		;4065   ; guarda el primer hueco libre de la zona de montaje
 	ld hl,00000h		;4068   ; dos ceros en la pila: el final
 	ld c,h			;406b   ; cuenta de las que hay que repintar
-	push hl			;406c   ; lo aparta
+	push hl			;406c   ; guarda HL: se saca mas adelante, en otra parte
 	ld hl,02358h		;406d   ; el dibujo de Guillermo
 	ld de,00014h		;4070   ; veinte bytes por figura
 dibuja_figuras_1:
-	ld a,(hl)			;4073   ; lo lee de HL
-	cp 0ffh		;4074   ; 0xFF: se acaba la lista
+	ld a,(hl)			;4073   ; lee el dibujo de Guillermo
+	cp 0ffh		;4074   ; 0xFF: se acabaron las figuras
 	jr z,ordena_figuras		;4076   ; si: las ordena por profundidad, de lejos a cerca
 	cp 0feh		;4078   ; 0xFE: no se ve
-	jr z,dibuja_figuras_2		;407a   ; si: sigue en dibuja_figuras
-	push hl			;407c   ; lo aparta
+	jr z,dibuja_figuras_2		;407a   ; si: adelante, a 0x4082: la siguiente
+	push hl			;407c   ; guarda HL: se saca mas adelante, en otra parte
 	bit 7,a		;407d   ; 0x80: hay que repintarla?
-	jr z,dibuja_figuras_2		;407f   ; si: sigue en dibuja_figuras
+	jr z,dibuja_figuras_2		;407f   ; si: adelante, a 0x4082: la siguiente
 	inc c			;4081   ; una mas
 dibuja_figuras_2:
 	add hl,de			;4082   ; la siguiente
-	jr dibuja_figuras_1		;4083   ; sigue en dibuja_figuras
+	jr dibuja_figuras_1		;4083   ; atras, a 0x4073: 0xFF: se acabaron las figuras
 ordena_figuras:		; Las ordena por profundidad, de lejos a cerca
 	ld (025d1h),sp		;4085   ; guarda la pila de la lista de dibujos
-	di			;4089   ; sin interrupciones
+	di			;4089   ; sin interrupciones mientras: hay alguna
 	ld a,c			;408a   ; hay alguna?
-	and a			;408b   ; es cero?
-	jr nz,ordena_figuras_1		;408c   ; no: sigue en ordena_figuras
+	and a			;408b   ; hay alguna que repintar?
+	jr nz,ordena_figuras_1		;408c   ; no: adelante, a 0x4094: la pila de la lista de dibujos
 	ld sp,(04054h)		;408e   ; la pila mientras se dibujan las figuras
-	ei			;4092   ; con interrupciones
-	ret			;4093   ; vuelve
+	ei			;4092   ; vuelven las interrupciones, y con ellas la musica
+	ret			;4093   ; fin de ordena_figuras
 ordena_figuras_1:
 	ld sp,(025d1h)		;4094   ; la pila de la lista de dibujos
 	ld b,000h		;4098   ; cuenta de cambios
 ordena_figuras_2:
-	pop de			;409a   ; lo recupera
-	pop hl			;409b   ; lo recupera
+	pop de			;409a   ; saca DE, que se guardo antes de llegar aqui
+	pop hl			;409b   ; saca HL, que se guardo antes de llegar aqui
 	ld a,l			;409c   ; es el final?
 	or h			;409d   ; dos ceros
-	jr nz,ordena_figuras_3		;409e   ; no: sigue en ordena_figuras
+	jr nz,ordena_figuras_3		;409e   ; no: adelante, a 0x40A6: la profundidad
 	ld a,b			;40a0   ; ha cambiado algo el orden?
-	and a			;40a1   ; es cero?
-	jr nz,ordena_figuras_1		;40a2   ; no: sigue en ordena_figuras
-	jr ordena_figuras_5		;40a4   ; sigue en ordena_figuras
+	and a			;40a1   ; ha habido cambios en esta pasada?
+	jr nz,ordena_figuras_1		;40a2   ; no: atras, a 0x4094: la pila de la lista de dibujos
+	jr ordena_figuras_5		;40a4   ; adelante, a 0x40B9: la pila de la lista de dibujos
 ordena_figuras_3:
-	ld a,(de)			;40a6   ; lo lee de DE
+	ld a,(de)			;40a6   ; la profundidad de una
 	and 03fh		;40a7   ; la profundidad
 	ld c,a			;40a9   ; en C
-	ld a,(hl)			;40aa   ; lo lee de HL
+	ld a,(hl)			;40aa   ; la profundidad de la otra
 	and 03fh		;40ab   ; la de la otra
 	cp c			;40ad   ; mas lejos?
-	jr c,ordena_figuras_4		;40ae   ; si: sigue en ordena_figuras
-	push hl			;40b0   ; lo aparta
-	jr ordena_figuras_2		;40b1   ; sigue en ordena_figuras
+	jr c,ordena_figuras_4		;40ae   ; si: adelante, a 0x40B3: una menos en su sitio: otra vuelta
+	push hl			;40b0   ; guarda HL, que saldra en DE
+	jr ordena_figuras_2		;40b1   ; atras, a 0x409A: es el final
 ordena_figuras_4:
 	inc b			;40b3   ; una menos en su sitio: otra vuelta
-	push de			;40b4   ; lo aparta
-	push hl			;40b5   ; lo aparta
-	pop hl			;40b6   ; lo recupera
-	jr ordena_figuras_2		;40b7   ; sigue en ordena_figuras
+	push de			;40b4   ; guarda la que va mas atras, que queda debajo
+	push hl			;40b5   ; HL pasa a HL
+	pop hl			;40b6   ; y ya esta en HL
+	jr ordena_figuras_2		;40b7   ; atras, a 0x409A: es el final
 ordena_figuras_5:
 	ld sp,(025d1h)		;40b9   ; la pila de la lista de dibujos
 	ld (025d3h),sp		;40bd   ; guarda por donde va la lista de dibujos
 figura_siguiente:		; La figura que toca, si hay que repintarla
 	ld hl,00000h		;40c1   ; guarda la pila
 	add hl,sp			;40c4   ; de esta cuenta
-	di			;40c5   ; sin interrupciones
+	di			;40c5   ; sin interrupciones mientras: por donde va la lista de dibujos
 	ld sp,(025d3h)		;40c6   ; por donde va la lista de dibujos
-	pop de			;40ca   ; lo recupera
+	pop de			;40ca   ; DE otra vez: por donde va la lista de dibujos
 	ld (025d3h),sp		;40cb   ; guarda por donde va la lista de dibujos
 	ld sp,hl			;40cf   ; la pila, como estaba
-	ei			;40d0   ; con interrupciones
-	ld a,e			;40d1   ; a cero?
-	or d			;40d2   ; a cero?
+	ei			;40d0   ; vuelven las interrupciones, y con ellas la musica
+	ld a,e			;40d1   ; DE es cero? (la pila, como estaba)
+	or d			;40d2   ; cero si los dos bytes de DE lo son
 	jp z,a_la_pantalla		;40d3   ; si: lleva a la VRAM todos los rectangulos repintados
-	push de			;40d6   ; lo aparta
-	pop ix		;40d7   ; lo recupera
+	push de			;40d6   ; DE pasa a IX
+	pop ix		;40d7   ; y ya esta en IX
 	res 6,(ix+000h)		;40d9   ; quita el bit 6: estado del dibujo
 	bit 7,(ix+000h)		;40dd   ; mira el bit 7: estado del dibujo
 	jr z,figura_siguiente		;40e1   ; si: la figura que toca, si hay que repintarla
@@ -7417,22 +7417,22 @@ figura_siguiente:		; La figura que toca, si hay que repintarla
 	ld a,l			;4113   ; la columna
 	and 0fch		;4114   ; en losetas
 	ld e,a			;4116   ; cuatro puntos cada una
-	srl a		;4117   ; entre 2
+	srl a		;4117   ; entre 2: en losetas
 	add a,e			;4119   ; dos y uno: tres bytes
 	ld e,a			;411a   ; por capa y loseta
 	ld a,000h		;411b   ; si pasa de 255
 	adc a,a			;411d   ; el acarreo
 	ld d,a			;411e   ; a la parte alta
-	push de			;411f   ; lo aparta
+	push de			;411f   ; guarda la columna, en bytes del fondo
 	ld l,h			;4120   ; la linea
 	ld h,000h		;4121   ; 16 bits
-	add hl,hl			;4123   ; x 4
-	add hl,hl			;4124   ; x 4
+	add hl,hl			;4123   ; x 4: 16 bits
+	add hl,hl			;4124   ; x 4: 16 bits
 	ld e,l			;4125   ; en DE
-	ld d,h			;4126   ; x 8
-	add hl,hl			;4127   ; x 2
+	ld d,h			;4126   ; la fila de losetas x 8, byte alto
+	add hl,hl			;4127   ; x 2: la fila de losetas x 8, byte alto
 	add hl,de			;4128   ; x 24: 96 bytes por cada ocho lineas
-	pop de			;4129   ; lo recupera
+	pop de			;4129   ; DE otra vez: mas la columna
 	add hl,de			;412a   ; mas la columna
 	ld de,06b14h		;412b   ; el fondo, desde su esquina
 	add hl,de			;412e   ; la loseta de arriba
@@ -7440,7 +7440,7 @@ figura_siguiente:		; La figura que toca, si hay que repintarla
 	ld hl,(02318h)		;4132   ; ancho del rectangulo que se repinta
 	ld (ix+00eh),l		;4135   ; ancho del rectangulo
 	ld (ix+00fh),h		;4138   ; alto del rectangulo
-	srl l		;413b   ; entre 2
+	srl l		;413b   ; entre 2: alto del rectangulo
 	ld a,h			;413d   ; el alto
 	ld h,000h		;413e   ; 16 bits
 	call multiplica		;4140   ; DE = A x HL
@@ -7450,20 +7450,20 @@ figura_siguiente:		; La figura que toca, si hay que repintarla
 	ld (ix+011h),h		;414c   ; su hueco, byte alto
 	ld b,d			;414f   ; lo que ocupa
 	ld c,e			;4150   ; en BC
-	push hl			;4151   ; lo aparta
+	push hl			;4151   ; guarda HL, que saldra en DE
 	add hl,bc			;4152   ; desde el hueco libre
 	ld (04052h),hl		;4153   ; guarda el primer hueco libre de la zona de montaje
 	ld de,0ccfeh		;4156   ; el limite
 	sbc hl,de		;4159   ; cabe?
-	pop de			;415b   ; lo recupera
+	pop de			;415b   ; DE, con lo que habia en HL
 	jp nc,a_la_pantalla		;415c   ; no: lleva a la VRAM todos los rectangulos repintados
 	set 6,(ix+000h)		;415f   ; pone el bit 6: estado del dibujo
 	ld l,e			;4163   ; el primer byte
 	ld h,d			;4164   ; a cero, byte alto
-	inc de			;4165   ; avanza el destino
+	inc de			;4165   ; DE al byte siguiente, para la proxima
 	dec bc			;4166   ; menos uno
 	ld (hl),000h		;4167   ; a cero
-	ldir		;4169   ; lo copia
+	ldir		;4169   ; copia BC bytes de HL a DE
 	ld bc,00000h		;416b   ; desde el fondo del todo
 	ld (0457eh),bc		;416e   ; guarda profundidad de la figura que se pinta
 	ld sp,(025d1h)		;4172   ; la pila de la lista de dibujos
@@ -7471,14 +7471,14 @@ figura_siguiente:		; La figura que toca, si hay que repintarla
 mezcla_figuras:		; Pone en el rectangulo todas las figuras que lo tocan
 	ld hl,00000h		;417a   ; guarda la pila
 	add hl,sp			;417d   ; en HL
-	di			;417e   ; sin interrupciones
+	di			;417e   ; sin interrupciones mientras: por donde va la lista de figuras
 	ld sp,(04056h)		;417f   ; por donde va la lista de figuras
-	pop de			;4183   ; lo recupera
+	pop de			;4183   ; DE, con lo que habia en HL
 	ld (04056h),sp		;4184   ; guarda por donde va la lista de figuras
 	ld sp,hl			;4188   ; la pila, como estaba
-	ei			;4189   ; con interrupciones
-	ld a,d			;418a   ; a cero?
-	or e			;418b   ; a cero?
+	ei			;4189   ; vuelven las interrupciones, y con ellas la musica
+	ld a,d			;418a   ; DE es cero? (la pila, como estaba)
+	or e			;418b   ; cero si los dos bytes de DE lo son
 	jp nz,una_figura		;418c   ; no: recorta la figura al rectangulo
 	ld bc,0fcfch		;418f   ; 0xFC: lo que quede del decorado
 	ld a,000h		;4192   ; un nop: que ahora si quite las marcas
@@ -7488,8 +7488,8 @@ mezcla_figuras:		; Pone en el rectangulo todas las figuras que lo tocan
 	ld (borra_marca),a		;419c   ; lo escribe dentro de la instruccion de 0x4523
 	jp figura_siguiente		;419f   ; la figura que toca, si hay que repintarla
 una_figura:		; Recorta la figura al rectangulo
-	push de			;41a2   ; lo aparta
-	pop iy		;41a3   ; lo recupera
+	push de			;41a2   ; DE pasa a IY
+	pop iy		;41a3   ; y ya esta en IY
 	bit 7,(iy+005h)		;41a5   ; mira el bit 7: ancho
 	jr nz,mezcla_figuras		;41a9   ; no: pone en el rectangulo todas las figuras que lo tocan
 	ld a,(02316h)		;41ab   ; columna del rectangulo que se repinta
@@ -7520,8 +7520,8 @@ una_figura:		; Recorta la figura al rectangulo
 	ld c,(iy+012h)		;41e6   ; profundidad en X
 	ld b,(iy+013h)		;41e9   ; profundidad en Y
 	call fondo_hasta		;41ec   ; pinta el decorado que va por delante de una figura y detras de la otra
-	exx			;41ef   ; los otros registros
-	ld hl,00000h		;41f0   ; el numero lo pone el programa sobre la marcha
+	exx			;41ef   ; cambia al otro juego de registros: la linea de la figura por la que empieza
+	ld hl,00000h		;41f0   ; la linea de la figura por la que empieza, que se escribe aqui
 	ld a,l			;41f3   ; la linea por la que empieza
 	ld (04267h),a		;41f4   ; lo escribe dentro de la instruccion de 0x4266
 	cp 00ah		;41f7   ; las diez primeras son la cara, o el cuerpo si no es monje
@@ -7536,14 +7536,14 @@ una_figura:		; Recorta la figura al rectangulo
 	call multiplica		;420b   ; DE = A x HL
 	ld a,(iy+00bh)		;420e   ; si es un monje, y su cara
 	ld hl,04012h		;4211   ; las tablas de los habitos
-	add a,a			;4214   ; x 2
-	add a,l			;4215   ; HL + A
-	ld l,a			;4216   ; HL + A
-	adc a,h			;4217   ; HL + A
-	sub l			;4218   ; HL + A
-	ld h,a			;4219   ; HL + A
-	ld a,(hl)			;421a   ; lo lee de HL
-	inc hl			;421b   ; avanza en la tabla
+	add a,a			;4214   ; x 2: si es un monje, y su cara
+	add a,l			;4215   ; HL + A, sin tocar otros registros: las tablas de los habitos de los monjes
+	ld l,a			;4216   ; L, ya sumado
+	adc a,h			;4217   ; el acarreo pasa a H
+	sub l			;4218   ; sin contar L dos veces
+	ld h,a			;4219   ; H, ya sumado: HL listo
+	ld a,(hl)			;421a   ; lee el byte que toca
+	inc hl			;421b   ; HL al byte siguiente: byte alto
 	ld h,(hl)			;421c   ; byte alto
 	ld l,a			;421d   ; su dibujo
 	add hl,de			;421e   ; desde la linea que toca
@@ -7556,24 +7556,24 @@ cuerpo_de_figura:		; Desde el dibujo del cuerpo
 	ld h,(iy+008h)		;422d   ; su dibujo, byte alto
 	add hl,de			;4230   ; desde la linea que toca
 pinta_figura:		; Mezcla el dibujo con lo que hay, con su mascara
-	ld a,000h		;4231   ; el numero lo pone el programa sobre la marcha
-	add a,l			;4233   ; HL + A
-	ld l,a			;4234   ; HL + A
-	adc a,h			;4235   ; HL + A
-	sub l			;4236   ; HL + A
-	ld h,a			;4237   ; HL + A
-	push hl			;4238   ; lo aparta
-	ld hl,00000h		;4239   ; el numero lo pone el programa sobre la marcha
+	ld a,000h		;4231   ; el numero se escribe aqui desde 0x41C0: lo que se salta del dibujo
+	add a,l			;4233   ; HL + A, sin tocar otros registros
+	ld l,a			;4234   ; L, ya sumado
+	adc a,h			;4235   ; el acarreo pasa a H
+	sub l			;4236   ; sin contar L dos veces
+	ld h,a			;4237   ; H, ya sumado: HL listo
+	push hl			;4238   ; guarda HL mientras llama a multiplica
+	ld hl,00000h		;4239   ; la linea del rectangulo por la que empieza, que se escribe aqui
 	ld a,(02318h)		;423c   ; ancho del rectangulo que se repinta
-	srl a		;423f   ; entre 2
+	srl a		;423f   ; entre 2: ancho del rectangulo que se repinta
 	ld (pinta_figura_6+1),a		;4241   ; lo escribe dentro de la instruccion de 0x42BD
 	call multiplica		;4244   ; DE = A x HL
-	ld hl,0c500h		;4247   ; el numero lo pone el programa sobre la marcha
+	ld hl,0c500h		;4247   ; el numero se escribe aqui desde 0x4146: el primer hueco libre de la zona de montaje
 	add hl,de			;424a   ; su sitio en la zona de montaje
-	ld a,000h		;424b   ; el numero lo pone el programa sobre la marcha
-	srl a		;424d   ; entre 2
+	ld a,000h		;424b   ; el numero se escribe aqui desde 0x41C7: lo que se salta del rectangulo
+	srl a		;424d   ; entre 2: el acarreo dice si empieza en medio byte
 	ld bc,0f00fh		;424f   ; 0x0F y 0xF0: empieza en medio byte
-	jr c,pinta_figura_1		;4252   ; si: sigue en pinta_figura
+	jr c,pinta_figura_1		;4252   ; si: adelante, a 0x4257: mas la columna
 	ld bc,00ff0h		;4254   ; 0xF0 y 0x0F: en byte entero
 pinta_figura_1:
 	ld (pinta_figura_2+1),bc		;4257   ; lo escribe dentro de la instruccion de 0x426B
@@ -7582,177 +7582,177 @@ pinta_figura_1:
 	adc a,h			;425d   ; con el acarreo
 	sub e			;425e   ; menos lo sumado
 	ld d,a			;425f   ; byte alto
-	pop hl			;4260   ; lo recupera
-	ld a,h			;4261   ; a cero?
-	or l			;4262   ; a cero?
+	pop hl			;4260   ; HL otra vez, como en 0x4238
+	ld a,h			;4261   ; HL es cero? (byte alto)
+	or l			;4262   ; cero si los dos bytes de HL lo son
 	jp z,pinta_luz		;4263   ; si: el circulo de luz de la lampara
-	ld c,000h		;4266   ; el numero lo pone el programa sobre la marcha
-	exx			;4268   ; los otros registros
-	ld b,000h		;4269   ; el numero lo pone el programa sobre la marcha
+	ld c,000h		;4266   ; el numero se escribe aqui desde 0x41F4: la linea por la que empieza
+	exx			;4268   ; cambia al otro juego de registros: 0x7700: la tabla de mascaras
+	ld b,000h		;4269   ; el numero se escribe aqui desde 0x41DB: recorta en una direccion la figura
 pinta_figura_2:
-	ld de,00ff0h		;426b   ; el numero lo pone el programa sobre la marcha
+	ld de,00ff0h		;426b   ; el numero se escribe aqui desde 0x4257
 	ld h,077h		;426e   ; 0x7700: la tabla de mascaras
-	exx			;4270   ; los otros registros
-	ld b,000h		;4271   ; el numero lo pone el programa sobre la marcha
-	push de			;4273   ; lo aparta
-	push hl			;4274   ; lo aparta
+	exx			;4270   ; vuelve a los de antes
+	ld b,000h		;4271   ; el numero se escribe aqui desde 0x41BC: recorta en una direccion la figura
+	push de			;4273   ; guarda DE: el bucle lo gasta
+	push hl			;4274   ; guarda HL: el bucle lo gasta
 pinta_figura_3:
-	ld a,(hl)			;4275   ; lo lee de HL
-	and a			;4276   ; es cero?
-	jr z,pinta_figura_4		;4277   ; si: sigue en pinta_figura
-	exx			;4279   ; los otros registros
+	ld a,(hl)			;4275   ; lee el byte que toca
+	and a			;4276   ; mira si A es cero
+	jr z,pinta_figura_4		;4277   ; si: adelante, a 0x428B: cambia de medio byte
+	exx			;4279   ; cambia al otro juego de registros: el byte del dibujo
 	ld l,a			;427a   ; el byte del dibujo
-	ld a,(hl)			;427b   ; lo lee de HL
+	ld a,(hl)			;427b   ; lee el byte que toca: solo su medio byte
 	and e			;427c   ; solo su medio byte
 	or d			;427d   ; y lo de al lado, intacto
 	ld c,a			;427e   ; en C
 	inc h			;427f   ; la tabla de dibujos
-	ld a,(hl)			;4280   ; lo lee de HL
+	ld a,(hl)			;4280   ; lee el byte que toca: vuelve a la de mascaras
 	dec h			;4281   ; vuelve a la de mascaras
 	and e			;4282   ; solo su medio byte
 	ld l,a			;4283   ; en L
-	exx			;4284   ; los otros registros
-	ld a,(de)			;4285   ; lo lee de DE
-	exx			;4286   ; los otros registros
+	exx			;4284   ; vuelve a los de antes: lo que ya hay en el montaje
+	ld a,(de)			;4285   ; lo que ya hay en el montaje
+	exx			;4286   ; cambia al otro juego de registros: recorta lo que habia
 	and c			;4287   ; recorta lo que habia
 	or l			;4288   ; y pone lo suyo
-	exx			;4289   ; los otros registros
-	ld (de),a			;428a   ; lo escribe en DE
+	exx			;4289   ; vuelve a los de antes: el fondo, con la figura encima
+	ld (de),a			;428a   ; el fondo, con la figura encima
 pinta_figura_4:
-	exx			;428b   ; los otros registros
+	exx			;428b   ; cambia al otro juego de registros: cambia de medio byte
 	ld a,e			;428c   ; cambia de medio byte
 	ld e,d			;428d   ; la otra mitad
 	ld d,a			;428e   ; y esta; 0xF0: toca byte nuevo
-	exx			;428f   ; los otros registros
-	and a			;4290   ; es cero?
-	jp m,pinta_figura_5		;4291   ; salta: sigue en pinta_figura
-	inc de			;4294   ; avanza el destino
+	exx			;428f   ; vuelve a los de antes: para ver el bit alto de la mascara que toca
+	and a			;4290   ; para ver el bit alto de la mascara que toca
+	jp m,pinta_figura_5		;4291   ; 0xF0: sigue en el mismo byte
+	inc de			;4294   ; DE al byte siguiente, para la proxima
 pinta_figura_5:
-	inc hl			;4295   ; avanza en la tabla
-	djnz pinta_figura_3		;4296   ; y asi hasta acabar
-	pop hl			;4298   ; lo recupera
-	ld de,00000h		;4299   ; el numero lo pone el programa sobre la marcha
+	inc hl			;4295   ; HL al byte siguiente, para la proxima
+	djnz pinta_figura_3		;4296   ; repite desde 0x4275, 256 vueltas: el byte del dibujo
+	pop hl			;4298   ; HL otra vez: el ancho de la figura, que se escribe aqui
+	ld de,00000h		;4299   ; el ancho de la figura, que se escribe aqui
 	add hl,de			;429c   ; la linea siguiente del dibujo
-	pop de			;429d   ; lo recupera
+	pop de			;429d   ; DE otra vez: una linea mas
 	inc c			;429e   ; una linea mas
 	ld a,c			;429f   ; la linea
 	cp 00ah		;42a0   ; diez: se acabo la cara
-	jr nz,pinta_figura_6		;42a2   ; no: sigue en pinta_figura
+	jr nz,pinta_figura_6		;42a2   ; no: adelante, a 0x42BD
 	ld a,(iy+00bh)		;42a4   ; si es un monje, y su cara
 	bit 7,a		;42a7   ; es un monje?
-	jr nz,pinta_figura_6		;42a9   ; no: sigue en pinta_figura
+	jr nz,pinta_figura_6		;42a9   ; no: adelante, a 0x42BD
 	ld hl,04012h		;42ab   ; las tablas de los habitos
-	add a,a			;42ae   ; x 2
-	add a,l			;42af   ; HL + A
-	ld l,a			;42b0   ; HL + A
-	adc a,h			;42b1   ; HL + A
-	sub l			;42b2   ; HL + A
-	ld h,a			;42b3   ; HL + A
-	ld a,(hl)			;42b4   ; lo lee de HL
-	inc hl			;42b5   ; avanza en la tabla
+	add a,a			;42ae   ; x 2: si es un monje, y su cara
+	add a,l			;42af   ; HL + A, sin tocar otros registros: las tablas de los habitos de los monjes
+	ld l,a			;42b0   ; L, ya sumado
+	adc a,h			;42b1   ; el acarreo pasa a H
+	sub l			;42b2   ; sin contar L dos veces
+	ld h,a			;42b3   ; H, ya sumado: HL listo
+	ld a,(hl)			;42b4   ; lee el byte que toca
+	inc hl			;42b5   ; HL al byte siguiente: byte alto
 	ld h,(hl)			;42b6   ; byte alto
-	add a,000h		;42b7   ; el numero lo pone el programa sobre la marcha
+	add a,000h		;42b7   ; el numero se escribe aqui desde 0x41C3: lo que se salta del dibujo
 	ld l,a			;42b9   ; byte bajo
 	adc a,h			;42ba   ; con el acarreo
 	sub l			;42bb   ; menos lo sumado
 	ld h,a			;42bc   ; byte alto
 pinta_figura_6:
-	ld a,000h		;42bd   ; el numero lo pone el programa sobre la marcha
-	add a,e			;42bf   ; DE + A
-	ld e,a			;42c0   ; DE + A
-	adc a,d			;42c1   ; DE + A
-	sub e			;42c2   ; DE + A
-	ld d,a			;42c3   ; DE + A
-	exx			;42c4   ; los otros registros
-	djnz pinta_figura_2		;42c5   ; y asi hasta acabar
+	ld a,000h		;42bd   ; el numero se escribe aqui desde 0x4241: ancho del rectangulo que se repinta
+	add a,e			;42bf   ; DE + A, sin tocar otros registros
+	ld e,a			;42c0   ; E, ya sumado
+	adc a,d			;42c1   ; el acarreo pasa a D
+	sub e			;42c2   ; sin contar E dos veces
+	ld d,a			;42c3   ; D, ya sumado: DE listo
+	exx			;42c4   ; cambia al otro juego de registros
+	djnz pinta_figura_2		;42c5   ; repite desde 0x426B, 256 vueltas: 0x7700: la tabla de mascaras
 	jp mezcla_figuras		;42c7   ; pone en el rectangulo todas las figuras que lo tocan
 pinta_luz:		; El circulo de luz de la lampara
-	push ix		;42ca   ; lo aparta
+	push ix		;42ca   ; guarda IX mientras llama a medio_byte_de_luz
 	ld hl,04032h		;42cc   ; la forma de la luz: dos bytes por linea
-	push de			;42cf   ; lo aparta
-	exx			;42d0   ; los otros registros
-	pop hl			;42d1   ; lo recupera
+	push de			;42cf   ; guarda DE, que saldra en HL
+	exx			;42d0   ; cambia al otro juego de registros: byte bajo
+	pop hl			;42d1   ; HL, con lo que habia en DE
 	ld e,l			;42d2   ; byte bajo
 	ld d,h			;42d3   ; byte alto
-	ld bc,00000h		;42d4   ; el numero lo pone el programa sobre la marcha
+	ld bc,00000h		;42d4   ; cuanto hay antes de la luz, que se escribe aqui
 	ld (hl),000h		;42d7   ; a cero: lo de antes de la luz
-	inc de			;42d9   ; avanza el destino
-	ldir		;42da   ; lo copia
-	push de			;42dc   ; lo aparta
-	pop ix		;42dd   ; lo recupera
+	inc de			;42d9   ; DE al byte siguiente, para la proxima
+	ldir		;42da   ; copia BC bytes de HL a DE
+	push de			;42dc   ; DE pasa a IX
+	pop ix		;42dd   ; y ya esta en IX
 	ld de,00028h		;42df   ; 40 bytes: cuatro lineas de diez
-	exx			;42e2   ; los otros registros
+	exx			;42e2   ; vuelve a los de antes: 15 vueltas
 	ld b,00fh		;42e3   ; 15 vueltas
 pinta_luz_1:
-	push ix		;42e5   ; lo aparta
-	ld a,(hl)			;42e7   ; lo lee de HL
-	exx			;42e8   ; los otros registros
+	push ix		;42e5   ; guarda IX mientras llama a medio_byte_de_luz
+	ld a,(hl)			;42e7   ; lee el byte que toca
+	exx			;42e8   ; cambia al otro juego de registros: la mitad izquierda
 	ld h,a			;42e9   ; la mitad izquierda
-	exx			;42ea   ; los otros registros
-	inc hl			;42eb   ; avanza en la tabla
-	ld a,(hl)			;42ec   ; lo lee de HL
-	inc hl			;42ed   ; avanza en la tabla
-	exx			;42ee   ; los otros registros
+	exx			;42ea   ; vuelve a los de antes
+	inc hl			;42eb   ; HL al byte siguiente, que es el que toca
+	ld a,(hl)			;42ec   ; lee el byte que toca
+	inc hl			;42ed   ; HL al byte siguiente, para la proxima
+	exx			;42ee   ; cambia al otro juego de registros: la derecha
 	ld l,a			;42ef   ; la derecha
-	ex af,af'			;42f0   ; los otros A y banderas
-	and a			;42f1   ; es cero?
-	ex af,af'			;42f2   ; los otros A y banderas
-	ld b,000h		;42f3   ; el numero lo pone el programa sobre la marcha
+	ex af,af'			;42f0   ; guarda A en el otro juego
+	and a			;42f1   ; mira si A es cero
+	ex af,af'			;42f2   ; recupera el A guardado: uno mas y uno menos
+	ld b,000h		;42f3   ; el numero se escribe aqui desde 0x1C07: lo que se sale de la loseta
 	inc b			;42f5   ; uno mas y uno menos
 	dec b			;42f6   ; para mirar si es cero
-	jr z,pinta_luz_3		;42f7   ; si: sigue en pinta_luz
+	jr z,pinta_luz_3		;42f7   ; si: adelante, a 0x4301: 16 vueltas
 pinta_luz_2:
 	call medio_byte_de_luz		;42f9   ; deja ver medio byte del fondo
-	call pinta_luz_6		;42fc   ; sigue en pinta_luz
-	djnz pinta_luz_2		;42ff   ; y asi hasta acabar
+	call pinta_luz_6		;42fc   ; adelante, a 0x4330
+	djnz pinta_luz_2		;42ff   ; repite desde 0x42F9, 256 vueltas: deja ver medio byte del fondo
 pinta_luz_3:
 	ld b,010h		;4301   ; 16 vueltas
-	add hl,hl			;4303   ; x 4
+	add hl,hl			;4303   ; x 4: 16 vueltas
 pinta_luz_4:
-	add hl,hl			;4304   ; x 4
-	call pinta_luz_8		;4305   ; sigue en pinta_luz
-	call pinta_luz_6		;4308   ; sigue en pinta_luz
-	djnz pinta_luz_4		;430b   ; y asi hasta acabar
-	ld b,000h		;430d   ; el numero lo pone el programa sobre la marcha
+	add hl,hl			;4304   ; cuatro medios bytes por bit
+	call pinta_luz_8		;4305   ; adelante, a 0x4337
+	call pinta_luz_6		;4308   ; adelante, a 0x4330
+	djnz pinta_luz_4		;430b   ; repite desde 0x4304, 16 vueltas: cuatro medios bytes por bit
+	ld b,000h		;430d   ; el numero se escribe aqui desde 0x1C0E: hasta cuatro
 pinta_luz_5:
 	call medio_byte_de_luz		;430f   ; deja ver medio byte del fondo
-	call pinta_luz_6		;4312   ; sigue en pinta_luz
-	djnz pinta_luz_5		;4315   ; y asi hasta acabar
-	pop ix		;4317   ; lo recupera
-	add ix,de		;4319   ; la ficha siguiente
-	exx			;431b   ; los otros registros
-	djnz pinta_luz_1		;431c   ; y asi hasta acabar
-	push ix		;431e   ; lo aparta
-	pop hl			;4320   ; lo recupera
-	ld bc,00000h		;4321   ; el numero lo pone el programa sobre la marcha
+	call pinta_luz_6		;4312   ; adelante, a 0x4330
+	djnz pinta_luz_5		;4315   ; repite desde 0x430F, 256 vueltas: deja ver medio byte del fondo
+	pop ix		;4317   ; IX otra vez, como en 0x42E5
+	add ix,de		;4319   ; IX + DE
+	exx			;431b   ; vuelve a los de antes: cuanto hay despues de la luz
+	djnz pinta_luz_1		;431c   ; repite desde 0x42E5, B vueltas: la mitad izquierda
+	push ix		;431e   ; IX pasa a HL
+	pop hl			;4320   ; y ya esta en HL
+	ld bc,00000h		;4321   ; cuanto hay despues de la luz, que se escribe aqui
 	ld e,l			;4324   ; byte bajo
 	ld d,h			;4325   ; byte alto
-	inc de			;4326   ; avanza el destino
+	inc de			;4326   ; DE al byte siguiente, para la proxima
 	ld (hl),000h		;4327   ; a cero: lo de despues de la luz
-	ldir		;4329   ; lo copia
-	pop ix		;432b   ; lo recupera
+	ldir		;4329   ; copia BC bytes de HL a DE
+	pop ix		;432b   ; IX otra vez, como en 0x42CA
 	jp mezcla_figuras		;432d   ; pone en el rectangulo todas las figuras que lo tocan
 pinta_luz_6:
-	ex af,af'			;4330   ; los otros A y banderas
-	jr c,pinta_luz_7		;4331   ; si: sigue en pinta_luz
-	inc ix		;4333   ; el siguiente
+	ex af,af'			;4330   ; guarda A en el otro juego
+	jr c,pinta_luz_7		;4331   ; si: adelante, a 0x4335
+	inc ix		;4333   ; IX al byte siguiente
 pinta_luz_7:
-	ex af,af'			;4335   ; los otros A y banderas
-	ret			;4336   ; vuelve
+	ex af,af'			;4335   ; recupera el A guardado
+	ret			;4336   ; fin de pinta_luz
 pinta_luz_8:
 	jr nc,medio_byte_de_luz		;4337   ; no: deja ver medio byte del fondo
-	ex af,af'			;4339   ; los otros A y banderas
-	ccf			;433a   ; al reves
-	ex af,af'			;433b   ; los otros A y banderas
-	ret			;433c   ; vuelve
+	ex af,af'			;4339   ; guarda A en el otro juego
+	ccf			;433a   ; el acarreo, del reves: ahora avisa de lo contrario
+	ex af,af'			;433b   ; recupera el A guardado
+	ret			;433c   ; fin de pinta_luz
 medio_byte_de_luz:		; Deja ver medio byte del fondo
-	ex af,af'			;433d   ; los otros A y banderas
-	ccf			;433e   ; al reves
+	ex af,af'			;433d   ; guarda A en el otro juego: la mitad derecha
+	ccf			;433e   ; el acarreo, del reves: ahora avisa de lo contrario
 	ld c,00fh		;433f   ; la mitad derecha
-	jr c,medio_byte_de_luz_1		;4341   ; si: sigue en medio_byte_de_luz
+	jr c,medio_byte_de_luz_1		;4341   ; si: adelante, a 0x4345: estado del dibujo
 	ld c,0f0h		;4343   ; la izquierda
 medio_byte_de_luz_1:
-	ex af,af'			;4345   ; los otros A y banderas
+	ex af,af'			;4345   ; recupera el A guardado: estado del dibujo
 	ld a,(ix+000h)		;4346   ; estado del dibujo
 	and c			;4349   ; la primera linea
 	ld (ix+000h),a		;434a   ; estado del dibujo
@@ -7765,89 +7765,89 @@ medio_byte_de_luz_1:
 	ld a,(ix+01eh)		;435b   ; la cuarta
 	and c			;435e   ; la cuarta, tapada
 	ld (ix+01eh),a		;435f   ; escrita
-	ret			;4362   ; vuelve
+	ret			;4362   ; fin de medio_byte_de_luz
 a_la_pantalla:		; Lleva a la VRAM todos los rectangulos repintados
 	ld ix,02358h		;4363   ; el dibujo de Guillermo
 a_la_pantalla_1:
 	ld a,(ix+000h)		;4367   ; estado del dibujo
-	cp 0ffh		;436a   ; 0xFF: se acaba la lista
+	cp 0ffh		;436a   ; 0xFF: se acabaron las figuras
 	jr z,fin_de_figuras		;436c   ; si: vuelve a empezar por si quedan
 	cp 0feh		;436e   ; 0xFE: no se ve
-	jr z,a_la_pantalla_2		;4370   ; si: sigue en a_la_pantalla
+	jr z,a_la_pantalla_2		;4370   ; si: adelante, a 0x438F: veinte bytes por figura
 	and 040h		;4372   ; 0x40: se ha montado?
-	jr z,a_la_pantalla_2		;4374   ; si: sigue en a_la_pantalla
+	jr z,a_la_pantalla_2		;4374   ; si: adelante, a 0x438F: veinte bytes por figura
 	call rectangulo_a_vram		;4376   ; copia un rectangulo a la VRAM
 	res 7,(ix+000h)		;4379   ; quita el bit 7: estado del dibujo
 	res 6,(ix+000h)		;437d   ; quita el bit 6: estado del dibujo
 	bit 7,(ix+005h)		;4381   ; mira el bit 7: ancho
-	jr z,a_la_pantalla_2		;4385   ; si: sigue en a_la_pantalla
+	jr z,a_la_pantalla_2		;4385   ; si: adelante, a 0x438F: veinte bytes por figura
 	res 7,(ix+005h)		;4387   ; quita el bit 7: ancho
 	ld (ix+000h),0feh		;438b   ; estado del dibujo
 a_la_pantalla_2:
 	ld bc,00014h		;438f   ; veinte bytes por figura
-	add ix,bc		;4392   ; la ficha siguiente
-	jp a_la_pantalla_1		;4394   ; sigue en a_la_pantalla
+	add ix,bc		;4392   ; IX, 20 mas: a lo que sigue
+	jp a_la_pantalla_1		;4394   ; atras, a 0x4367: estado del dibujo
 fin_de_figuras:		; Vuelve a empezar por si quedan
 	ld sp,(04054h)		;4397   ; la pila mientras se dibujan las figuras
 	jp dibuja_figuras		;439b   ; dibuja todas las figuras que hayan cambiado
 rectangulo_a_vram:		; Copia un rectangulo a la VRAM
-	xor a			;439e   ; cero
+	xor a			;439e   ; cero: de momento no se salta nada
 	ld h,(ix+00dh)		;439f   ; linea del rectangulo
 	ld b,(ix+00fh)		;43a2   ; alto del rectangulo
-	exx			;43a5   ; los otros registros
+	exx			;43a5   ; cambia al otro juego de registros: lo que se salta del montaje
 	ld de,00000h		;43a6   ; lo que se salta del montaje
-	exx			;43a9   ; los otros registros
+	exx			;43a9   ; vuelve a los de antes: la linea
 	ld a,h			;43aa   ; la linea
 	cp 0c8h		;43ab   ; 200: debajo de todo
-	ret nc			;43ad   ; si pasa, vuelve
+	ret nc			;43ad   ; queda debajo de la zona de juego: no se ve
 	sub 028h		;43ae   ; 40 lineas de margen
 	ld h,a			;43b0   ; la linea en pantalla
-	jr nc,rectangulo_a_vram_1		;43b1   ; no: sigue en rectangulo_a_vram
+	jr nc,rectangulo_a_vram_1		;43b1   ; no: adelante, a 0x43C8: su hueco en la zona de montaje
 	neg		;43b3   ; lo que se sale por arriba
 	cp b			;43b5   ; es todo?
-	ret nc			;43b6   ; si pasa, vuelve
-	exx			;43b7   ; los otros registros
+	ret nc			;43b6   ; se sale entera por arriba: no se ve
+	exx			;43b7   ; cambia al otro juego de registros: 16 bits
 	ld h,000h		;43b8   ; 16 bits
 	ld l,(ix+00eh)		;43ba   ; ancho del rectangulo
-	srl l		;43bd   ; entre 2
+	srl l		;43bd   ; entre 2: ancho del rectangulo
 	call multiplica		;43bf   ; DE = A x HL
-	exx			;43c2   ; los otros registros
+	exx			;43c2   ; vuelve a los de antes: el alto
 	ld a,b			;43c3   ; el alto
 	add a,h			;43c4   ; menos lo que se sale
 	ld b,a			;43c5   ; el que queda
 	ld h,000h		;43c6   ; desde la linea 0
 rectangulo_a_vram_1:
-	exx			;43c8   ; los otros registros
+	exx			;43c8   ; cambia al otro juego de registros: su hueco en la zona de montaje
 	ld l,(ix+010h)		;43c9   ; su hueco en la zona de montaje
 	ld h,(ix+011h)		;43cc   ; su hueco, byte alto
 	add hl,de			;43cf   ; mas lo que se salta
-	exx			;43d0   ; los otros registros
+	exx			;43d0   ; vuelve a los de antes: columna del rectangulo
 	ld l,(ix+00ch)		;43d1   ; columna del rectangulo
 	ld c,(ix+00eh)		;43d4   ; ancho del rectangulo
 	ld a,c			;43d7   ; el ancho
-	srl a		;43d8   ; entre 2
+	srl a		;43d8   ; entre 2: el ancho
 	ld (04446h),a		;43da   ; lo escribe dentro de la instruccion de 0x4445
-	add a,a			;43dd   ; x 8
-	add a,a			;43de   ; x 8
-	add a,a			;43df   ; x 8
+	add a,a			;43dd   ; el ancho x 8: lo que ocupa una fila de losetas
+	add a,a			;43de   ; el ancho x 8: lo que ocupa una fila de losetas
+	add a,a			;43df   ; el ancho x 8: lo que ocupa una fila de losetas
 	ld (04455h),a		;43e0   ; lo escribe dentro de la instruccion de 0x4454
 	ld a,l			;43e3   ; la columna
 	cp 048h		;43e4   ; 72: a la derecha de todo
-	ret nc			;43e6   ; si pasa, vuelve
+	ret nc			;43e6   ; queda a la derecha: no se ve
 	sub 008h		;43e7   ; ocho de margen
 	ld l,a			;43e9   ; la columna en pantalla
-	jr nc,rectangulo_a_vram_2		;43ea   ; no: sigue en rectangulo_a_vram
+	jr nc,rectangulo_a_vram_2		;43ea   ; no: adelante, a 0x4400: el ancho
 	neg		;43ec   ; lo que se sale por la izquierda
 	cp (ix+00eh)		;43ee   ; ancho del rectangulo
-	ret nc			;43f1   ; si pasa, vuelve
-	srl a		;43f2   ; entre 2
-	exx			;43f4   ; los otros registros
-	add a,l			;43f5   ; HL + A
-	ld l,a			;43f6   ; HL + A
-	adc a,h			;43f7   ; HL + A
-	sub l			;43f8   ; HL + A
-	ld h,a			;43f9   ; HL + A
-	exx			;43fa   ; los otros registros
+	ret nc			;43f1   ; se sale entera por la izquierda: no se ve
+	srl a		;43f2   ; entre 2: ocho de margen
+	exx			;43f4   ; cambia al otro juego de registros
+	add a,l			;43f5   ; HL + A, sin tocar otros registros
+	ld l,a			;43f6   ; L, ya sumado
+	adc a,h			;43f7   ; el acarreo pasa a H
+	sub l			;43f8   ; sin contar L dos veces
+	ld h,a			;43f9   ; H, ya sumado: HL listo
+	exx			;43fa   ; vuelve a los de antes: el ancho
 	ld a,c			;43fb   ; el ancho
 	add a,l			;43fc   ; menos lo que se sale
 	ld c,a			;43fd   ; el que queda
@@ -7856,81 +7856,81 @@ rectangulo_a_vram_2:
 	ld a,c			;4400   ; el ancho
 	add a,l			;4401   ; donde acaba
 	sub 040h		;4402   ; 64: el borde derecho
-	jr c,rectangulo_a_vram_3		;4404   ; si: sigue en rectangulo_a_vram
-	srl a		;4406   ; entre 2
-	add a,a			;4408   ; x 2
+	jr c,rectangulo_a_vram_3		;4404   ; si: adelante, a 0x440D: en bytes
+	srl a		;4406   ; entre 2: 64: el borde derecho
+	add a,a			;4408   ; de vuelta a medios bytes, redondeado
 	neg		;4409   ; lo que sobra
 	add a,c			;440b   ; se quita
 	ld c,a			;440c   ; el que queda
 rectangulo_a_vram_3:
 	ld a,c			;440d   ; en bytes
-	srl a		;440e   ; entre 2
+	srl a		;440e   ; entre 2: en bytes
 	ld (0443dh),a		;4410   ; lo escribe dentro de la instruccion de 0x443C
 	ld a,b			;4413   ; el alto
 	ld c,a			;4414   ; en C
 	add a,h			;4415   ; donde acaba
 	sub 0a0h		;4416   ; 160: el borde de abajo
-	jr c,rectangulo_a_vram_4		;4418   ; si: sigue en rectangulo_a_vram
+	jr c,rectangulo_a_vram_4		;4418   ; si: adelante, a 0x441E: el alto
 	neg		;441a   ; lo que sobra
 	add a,c			;441c   ; se quita
 	ld c,a			;441d   ; el que queda
 rectangulo_a_vram_4:
 	ld a,c			;441e   ; el alto
-	rrca			;441f   ; entre 8
-	rrca			;4420   ; entre 8
-	rrca			;4421   ; entre 8
+	rrca			;441f   ; entre 8: el alto
+	rrca			;4420   ; entre 8: el alto
+	rrca			;4421   ; entre 8: el alto
 	and 03fh		;4422   ; en filas de ocho lineas
 	ld (0442bh),a		;4424   ; lo escribe dentro de la instruccion de 0x442A
 	call a_vram		;4427   ; de columna y linea a direccion de la VRAM
-	ld b,000h		;442a   ; el numero lo pone el programa sobre la marcha
+	ld b,000h		;442a   ; el numero se escribe aqui desde 0x4424: en filas de ocho lineas
 rectangulo_a_vram_5:
-	push hl			;442c   ; lo aparta
-	exx			;442d   ; los otros registros
-	pop de			;442e   ; lo recupera
-	push hl			;442f   ; lo aparta
-	di			;4430   ; sin interrupciones
+	push hl			;442c   ; guarda HL, que saldra en DE
+	exx			;442d   ; cambia al otro juego de registros: la direccion en la VRAM
+	pop de			;442e   ; DE, con lo que habia en HL
+	push hl			;442f   ; guarda HL: el bucle lo gasta
+	di			;4430   ; sin interrupciones mientras: la direccion en la VRAM
 	ld a,e			;4431   ; la direccion en la VRAM
 	out (099h),a		;4432   ; al VDP
 	ld a,d			;4434   ; 14 bits
 	and 03fh		;4435   ; para escribir
 	or 040h		;4437   ; y byte alto
 	out (099h),a		;4439   ; al VDP
-	ei			;443b   ; con interrupciones
-	ld c,000h		;443c   ; el numero lo pone el programa sobre la marcha
+	ei			;443b   ; vuelven las interrupciones, y con ellas la musica
+	ld c,000h		;443c   ; el numero se escribe aqui desde 0x4410: en bytes
 rectangulo_a_vram_6:
 	ld b,008h		;443e   ; 8 vueltas
 	ld e,l			;4440   ; byte bajo
 	ld d,h			;4441   ; byte alto
 rectangulo_a_vram_7:
-	ld a,(hl)			;4442   ; lo lee de HL
+	ld a,(hl)			;4442   ; un byte del montaje
 	out (098h),a		;4443   ; a la VRAM
-	ld a,000h		;4445   ; el numero lo pone el programa sobre la marcha
-	add a,l			;4447   ; HL + A
-	ld l,a			;4448   ; HL + A
-	adc a,h			;4449   ; HL + A
-	sub l			;444a   ; HL + A
-	ld h,a			;444b   ; HL + A
-	djnz rectangulo_a_vram_7		;444c   ; y asi hasta acabar
-	ex de,hl			;444e   ; cambia DE por HL
-	inc hl			;444f   ; avanza en la tabla
+	ld a,000h		;4445   ; el numero se escribe aqui desde 0x43DA: el ancho
+	add a,l			;4447   ; HL + A, sin tocar otros registros
+	ld l,a			;4448   ; L, ya sumado
+	adc a,h			;4449   ; el acarreo pasa a H
+	sub l			;444a   ; sin contar L dos veces
+	ld h,a			;444b   ; H, ya sumado: HL listo
+	djnz rectangulo_a_vram_7		;444c   ; repite desde 0x4442, 8 vueltas: un byte del montaje
+	ex de,hl			;444e   ; HL pasa a DE, y al reves
+	inc hl			;444f   ; HL al byte siguiente, para la proxima
 	dec c			;4450   ; una letra menos
-	jr nz,rectangulo_a_vram_6		;4451   ; no: sigue en rectangulo_a_vram
-	pop hl			;4453   ; lo recupera
-	ld de,00000h		;4454   ; el numero lo pone el programa sobre la marcha
+	jr nz,rectangulo_a_vram_6		;4451   ; no: atras, a 0x443E: 8 vueltas
+	pop hl			;4453   ; HL otra vez: el ancho del montaje, que se escribe aqui
+	ld de,00000h		;4454   ; el ancho del montaje, que se escribe aqui
 	add hl,de			;4457   ; la fila siguiente del montaje
-	exx			;4458   ; los otros registros
+	exx			;4458   ; vuelve a los de antes: la fila siguiente en la VRAM
 	inc h			;4459   ; la fila siguiente en la VRAM
-	djnz rectangulo_a_vram_5		;445a   ; y asi hasta acabar
-	ret			;445c   ; vuelve
+	djnz rectangulo_a_vram_5		;445a   ; repite desde 0x442C, 256 vueltas
+	ret			;445c   ; fin de rectangulo_a_vram
 junta_rectangulos:		; Junta el sitio de antes y el de ahora
 	ld a,(02316h)		;445d   ; columna del rectangulo que se repinta
 	sub l			;4460   ; lo que va de una a otra
-	jr c,junta_rectangulos_2		;4461   ; si: sigue en junta_rectangulos
+	jr c,junta_rectangulos_2		;4461   ; si: adelante, a 0x4481: positivo
 	ld c,a			;4463   ; en C
 	ld a,(02318h)		;4464   ; ancho del rectangulo que se repinta
 	add a,c			;4467   ; mas el ancho
 	cp e			;4468   ; llega mas lejos?
-	jr c,junta_rectangulos_1		;4469   ; si: sigue en junta_rectangulos
+	jr c,junta_rectangulos_1		;4469   ; si: adelante, a 0x446C: lo que se sale de la loseta
 	ld e,a			;446b   ; el que llegue mas lejos
 junta_rectangulos_1:
 	ld a,l			;446c   ; lo que se sale de la loseta
@@ -7944,14 +7944,14 @@ junta_rectangulos_1:
 	add a,003h		;4478   ; redondeado
 	and 0fch		;447a   ; a losetas enteras
 	ld (02318h),a		;447c   ; guarda ancho del rectangulo que se repinta
-	jr junta_rectangulos_3		;447f   ; sigue en junta_rectangulos
+	jr junta_rectangulos_3		;447f   ; adelante, a 0x4493: linea del rectangulo que se repinta
 junta_rectangulos_2:
 	neg		;4481   ; positivo
 	add a,e			;4483   ; mas el ancho del otro
 	ld c,a			;4484   ; en C
 	ld a,(02318h)		;4485   ; ancho del rectangulo que se repinta
 	cp c			;4488   ; es menor?
-	jr nc,junta_rectangulos_3		;4489   ; no: sigue en junta_rectangulos
+	jr nc,junta_rectangulos_3		;4489   ; no: adelante, a 0x4493: linea del rectangulo que se repinta
 	ld a,c			;448b   ; el mayor
 	add a,003h		;448c   ; redondeado
 	and 0fch		;448e   ; a losetas enteras
@@ -7959,12 +7959,12 @@ junta_rectangulos_2:
 junta_rectangulos_3:
 	ld a,(02317h)		;4493   ; linea del rectangulo que se repinta
 	sub h			;4496   ; lo que va de una a otra
-	jr c,junta_rectangulos_6		;4497   ; si: sigue en junta_rectangulos
+	jr c,junta_rectangulos_6		;4497   ; si: adelante, a 0x44B6: positivo
 	ld c,a			;4499   ; en C
 	ld a,(02319h)		;449a   ; alto del rectangulo que se repinta
 	add a,c			;449d   ; mas el alto
 	cp d			;449e   ; llega mas lejos?
-	jr c,junta_rectangulos_4		;449f   ; si: sigue en junta_rectangulos
+	jr c,junta_rectangulos_4		;449f   ; si: adelante, a 0x44A2: lo que se sale de la loseta
 	ld d,a			;44a1   ; el que llegue mas lejos
 junta_rectangulos_4:
 	ld a,h			;44a2   ; lo que se sale de la loseta
@@ -7979,30 +7979,30 @@ junta_rectangulos_5:
 	add a,007h		;44ae   ; redondeado
 	and 0f8h		;44b0   ; a losetas enteras
 	ld (02319h),a		;44b2   ; guarda alto del rectangulo que se repinta
-	ret			;44b5   ; vuelve
+	ret			;44b5   ; fin de junta_rectangulos
 junta_rectangulos_6:
 	neg		;44b6   ; positivo
 	add a,d			;44b8   ; mas el alto del otro
 	ld c,a			;44b9   ; en C
 	ld a,(02319h)		;44ba   ; alto del rectangulo que se repinta
 	cp c			;44bd   ; es menor?
-	ret nc			;44be   ; si pasa, vuelve
+	ret nc			;44be   ; el alto del otro ya llegaba
 	ld a,c			;44bf   ; el mayor
-	jr junta_rectangulos_5		;44c0   ; sigue en junta_rectangulos
+	jr junta_rectangulos_5		;44c0   ; atras, a 0x44AE: redondeado
 multiplica:		; DE = A x HL
 	ld b,008h		;44c2   ; 8 vueltas
 	ld de,00000h		;44c4   ; el resultado
 multiplica_1:
-	srl a		;44c7   ; entre 2
-	jr nc,multiplica_2		;44c9   ; no: sigue en multiplica
-	push hl			;44cb   ; lo aparta
+	srl a		;44c7   ; el bit que toca del multiplicador, al acarreo
+	jr nc,multiplica_2		;44c9   ; no: adelante, a 0x44CF: el multiplicando, x 2
+	push hl			;44cb   ; guarda el multiplicando, ya desplazado
 	add hl,de			;44cc   ; si el bit esta puesto, suma
-	ex de,hl			;44cd   ; cambia DE por HL
-	pop hl			;44ce   ; lo recupera
+	ex de,hl			;44cd   ; HL pasa a DE: si el bit esta puesto, suma
+	pop hl			;44ce   ; HL otra vez: el multiplicando, x 2
 multiplica_2:
-	add hl,hl			;44cf   ; x 2
-	djnz multiplica_1		;44d0   ; y asi hasta acabar
-	ret			;44d2   ; vuelve
+	add hl,hl			;44cf   ; el multiplicando, x 2
+	djnz multiplica_1		;44d0   ; repite desde 0x44C7, 8 vueltas: el bit que toca del multiplicador
+	ret			;44d2   ; fin de multiplica
 cuadra_a_losetas:		; Agranda el rectangulo hasta losetas enteras
 	ld a,h			;44d3   ; la linea
 	and 007h		;44d4   ; lo que se sale de la loseta
@@ -8026,32 +8026,32 @@ cuadra_a_losetas:		; Agranda el rectangulo hasta losetas enteras
 	add a,003h		;44ec   ; redondeado
 	and 0fch		;44ee   ; a losetas enteras
 	ld e,a			;44f0   ; el nuevo
-	ret			;44f1   ; vuelve
+	ret			;44f1   ; fin de cuadra_a_losetas
 recorta:		; Recorta en una direccion la figura al rectangulo
 	ld a,l			;44f2   ; donde empieza el rectangulo
 	sub h			;44f3   ; menos donde empieza la figura
-	jr z,recorta_2		;44f4   ; si: sigue en recorta
-	jr c,recorta_3		;44f6   ; si: sigue en recorta
+	jr z,recorta_2		;44f4   ; si: adelante, a 0x4507: empiezan a la vez
+	jr c,recorta_3		;44f6   ; si: adelante, a 0x450F: nada que saltar del dibujo
 	cp d			;44f8   ; esta mas alla de la figura?
 	jr nc,fuera		;44f9   ; no: no se tocan
 	ld h,a			;44fb   ; lo que hay que saltar del dibujo
 	ld l,000h		;44fc   ; nada del rectangulo
 	add a,e			;44fe   ; hasta donde llega
 	cp d			;44ff   ; cabe todo?
-	jr nc,recorta_1		;4500   ; no: sigue en recorta
+	jr nc,recorta_1		;4500   ; no: adelante, a 0x4504: el de la figura
 	ld a,e			;4502   ; el del rectangulo
-	ret			;4503   ; vuelve
+	ret			;4503   ; fin de recorta
 recorta_1:
 	ld a,d			;4504   ; el de la figura
 	sub h			;4505   ; menos lo saltado
-	ret			;4506   ; vuelve
+	ret			;4506   ; fin de recorta
 recorta_2:
 	ld hl,00000h		;4507   ; empiezan a la vez
 	ld a,e			;450a   ; el del rectangulo
 	cp d			;450b   ; cabe?
-	ret c			;450c   ; si no llega, vuelve
+	ret c			;450c   ; cabe: el alto o ancho es el de la figura
 	ld a,d			;450d   ; el de la figura
-	ret			;450e   ; vuelve
+	ret			;450e   ; fin de recorta
 recorta_3:
 	ld h,000h		;450f   ; nada que saltar del dibujo
 	neg		;4511   ; positivo
@@ -8061,20 +8061,20 @@ recorta_3:
 	neg		;4517   ; lo que queda
 	add a,e			;4519   ; del rectangulo
 	cp d			;451a   ; cabe?
-	ret c			;451b   ; si no llega, vuelve
-	ret z			;451c   ; si es, vuelve
+	ret c			;451b   ; cabe: el alto o ancho es el de la figura
+	ret z			;451c   ; justo: el alto o ancho es el de la figura
 	ld a,d			;451d   ; el de la figura
-	ret			;451e   ; vuelve
+	ret			;451e   ; fin de recorta
 fuera:		; No se tocan: a la siguiente
-	pop hl			;451f   ; lo recupera
+	pop hl			;451f   ; saca HL, que se guardo antes de llegar aqui
 	jp mezcla_figuras		;4520   ; pone en el rectangulo todas las figuras que lo tocan
 borra_marca:		; Quita la marca de la loseta ya pintada
-	ret			;4523   ; vuelve
+	ret			;4523   ; ret o nop: segun convenga, quita la marca o no
 quita_marca:		; La marca de la loseta ya pintada, fuera
 	call dentro_del_fondo		;4524   ; acarreo si IX se sale del fondo
-	ret c			;4527   ; si no llega, vuelve
+	ret c			;4527   ; fuera del fondo no hay marca que quitar
 	res 7,(ix+000h)		;4528   ; quita el bit 7: estado del dibujo
-	ret			;452c   ; vuelve
+	ret			;452c   ; fin de quita_marca
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_9: Resto de otra version de lo mismo
@@ -8093,26 +8093,26 @@ fondo_hasta:		; Pinta el decorado que va por delante de una figura y detras de l
 	inc c			;4542   ; uno mas en X
 	inc b			;4543   ; y en Y
 	ld (0457eh),bc		;4544   ; guarda profundidad de la figura que se pinta
-	exx			;4548   ; los otros registros
+	exx			;4548   ; cambia al otro juego de registros: la zona de montaje
 	ld de,(04248h)		;4549   ; la zona de montaje
-	exx			;454d   ; los otros registros
+	exx			;454d   ; vuelve a los de antes: la loseta de arriba del rectangulo
 	ld ix,(025d6h)		;454e   ; la loseta de arriba del rectangulo
 	ld bc,(02318h)		;4552   ; ancho del rectangulo que se repinta
 	ld a,c			;4556   ; el ancho
-	srl a		;4557   ; entre 2
+	srl a		;4557   ; entre 2: el ancho
 	dec a			;4559   ; menos uno
 	ld (046f0h),a		;455a   ; lo escribe dentro de la instruccion de 0x46EF
 	srl b		;455d   ; el alto
-	srl b		;455f   ; entre 8
+	srl b		;455f   ; el alto entre 8: las filas de losetas
 	srl b		;4561   ; son las filas
-	srl c		;4563   ; entre 4
-	srl c		;4565   ; entre 4
+	srl c		;4563   ; entre 4: son las filas
+	srl c		;4565   ; entre 4: son las filas
 fondo_hasta_1:
-	push bc			;4567   ; lo aparta
-	push ix		;4568   ; lo aparta
-	exx			;456a   ; los otros registros
-	push de			;456b   ; lo aparta
-	exx			;456c   ; los otros registros
+	push bc			;4567   ; guarda BC mientras llama a dentro_del_fondo y pinta_loseta
+	push ix		;4568   ; guarda IX mientras llama a dentro_del_fondo y pinta_loseta
+	exx			;456a   ; cambia al otro juego de registros: las losetas de esta fila
+	push de			;456b   ; guarda DE mientras llama a dentro_del_fondo y pinta_loseta
+	exx			;456c   ; vuelve a los de antes: las losetas de esta fila
 	ld b,c			;456d   ; las losetas de esta fila
 fondo_hasta_2:
 	ld c,002h		;456e   ; dos capas: atras y delante
@@ -8120,75 +8120,75 @@ fondo_hasta_2:
 	ld (04589h),hl		;4573   ; lo escribe dentro de la instruccion de 0x4588
 fondo_hasta_3:
 	ld a,(ix+002h)		;4576   ; la loseta
-	and a			;4579   ; es cero?
-	jr z,fondo_hasta_8		;457a   ; si: sigue en fondo_hasta
-	exx			;457c   ; los otros registros
-	ld bc,00000h		;457d   ; el numero lo pone el programa sobre la marcha
-	ld hl,00000h		;4580   ; el numero lo pone el programa sobre la marcha
+	and a			;4579   ; sin loseta en esta capa, a la otra
+	jr z,fondo_hasta_8		;457a   ; si: adelante, a 0x45C3: quita la marca de la loseta ya pintada
+	exx			;457c   ; cambia al otro juego de registros: la profundidad de esta figura
+	ld bc,00000h		;457d   ; la profundidad de esta figura, que se escribe aqui
+	ld hl,00000h		;4580   ; la profundidad de la anterior, que se escribe aqui
 	ld a,(ix+000h)		;4583   ; profundidad en X
 	bit 7,a		;4586   ; ya pintada, el bit 7?
-	jp nz,fondo_hasta_4		;4588   ; no: sigue en fondo_hasta
+	jp nz,fondo_hasta_4		;4588   ; no: adelante, a 0x458B: va por detras de la figura de antes en X
 fondo_hasta_4:
 	cp l			;458b   ; va por detras de la figura de antes en X?
 	ld a,(ix+001h)		;458c   ; profundidad en Y
-	jr nc,fondo_hasta_5		;458f   ; no: sigue en fondo_hasta
+	jr nc,fondo_hasta_5		;458f   ; no: adelante, a 0x4596: y por delante de esta
 	cp h			;4591   ; y en Y?
-	jr nc,fondo_hasta_5		;4592   ; no: sigue en fondo_hasta
-	jr fondo_hasta_7		;4594   ; sigue en fondo_hasta
+	jr nc,fondo_hasta_5		;4592   ; no: adelante, a 0x4596: y por delante de esta
+	jr fondo_hasta_7		;4594   ; adelante, a 0x45C2: quita la marca de la loseta ya pintada
 fondo_hasta_5:
 	cp b			;4596   ; y por delante de esta?
-	jr nc,fondo_hasta_7		;4597   ; no: sigue en fondo_hasta
+	jr nc,fondo_hasta_7		;4597   ; no: adelante, a 0x45C2: quita la marca de la loseta ya pintada
 	ld a,(ix+000h)		;4599   ; profundidad en X
 	cp c			;459c   ; en los dos ejes
-	jr nc,fondo_hasta_7		;459d   ; no: sigue en fondo_hasta
+	jr nc,fondo_hasta_7		;459d   ; no: adelante, a 0x45C2: quita la marca de la loseta ya pintada
 	bit 7,(ix+000h)		;459f   ; mira el bit 7: profundidad en X
-	jr nz,fondo_hasta_7		;45a3   ; no: sigue en fondo_hasta
+	jr nz,fondo_hasta_7		;45a3   ; no: adelante, a 0x45C2: quita la marca de la loseta ya pintada
 	ld hl,fondo_hasta_6		;45a5   ; la rutina: sigue en fondo_hasta
 	ld (04589h),hl		;45a8   ; lo escribe dentro de la instruccion de 0x4588
-	push de			;45ab   ; lo aparta
+	push de			;45ab   ; guarda DE mientras llama a dentro_del_fondo
 	call dentro_del_fondo		;45ac   ; acarreo si IX se sale del fondo
-	pop de			;45af   ; lo recupera
-	jr c,fondo_hasta_6		;45b0   ; si: sigue en fondo_hasta
+	pop de			;45af   ; DE otra vez: pone el bit 7: profundidad en X
+	jr c,fondo_hasta_6		;45b0   ; si: adelante, a 0x45B6: la loseta
 	set 7,(ix+000h)		;45b2   ; pone el bit 7: profundidad en X
 fondo_hasta_6:
-	push de			;45b6   ; lo aparta
-	exx			;45b7   ; los otros registros
-	push bc			;45b8   ; lo aparta
+	push de			;45b6   ; guarda DE mientras llama a pinta_loseta
+	exx			;45b7   ; vuelve a los de antes: la loseta
+	push bc			;45b8   ; guarda BC mientras llama a pinta_loseta
 	ld a,(ix+002h)		;45b9   ; la loseta
 	call pinta_loseta		;45bc   ; pinta la loseta A en DE, con su mascara
-	pop bc			;45bf   ; lo recupera
-	exx			;45c0   ; los otros registros
-	pop de			;45c1   ; lo recupera
+	pop bc			;45bf   ; BC otra vez: quita la marca de la loseta ya pintada
+	exx			;45c0   ; cambia al otro juego de registros: quita la marca de la loseta ya pintada
+	pop de			;45c1   ; DE otra vez: quita la marca de la loseta ya pintada
 fondo_hasta_7:
-	exx			;45c2   ; los otros registros
+	exx			;45c2   ; vuelve a los de antes: quita la marca de la loseta ya pintada
 fondo_hasta_8:
 	call borra_marca		;45c3   ; quita la marca de la loseta ya pintada
-	inc ix		;45c6   ; el siguiente
-	inc ix		;45c8   ; el siguiente
-	inc ix		;45ca   ; el siguiente
+	inc ix		;45c6   ; IX al byte siguiente
+	inc ix		;45c8   ; IX al byte siguiente
+	inc ix		;45ca   ; IX al byte siguiente
 	dec c			;45cc   ; la otra capa
-	jr nz,fondo_hasta_3		;45cd   ; no: sigue en fondo_hasta
-	exx			;45cf   ; los otros registros
-	inc de			;45d0   ; avanza el destino
-	inc de			;45d1   ; avanza el destino
-	exx			;45d2   ; los otros registros
-	djnz fondo_hasta_2		;45d3   ; y asi hasta acabar
-	exx			;45d5   ; los otros registros
-	pop de			;45d6   ; lo recupera
+	jr nz,fondo_hasta_3		;45cd   ; no: atras, a 0x4576: la loseta
+	exx			;45cf   ; cambia al otro juego de registros
+	inc de			;45d0   ; DE al byte siguiente, para la proxima
+	inc de			;45d1   ; DE al byte siguiente, para la proxima
+	exx			;45d2   ; vuelve a los de antes: ancho del rectangulo que se repinta
+	djnz fondo_hasta_2		;45d3   ; repite desde 0x456E, B vueltas: dos capas: atras y delante
+	exx			;45d5   ; cambia al otro juego de registros: ancho del rectangulo que se repinta
+	pop de			;45d6   ; DE otra vez: ancho del rectangulo que se repinta
 	ld hl,(02318h)		;45d7   ; ancho del rectangulo que se repinta
 	ld h,000h		;45da   ; 16 bits
-	add hl,hl			;45dc   ; x 4
-	add hl,hl			;45dd   ; x 4
+	add hl,hl			;45dc   ; x 4: 16 bits
+	add hl,hl			;45dd   ; x 4: 16 bits
 	add hl,de			;45de   ; la fila siguiente del montaje
-	ex de,hl			;45df   ; cambia DE por HL
-	exx			;45e0   ; los otros registros
-	pop ix		;45e1   ; lo recupera
+	ex de,hl			;45df   ; HL pasa a DE: la fila siguiente del montaje
+	exx			;45e0   ; vuelve a los de antes: 96 bytes: la fila siguiente del fondo
+	pop ix		;45e1   ; IX otra vez: 96 bytes: la fila siguiente del fondo
 	ld bc,00060h		;45e3   ; 96 bytes: la fila siguiente del fondo
-	add ix,bc		;45e6   ; la ficha siguiente
-	pop bc			;45e8   ; lo recupera
+	add ix,bc		;45e6   ; IX, 96 mas: a lo que sigue
+	pop bc			;45e8   ; BC otra vez: una fila menos
 	dec b			;45e9   ; una fila menos
-	jp nz,fondo_hasta_1		;45ea   ; no: sigue en fondo_hasta
-	ret			;45ed   ; vuelve
+	jp nz,fondo_hasta_1		;45ea   ; no: atras, a 0x4567
+	ret			;45ed   ; fin de fondo_hasta
 
 ; ----------------------------------------------------------------------
 ; =====  La pantalla nueva se abre en espiral  =====
@@ -8207,9 +8207,9 @@ ensenia_fondo:		; Ensenia el decorado en espiral, del centro hacia fuera
 	inc a			;4608   ; uno mas: hacia la izquierda
 	ld (04648h),a		;4609   ; lo escribe dentro de la instruccion de 0x4647
 ensenia_fondo_1:
-	ld a,014h		;460c   ; el numero lo pone el programa sobre la marcha
+	ld a,014h		;460c   ; el numero se escribe aqui desde 0x45FC y 0x4614: los pasos hacia la derecha
 	cp 014h		;460e   ; 20: ya esta toda
-	ret nc			;4610   ; si pasa, vuelve
+	ret nc			;4610   ; la espiral ha llegado a los bordes
 	ld b,a			;4611   ; los de esta vez
 	inc a			;4612   ; dos mas
 	inc a			;4613   ; la proxima
@@ -8219,7 +8219,7 @@ ensenia_fondo_1:
 	ld h,008h		;461b   ; ocho lineas
 	ld l,000h		;461d   ; misma columna
 	call linea_de_losetas		;461f   ; pinta una fila o una columna de losetas
-	ld a,00fh		;4622   ; el numero lo pone el programa sobre la marcha
+	ld a,00fh		;4622   ; el numero se escribe aqui desde 0x4605 y 0x4627: hacia abajo, el primero
 	ld b,a			;4624   ; los de esta vez
 	inc a			;4625   ; dos mas
 	inc a			;4626   ; la proxima
@@ -8228,7 +8228,7 @@ ensenia_fondo_1:
 	ld bc,00006h		;462b   ; hacia la derecha en el fondo
 	ld hl,00004h		;462e   ; cuatro columnas
 	call linea_de_losetas		;4631   ; pinta una fila o una columna de losetas
-	ld a,00fh		;4634   ; el numero lo pone el programa sobre la marcha
+	ld a,00fh		;4634   ; el numero se escribe aqui desde 0x4600 y 0x4639: uno mas: hacia arriba
 	ld b,a			;4636   ; los de esta vez
 	inc a			;4637   ; dos mas
 	inc a			;4638   ; la proxima
@@ -8238,7 +8238,7 @@ ensenia_fondo_1:
 	ld h,0f8h		;4640   ; ocho lineas menos
 	ld l,000h		;4642   ; misma columna
 	call linea_de_losetas		;4644   ; pinta una fila o una columna de losetas
-	ld a,00fh		;4647   ; el numero lo pone el programa sobre la marcha
+	ld a,00fh		;4647   ; el numero se escribe aqui desde 0x4609 y 0x464C: uno mas: hacia la izquierda
 	ld b,a			;4649   ; los de esta vez
 	inc a			;464a   ; dos mas
 	inc a			;464b   ; la proxima
@@ -8248,126 +8248,126 @@ ensenia_fondo_1:
 	ld h,000h		;4653   ; misma linea
 	ld l,0fch		;4655   ; cuatro columnas menos
 	call linea_de_losetas		;4657   ; pinta una fila o una columna de losetas
-	jr ensenia_fondo_1		;465a   ; sigue en ensenia_fondo
+	jr ensenia_fondo_1		;465a   ; atras, a 0x460C: 20: ya esta toda
 linea_de_losetas:		; Pinta una fila o una columna de losetas
 	ld (046c3h),hl		;465c   ; lo escribe dentro de la instruccion de 0x46C2
 	ld (04695h),bc		;465f   ; lo escribe dentro de la instruccion de 0x4694
-	push de			;4663   ; lo aparta
+	push de			;4663   ; guarda DE mientras llama a pinta_loseta_exx
 	ld l,a			;4664   ; cuantas losetas
 	ld h,000h		;4665   ; 16 bits
-	add hl,hl			;4667   ; x 16
-	add hl,hl			;4668   ; x 16
-	add hl,hl			;4669   ; x 16
-	add hl,hl			;466a   ; x 16
+	add hl,hl			;4667   ; x 16: 16 bits
+	add hl,hl			;4668   ; x 16: 16 bits
+	add hl,hl			;4669   ; x 16: 16 bits
+	add hl,hl			;466a   ; x 16: 16 bits
 	ld b,h			;466b   ; lo que ocupan
 	ld c,l			;466c   ; en BC
 	ld hl,0c500h		;466d   ; la zona de montaje
 	ld de,0c501h		;4670   ; y lo de detras
 	ld (hl),000h		;4673   ; a cero
-	ldir		;4675   ; lo copia
+	ldir		;4675   ; copia donde se montan las figuras antes de ir en: y lo de detras
 	ld de,0c500h		;4677   ; la zona de montaje
 	ld b,a			;467a   ; las losetas
 	ld c,a			;467b   ; se guarda
 linea_de_losetas_1:
-	push bc			;467c   ; lo aparta
-	push de			;467d   ; lo aparta
+	push bc			;467c   ; guarda BC mientras llama a pinta_loseta_exx
+	push de			;467d   ; guarda DE mientras llama a pinta_loseta_exx
 	ld a,(ix+002h)		;467e   ; la loseta
-	and a			;4681   ; es cero?
+	and a			;4681   ; si hay loseta detras, la pinta
 	call nz,pinta_loseta_exx		;4682   ; pinta una loseta
 	ld a,(ix+005h)		;4685   ; la loseta de delante
-	and a			;4688   ; es cero?
+	and a			;4688   ; si hay loseta delante, la pinta
 	call nz,pinta_loseta_exx		;4689   ; pinta una loseta
-	pop de			;468c   ; lo recupera
+	pop de			;468c   ; DE otra vez: dieciseis bytes por loseta
 	ld a,010h		;468d   ; dieciseis bytes por loseta
-	add a,e			;468f   ; DE + A
-	ld e,a			;4690   ; DE + A
-	adc a,d			;4691   ; DE + A
-	sub e			;4692   ; DE + A
-	ld d,a			;4693   ; DE + A
-	ld bc,00000h		;4694   ; el numero lo pone el programa sobre la marcha
-	add ix,bc		;4697   ; la ficha siguiente
-	pop bc			;4699   ; lo recupera
-	djnz linea_de_losetas_1		;469a   ; y asi hasta acabar
+	add a,e			;468f   ; DE + A, sin tocar otros registros
+	ld e,a			;4690   ; E, ya sumado
+	adc a,d			;4691   ; el acarreo pasa a D
+	sub e			;4692   ; sin contar E dos veces
+	ld d,a			;4693   ; D, ya sumado: DE listo
+	ld bc,00000h		;4694   ; lo que separa dos losetas en el fondo, que se escribe aqui
+	add ix,bc		;4697   ; IX, 0 mas: a lo que sigue
+	pop bc			;4699   ; BC otra vez: cuantas son
+	djnz linea_de_losetas_1		;469a   ; repite desde 0x467C, B vueltas: la loseta
 	ld b,c			;469c   ; cuantas son
-	pop de			;469d   ; lo recupera
+	pop de			;469d   ; DE otra vez: la zona de montaje
 	ld hl,0c500h		;469e   ; la zona de montaje
 linea_de_losetas_2:
-	push bc			;46a1   ; lo aparta
-	push de			;46a2   ; lo aparta
-	ex de,hl			;46a3   ; cambia DE por HL
+	push bc			;46a1   ; guarda BC mientras llama a a_vram y vram_escribir
+	push de			;46a2   ; guarda DE mientras llama a a_vram y vram_escribir
+	ex de,hl			;46a3   ; HL pasa a DE: donde se montan las figuras antes de ir
 	call a_vram		;46a4   ; de columna y linea a direccion de la VRAM
 	call vram_escribir		;46a7   ; prepara la VRAM para escribir en HL
-	push de			;46aa   ; lo aparta
+	push de			;46aa   ; guarda DE: el bucle lo gasta
 	ld b,008h		;46ab   ; 8 vueltas
 linea_de_losetas_3:
-	ld a,(de)			;46ad   ; lo lee de DE
+	ld a,(de)			;46ad   ; lee el byte que toca: a la VRAM
 	out (098h),a		;46ae   ; a la VRAM
-	inc de			;46b0   ; avanza el destino
-	inc de			;46b1   ; avanza el destino
-	djnz linea_de_losetas_3		;46b2   ; y asi hasta acabar
-	pop de			;46b4   ; lo recupera
-	inc de			;46b5   ; avanza el destino
+	inc de			;46b0   ; DE al byte siguiente, para la proxima
+	inc de			;46b1   ; DE al byte siguiente, para la proxima
+	djnz linea_de_losetas_3		;46b2   ; repite desde 0x46AD, 8 vueltas: a la VRAM
+	pop de			;46b4   ; DE otra vez: 8 vueltas
+	inc de			;46b5   ; DE al byte siguiente, que es el que toca
 	ld b,008h		;46b6   ; 8 vueltas
 linea_de_losetas_4:
-	ld a,(de)			;46b8   ; lo lee de DE
+	ld a,(de)			;46b8   ; lee el byte que toca: a la VRAM
 	out (098h),a		;46b9   ; a la VRAM
-	inc de			;46bb   ; avanza el destino
-	inc de			;46bc   ; avanza el destino
-	djnz linea_de_losetas_4		;46bd   ; y asi hasta acabar
+	inc de			;46bb   ; DE al byte siguiente, para la proxima
+	inc de			;46bc   ; DE al byte siguiente, para la proxima
+	djnz linea_de_losetas_4		;46bd   ; repite desde 0x46B8, 8 vueltas: a la VRAM
 	dec de			;46bf   ; se quita uno de mas
-	ex de,hl			;46c0   ; cambia DE por HL
-	pop de			;46c1   ; lo recupera
-	ld bc,00000h		;46c2   ; el numero lo pone el programa sobre la marcha
+	ex de,hl			;46c0   ; HL pasa a DE: se quita uno de mas
+	pop de			;46c1   ; DE otra vez: lo que avanza en la pantalla
+	ld bc,00000h		;46c2   ; lo que avanza en la pantalla, que se escribe aqui
 	ld a,b			;46c5   ; la linea
 	add a,d			;46c6   ; mas el paso
 	ld d,a			;46c7   ; la nueva
 	ld a,c			;46c8   ; la columna
 	add a,e			;46c9   ; mas el paso
 	ld e,a			;46ca   ; la nueva
-	pop bc			;46cb   ; lo recupera
-	djnz linea_de_losetas_2		;46cc   ; y asi hasta acabar
-	ret			;46ce   ; vuelve
+	pop bc			;46cb   ; BC otra vez, como en 0x46A1
+	djnz linea_de_losetas_2		;46cc   ; repite desde 0x46A1, B vueltas: de columna y linea a direccion
+	ret			;46ce   ; fin de linea_de_losetas
 pinta_loseta_exx:		; Pinta una loseta
-	push de			;46cf   ; lo aparta
-	exx			;46d0   ; los otros registros
-	pop de			;46d1   ; lo recupera
-	exx			;46d2   ; los otros registros
+	push de			;46cf   ; guarda donde se pinta
+	exx			;46d0   ; cambia al otro juego de registros: la loseta
+	pop de			;46d1   ; DE otra vez: la loseta
+	exx			;46d2   ; vuelve a los de antes: la loseta
 pinta_loseta:		; Pinta la loseta A en DE, con su mascara
-	exx			;46d3   ; los otros registros
+	exx			;46d3   ; cambia al otro juego de registros: la loseta
 	ld l,a			;46d4   ; la loseta
 	ld h,000h		;46d5   ; 16 bits
-	add hl,hl			;46d7   ; x 32
-	add hl,hl			;46d8   ; x 32
-	add hl,hl			;46d9   ; x 32
-	add hl,hl			;46da   ; x 32
-	add hl,hl			;46db   ; x 32
+	add hl,hl			;46d7   ; x 32: 16 bits
+	add hl,hl			;46d8   ; x 32: 16 bits
+	add hl,hl			;46d9   ; x 32: 16 bits
+	add hl,hl			;46da   ; x 32: 16 bits
+	add hl,hl			;46db   ; x 32: 16 bits
 	ld a,091h		;46dc   ; 0x9100: los dibujos de las losetas
 	add a,h			;46de   ; mas la suya
 	ld h,a			;46df   ; en HL
 	ld b,008h		;46e0   ; 8 vueltas
 pinta_loseta_1:
-	ld a,(de)			;46e2   ; lo lee de DE
+	ld a,(de)			;46e2   ; lo que hay en el montaje, medio izquierdo
 	and (hl)			;46e3   ; deja lo que no tapa
-	inc hl			;46e4   ; avanza en la tabla
+	inc hl			;46e4   ; HL al byte siguiente: pone lo suyo
 	or (hl)			;46e5   ; pone lo suyo
-	inc hl			;46e6   ; avanza en la tabla
-	ld (de),a			;46e7   ; lo escribe en DE
-	inc de			;46e8   ; avanza el destino
-	ld a,(de)			;46e9   ; lo lee de DE
+	inc hl			;46e6   ; HL al byte siguiente, para la proxima
+	ld (de),a			;46e7   ; la loseta encima, medio izquierdo
+	inc de			;46e8   ; DE al byte siguiente: lo que hay en el montaje, medio derecho
+	ld a,(de)			;46e9   ; lo que hay en el montaje, medio derecho
 	and (hl)			;46ea   ; deja lo que no tapa
-	inc hl			;46eb   ; avanza en la tabla
+	inc hl			;46eb   ; HL al byte siguiente: pone lo suyo
 	or (hl)			;46ec   ; pone lo suyo
-	inc hl			;46ed   ; avanza en la tabla
-	ld (de),a			;46ee   ; lo escribe en DE
-	ld a,001h		;46ef   ; el numero lo pone el programa sobre la marcha
-	add a,e			;46f1   ; DE + A
-	ld e,a			;46f2   ; DE + A
-	adc a,d			;46f3   ; DE + A
-	sub e			;46f4   ; DE + A
-	ld d,a			;46f5   ; DE + A
-	djnz pinta_loseta_1		;46f6   ; y asi hasta acabar
-	exx			;46f8   ; los otros registros
-	ret			;46f9   ; vuelve
+	inc hl			;46ed   ; HL al byte siguiente, para la proxima
+	ld (de),a			;46ee   ; la loseta encima, medio derecho
+	ld a,001h		;46ef   ; el numero se escribe aqui desde 0x455A y 0x45F7: menos uno
+	add a,e			;46f1   ; DE + A, sin tocar otros registros
+	ld e,a			;46f2   ; E, ya sumado
+	adc a,d			;46f3   ; el acarreo pasa a D
+	sub e			;46f4   ; sin contar E dos veces
+	ld d,a			;46f5   ; D, ya sumado: DE listo
+	djnz pinta_loseta_1		;46f6   ; repite desde 0x46E2, 8 vueltas: lo que hay en el montaje
+	exx			;46f8   ; vuelve a los de antes
+	ret			;46f9   ; fin de pinta_loseta
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_10: Resto
@@ -8384,15 +8384,15 @@ banco_6:		; Pone el banco 6 de la RAM en 0x8000, si lo hay
 	nop			;46fd   ; un ret si no hay bancos
 	ld a,006h		;46fe   ; el banco 6
 	out (0feh),a		;4700   ; que RAM se ve en 0x8000
-	ret			;4702   ; vuelve
+	ret			;4702   ; fin de banco_6
 banco_1:		; Vuelve a poner el banco 1
-	ld a,001h		;4703   ; el numero lo pone el programa sobre la marcha
+	ld a,001h		;4703   ; un ret aqui si no hay bancos; si no, el banco 1
 	out (0feh),a		;4705   ; que RAM se ve en 0x8000
-	ret			;4707   ; vuelve
+	ret			;4707   ; fin de banco_1
 banco_5:		; Pone el banco 5
-	ld a,005h		;4708   ; el numero lo pone el programa sobre la marcha
+	ld a,005h		;4708   ; un ret aqui si no hay bancos; si no, el banco 5
 	out (0feh),a		;470a   ; que RAM se ve en 0x8000
-	ret			;470c   ; vuelve
+	ret			;470c   ; fin de banco_5
 
 ; ----------------------------------------------------------------------
 ; DATOS resto_11: Resto
@@ -8406,16 +8406,16 @@ DATA_resto_11:
 
 
 espera:		; Espera A veces DE
-	push af			;4710   ; lo aparta
+	push af			;4710   ; guarda las veces que quedan
 espera_1:
-	dec de			;4711   ; uno menos
-	ld a,e			;4712   ; a cero?
-	or d			;4713   ; a cero?
-	jr nz,espera_1		;4714   ; no: sigue en espera
-	pop af			;4716   ; lo recupera
+	dec de			;4711   ; DE, una vuelta menos
+	ld a,e			;4712   ; queda algo en DE?
+	or d			;4713   ; cero si los dos bytes de DE lo son
+	jr nz,espera_1		;4714   ; no: atras, a 0x4711
+	pop af			;4716   ; A y banderas otra vez: una vez menos
 	dec a			;4717   ; una vez menos
 	jr nz,espera		;4718   ; no: espera A veces DE
-	ret			;471a   ; vuelve
+	ret			;471a   ; fin de espera
 
 ; ----------------------------------------------------------------------
 ; =====  La cinta  =====
@@ -8423,11 +8423,11 @@ espera_1:
 cinta:		; TAB con CTRL: guarda o carga la partida en cinta
 	ld a,044h		;471b   ; TAB
 	call tecla_nueva		;471d   ; Z si la tecla A no se acaba de pulsar
-	ret z			;4720   ; si es, vuelve
+	ret z			;4720   ; no se acaba de pulsar TAB
 	ld a,017h		;4721   ; CTRL
 	call tecla		;4723   ; Z si la tecla A no esta pulsada
-	ret z			;4726   ; si es, vuelve
-	di			;4727   ; sin interrupciones
+	ret z			;4726   ; sin CTRL no hace nada
+	di			;4727   ; sin interrupciones mientras: un ret: calla la musica
 	ld a,0c9h		;4728   ; un ret: calla la musica
 	ld (0526ah),a		;472a   ; guarda la entrada de la interrupcion: un ret la apaga
 	ld a,007h		;472d   ; el mezclador
@@ -8436,7 +8436,7 @@ cinta:		; TAB con CTRL: guarda o carga la partida en cinta
 	ld a,001h		;4734   ; motor en marcha
 	ld ix,000f3h		;4736   ; BIOS: el motor
 	call llama_bios		;473a   ; llama a la BIOS por IX
-	di			;473d   ; sin interrupciones
+	di			;473d   ; sin interrupciones mientras: una pausa
 	ld a,002h		;473e   ; una pausa
 	call espera		;4740   ; espera A veces DE
 cinta_1:
@@ -8446,7 +8446,7 @@ cinta_1:
 	ld a,001h		;474b   ; una espera
 	ld de,02710h		;474d   ; corta
 	call espera		;4750   ; espera A veces DE
-	xor a			;4753   ; cero
+	xor a			;4753   ; A a cero, para da la vuelta a los colores de la primera loseta
 	call invierte_letra		;4754   ; da la vuelta a los colores de la primera loseta
 	ld a,001h		;4757   ; una espera
 	ld de,02710h		;4759   ; corta
@@ -8459,7 +8459,7 @@ cinta_1:
 	jr nz,graba_en_cinta		;476b   ; no: la ROM en su sitio y a grabar
 	ld a,024h		;476d   ; la L de leer
 	call tecla		;476f   ; Z si la tecla A no esta pulsada
-	jr z,cinta_1		;4772   ; si: sigue en cinta
+	jr z,cinta_1		;4772   ; si: atras, a 0x4743: letra del reves
 	call bios_en_pagina_0		;4774   ; la BIOS en la pagina 0
 	call lee_partida_cinta		;4777   ; lee la partida y comprueba la suma
 	call ram_en_pagina_0		;477a   ; la RAM en la pagina 0
@@ -8469,7 +8469,7 @@ graba_en_cinta:		; La ROM en su sitio y a grabar
 	call graba_partida_cinta		;4782   ; graba la partida
 	call ram_en_pagina_0		;4785   ; la RAM en la pagina 0
 fin_de_cinta:		; Vuelve la musica y sigue el juego
-	xor a			;4788   ; cero
+	xor a			;4788   ; A a cero, para la entrada de la interrupcion: un ret la apaga
 	ld (0526ah),a		;4789   ; guarda la entrada de la interrupcion: un ret la apaga
 	ld a,000h		;478c   ; motor parado
 	ld ix,000f3h		;478e   ; BIOS: el motor
@@ -8477,70 +8477,70 @@ fin_de_cinta:		; Vuelve la musica y sigue el juego
 	ld a,001h		;4795   ; una espera
 	ld de,02710h		;4797   ; corta
 	call espera		;479a   ; espera A veces DE
-	ei			;479d   ; con interrupciones
-	ret			;479e   ; vuelve
+	ei			;479d   ; vuelven las interrupciones, y con ellas la musica
+	ret			;479e   ; fin de fin_de_cinta
 graba_partida_cinta:		; Graba la partida: 1280 bytes y una marca
 	ld hl,06800h		;479f   ; la partida guardada
 	call suma		;47a2   ; suma de comprobacion
 	ld (06cffh),a		;47a5   ; guarda la suma de comprobacion de la partida
 	ld a,001h		;47a8   ; cabecera larga
 	call 000eah		;47aa   ; BIOS TAPOON - Turns on the cassette motor and writes the header | arranca la cinta y graba la cabecera
-	ret c			;47ad   ; si no llega, vuelve
+	ret c			;47ad   ; se ha cortado con CTRL y STOP
 	ld a,0ffh		;47ae   ; 0xFF: la marca
 	nop			;47b0   ; hueco
 	nop			;47b1   ; hueco
 	nop			;47b2   ; hueco
 	call 000edh		;47b3   ; BIOS TAPOUT - Writes data on the tape | graba un byte en la cinta
-	ex (sp),hl			;47b6   ; espera al VDP
-	ex (sp),hl			;47b7   ; espera al VDP
-	ex (sp),hl			;47b8   ; espera al VDP
-	ex (sp),hl			;47b9   ; espera al VDP
-	xor a			;47ba   ; cero
+	ex (sp),hl			;47b6   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;47b7   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;47b8   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;47b9   ; tiempo muerto: el VDP no va mas deprisa
+	xor a			;47ba   ; A a cero, para arranca la cinta y graba la cabecera
 	call 000eah		;47bb   ; BIOS TAPOON - Turns on the cassette motor and writes the header | arranca la cinta y graba la cabecera
 	ld hl,06800h		;47be   ; la partida guardada
-	ld bc,00500h		;47c1   ; a donde miraba Guillermo la vuelta anterior
+	ld bc,00500h		;47c1   ; el paso de Guillermo, para buscar camino solo cuando lo ha acabado
 graba_partida_cinta_1:
-	push bc			;47c4   ; lo aparta
-	push hl			;47c5   ; lo aparta
+	push bc			;47c4   ; guarda BC mientras llama a la BIOS
+	push hl			;47c5   ; guarda HL mientras llama a la BIOS
 	nop			;47c6   ; hueco
 	nop			;47c7   ; hueco
 	nop			;47c8   ; hueco
-	ld a,(hl)			;47c9   ; lo lee de HL
+	ld a,(hl)			;47c9   ; lee aqui va la partida que se guarda en cinta o con F1
 	call 000edh		;47ca   ; BIOS TAPOUT - Writes data on the tape | graba un byte en la cinta
-	pop hl			;47cd   ; lo recupera
-	inc hl			;47ce   ; avanza en la tabla
-	pop bc			;47cf   ; lo recupera
-	dec bc			;47d0   ; uno menos
-	ld a,b			;47d1   ; a cero?
-	or c			;47d2   ; a cero?
-	jr nz,graba_partida_cinta_1		;47d3   ; no: sigue en graba_partida_cinta
+	pop hl			;47cd   ; HL otra vez, como en 0x47C5
+	inc hl			;47ce   ; HL al byte siguiente, para la proxima
+	pop bc			;47cf   ; BC otra vez, como en 0x47C4
+	dec bc			;47d0   ; BC, una vuelta menos
+	ld a,b			;47d1   ; queda algo en BC?
+	or c			;47d2   ; cero si los dos bytes de BC lo son
+	jr nz,graba_partida_cinta_1		;47d3   ; no: atras, a 0x47C4: hueco
 	call 000f0h		;47d5   ; BIOS TAPOOF - Stops writing on the tape | acaba de grabar
-	ret			;47d8   ; vuelve
+	ret			;47d8   ; fin de graba_partida_cinta
 lee_partida_cinta:		; Lee la partida y comprueba la suma
 	call 000e1h		;47d9   ; BIOS TAPION - Reads the header block after turning the cassette motor on | arranca la cinta y busca la cabecera
-	ret c			;47dc   ; si no llega, vuelve
+	ret c			;47dc   ; se ha cortado con CTRL y STOP
 	call 000e4h		;47dd   ; BIOS TAPIN - Reads data from the tape | lee un byte de la cinta
-	ret c			;47e0   ; si no llega, vuelve
-	cp 0ffh		;47e1   ; 0xFF: se acaba la lista
-	ret nz			;47e3   ; si no es, vuelve
+	ret c			;47e0   ; se ha cortado con CTRL y STOP
+	cp 0ffh		;47e1   ; 0xFF: es la marca de las partidas?
+	ret nz			;47e3   ; no es una partida guardada
 	ld a,00fh		;47e4   ; borde blanco
 	call color_del_borde		;47e6   ; el color del borde
 	call 000e1h		;47e9   ; BIOS TAPION - Reads the header block after turning the cassette motor on | arranca la cinta y busca la cabecera
-	ret c			;47ec   ; si no llega, vuelve
+	ret c			;47ec   ; se ha cortado con CTRL y STOP
 	ld hl,0c500h		;47ed   ; aparte, por si falla
-	ld bc,00500h		;47f0   ; a donde miraba Guillermo la vuelta anterior
+	ld bc,00500h		;47f0   ; el paso de Guillermo, para buscar camino solo cuando lo ha acabado
 lee_partida_cinta_1:
-	push bc			;47f3   ; lo aparta
-	push hl			;47f4   ; lo aparta
+	push bc			;47f3   ; guarda BC mientras llama a la BIOS
+	push hl			;47f4   ; guarda HL mientras llama a la BIOS
 	call 000e4h		;47f5   ; BIOS TAPIN - Reads data from the tape | lee un byte de la cinta
-	pop hl			;47f8   ; lo recupera
-	ld (hl),a			;47f9   ; lo escribe en HL
-	inc hl			;47fa   ; avanza en la tabla
-	pop bc			;47fb   ; lo recupera
-	dec bc			;47fc   ; uno menos
-	ld a,b			;47fd   ; a cero?
-	or c			;47fe   ; a cero?
-	jr nz,lee_partida_cinta_1		;47ff   ; no: sigue en lee_partida_cinta
+	pop hl			;47f8   ; HL otra vez, como en 0x47F4
+	ld (hl),a			;47f9   ; lo guarda donde apunta HL
+	inc hl			;47fa   ; HL al byte siguiente, para la proxima
+	pop bc			;47fb   ; BC otra vez, como en 0x47F3
+	dec bc			;47fc   ; BC, una vuelta menos
+	ld a,b			;47fd   ; queda algo en BC?
+	or c			;47fe   ; cero si los dos bytes de BC lo son
+	jr nz,lee_partida_cinta_1		;47ff   ; no: atras, a 0x47F3
 	call 000e7h		;4801   ; BIOS TAPIOF - Stops reading from the tape | para la cinta
 	ld a,001h		;4804   ; borde negro
 	call color_del_borde		;4806   ; el color del borde
@@ -8548,37 +8548,37 @@ lee_partida_cinta_1:
 	call suma		;480c   ; suma de comprobacion
 	ld hl,0c9ffh		;480f   ; la suma, el ultimo byte
 	cp (hl)			;4812   ; coincide?
-	ret nz			;4813   ; si no es, vuelve
+	ret nz			;4813   ; la suma no sale: no toca la partida que habia
 	ld hl,0c500h		;4814   ; entera
 	ld de,06800h		;4817   ; a su sitio
-	ld bc,00500h		;481a   ; a donde miraba Guillermo la vuelta anterior
-	ldir		;481d   ; lo copia
-	ret			;481f   ; vuelve
+	ld bc,00500h		;481a   ; el paso de Guillermo, para buscar camino solo cuando lo ha acabado
+	ldir		;481d   ; copia donde se montan las figuras antes de ir en: aqui va la partida que se guarda
+	ret			;481f   ; fin de lee_partida_cinta
 suma:		; Suma de comprobacion
 	ld bc,005feh		;4820   ; cuantos bytes
-	xor a			;4823   ; cero
+	xor a			;4823   ; cero, para empezar a sumar
 suma_1:
 	add a,(hl)			;4824   ; suma el byte
-	inc hl			;4825   ; avanza en la tabla
+	inc hl			;4825   ; HL al byte siguiente, para la proxima
 	dec bc			;4826   ; la cuenta baja
 	inc b			;4827   ; y se compensa
-	djnz suma_1		;4828   ; y asi hasta acabar
-	ret			;482a   ; vuelve
+	djnz suma_1		;4828   ; repite desde 0x4824, B vueltas: suma el byte
+	ret			;482a   ; fin de suma
 invierte_letra:		; Da la vuelta a los colores de la primera loseta
 	ld hl,00000h		;482b   ; el principio de la pantalla
 	ld b,008h		;482e   ; 8 vueltas
 invierte_letra_1:
-	push bc			;4830   ; lo aparta
-	push hl			;4831   ; lo aparta
+	push bc			;4830   ; guarda BC mientras llama a lee_vram y vram_escribir
+	push hl			;4831   ; guarda HL mientras llama a lee_vram
 	call lee_vram		;4832   ; lee un byte de la VRAM
-	pop hl			;4835   ; lo recupera
+	pop hl			;4835   ; HL otra vez: del reves, si toca
 	xor 0ffh		;4836   ; del reves, si toca
 	call vram_escribir		;4838   ; prepara la VRAM para escribir en HL
 	out (098h),a		;483b   ; a la VRAM
-	inc hl			;483d   ; avanza en la tabla
-	pop bc			;483e   ; lo recupera
-	djnz invierte_letra_1		;483f   ; y asi hasta acabar
-	ret			;4841   ; vuelve
+	inc hl			;483d   ; HL al byte siguiente, para la proxima
+	pop bc			;483e   ; BC otra vez, como en 0x4830
+	djnz invierte_letra_1		;483f   ; repite desde 0x4830, 8 vueltas: del reves, si toca
+	ret			;4841   ; fin de invierte_letra
 
 ; ----------------------------------------------------------------------
 ; DATOS mascaras_sin_uso: Cuatro mascaras: nadie las lee
@@ -8595,36 +8595,36 @@ lee_final:		; Busca en la cinta el pergamino del final y lo lee
 	ld a,001h		;484a   ; motor en marcha
 	ld ix,000f3h		;484c   ; BIOS: el motor
 	call llama_bios		;4850   ; llama a la BIOS por IX
-	di			;4853   ; sin interrupciones
+	di			;4853   ; sin interrupciones mientras: la BIOS en la pagina 0
 	call bios_en_pagina_0		;4854   ; la BIOS en la pagina 0
 	ld hl,08000h		;4857   ; el pergamino
 	ld bc,04000h		;485a   ; 16384 bytes
-	push bc			;485d   ; lo aparta
-	push hl			;485e   ; lo aparta
+	push bc			;485d   ; guarda BC mientras llama a la BIOS y color_del_borde
+	push hl			;485e   ; guarda HL mientras llama a la BIOS y color_del_borde
 lee_final_1:
 	call 000e1h		;485f   ; BIOS TAPION - Reads the header block after turning the cassette motor on | arranca la cinta y busca la cabecera
-	jr c,lee_final_1		;4862   ; si: sigue en lee_final
+	jr c,lee_final_1		;4862   ; si: atras, a 0x485F: arranca la cinta y busca la cabecera
 	call 000e4h		;4864   ; BIOS TAPIN - Reads data from the tape | lee un byte de la cinta
 	cp 023h		;4867   ; 0x23: el numero de su bloque
-	jr nz,lee_final_1		;4869   ; no: sigue en lee_final
+	jr nz,lee_final_1		;4869   ; no: atras, a 0x485F: arranca la cinta y busca la cabecera
 	ld a,00fh		;486b   ; borde blanco
 	call color_del_borde		;486d   ; el color del borde
 	call bios_en_pagina_0		;4870   ; la BIOS en la pagina 0
 	call 000e1h		;4873   ; BIOS TAPION - Reads the header block after turning the cassette motor on | arranca la cinta y busca la cabecera
-	pop hl			;4876   ; lo recupera
-	pop bc			;4877   ; lo recupera
+	pop hl			;4876   ; HL otra vez, como en 0x485E
+	pop bc			;4877   ; BC otra vez, como en 0x485D
 lee_final_2:
-	push bc			;4878   ; lo aparta
-	push hl			;4879   ; lo aparta
+	push bc			;4878   ; guarda BC mientras llama a la BIOS
+	push hl			;4879   ; guarda HL mientras llama a la BIOS
 	call 000e4h		;487a   ; BIOS TAPIN - Reads data from the tape | lee un byte de la cinta
-	pop hl			;487d   ; lo recupera
-	ld (hl),a			;487e   ; lo escribe en HL
-	inc hl			;487f   ; avanza en la tabla
-	pop bc			;4880   ; lo recupera
-	dec bc			;4881   ; uno menos
-	ld a,b			;4882   ; a cero?
-	or c			;4883   ; a cero?
-	jr nz,lee_final_2		;4884   ; no: sigue en lee_final
+	pop hl			;487d   ; HL otra vez, como en 0x4879
+	ld (hl),a			;487e   ; lo guarda donde apunta HL
+	inc hl			;487f   ; HL al byte siguiente, para la proxima
+	pop bc			;4880   ; BC otra vez, como en 0x4878
+	dec bc			;4881   ; BC, una vuelta menos
+	ld a,b			;4882   ; queda algo en BC?
+	or c			;4883   ; cero si los dos bytes de BC lo son
+	jr nz,lee_final_2		;4884   ; no: atras, a 0x4878
 	call 000e7h		;4886   ; BIOS TAPIOF - Stops reading from the tape | para la cinta
 	ld a,001h		;4889   ; borde negro
 	call color_del_borde		;488b   ; el color del borde
@@ -8636,8 +8636,8 @@ bios_sin_uso:		; Resto: llama a la BIOS por IX. Nadie lo llama
 	call bios_en_pagina_0		;4897   ; la BIOS en la pagina 0
 	call salta_ix		;489a   ; salta a IX
 	call ram_en_pagina_0		;489d   ; la RAM en la pagina 0
-	ei			;48a0   ; con interrupciones
-	ret			;48a1   ; vuelve
+	ei			;48a0   ; vuelven las interrupciones, y con ellas la musica
+	ret			;48a1   ; fin de bios_sin_uso
 salta_ix:		; Salta a IX
 	jp (ix)		;48a2   ; a la rutina de la BIOS
 
@@ -8645,43 +8645,43 @@ salta_ix:		; Salta a IX
 ; =====  Las ranuras  =====
 ; ----------------------------------------------------------------------
 ram_en_pagina_0:		; La RAM en la pagina 0
-	di			;48a4   ; sin interrupciones
-	push hl			;48a5   ; lo aparta
-	push de			;48a6   ; lo aparta
-	push bc			;48a7   ; lo aparta
-	push af			;48a8   ; lo aparta
+	di			;48a4   ; sin interrupciones mientras: la pagina 0
+	push hl			;48a5   ; guarda HL mientras llama a pon_ranura
+	push de			;48a6   ; guarda DE mientras llama a pon_ranura
+	push bc			;48a7   ; guarda BC mientras llama a pon_ranura
+	push af			;48a8   ; guarda A y banderas mientras llama a pon_ranura
 	ld hl,00000h		;48a9   ; la pagina 0
 	ld a,(0f37fh)		;48ac   ; que ranura lleva la RAM
 	call pon_ranura		;48af   ; pone la ranura A en la pagina de H
-	pop af			;48b2   ; lo recupera
-	pop bc			;48b3   ; lo recupera
-	pop de			;48b4   ; lo recupera
-	pop hl			;48b5   ; lo recupera
-	ret			;48b6   ; vuelve
+	pop af			;48b2   ; A y banderas otra vez, como en 0x48A8
+	pop bc			;48b3   ; BC otra vez, como en 0x48A7
+	pop de			;48b4   ; DE otra vez, como en 0x48A6
+	pop hl			;48b5   ; HL otra vez, como en 0x48A5
+	ret			;48b6   ; fin de ram_en_pagina_0
 bios_en_pagina_0:		; La BIOS en la pagina 0
-	di			;48b7   ; sin interrupciones
-	push hl			;48b8   ; lo aparta
-	push bc			;48b9   ; lo aparta
-	push de			;48ba   ; lo aparta
-	push af			;48bb   ; lo aparta
+	di			;48b7   ; sin interrupciones mientras: la pagina 0
+	push hl			;48b8   ; guarda HL mientras llama a pon_ranura
+	push bc			;48b9   ; guarda BC mientras llama a pon_ranura
+	push de			;48ba   ; guarda DE mientras llama a pon_ranura
+	push af			;48bb   ; guarda A y banderas mientras llama a pon_ranura
 	ld hl,00000h		;48bc   ; la pagina 0
 	ld a,(0fcc1h)		;48bf   ; BIOS: la ranura de la ROM
 	call pon_ranura		;48c2   ; pone la ranura A en la pagina de H
-	pop af			;48c5   ; lo recupera
-	pop de			;48c6   ; lo recupera
-	pop bc			;48c7   ; lo recupera
-	pop hl			;48c8   ; lo recupera
-	ret			;48c9   ; vuelve
+	pop af			;48c5   ; A y banderas otra vez, como en 0x48BB
+	pop de			;48c6   ; DE otra vez, como en 0x48BA
+	pop bc			;48c7   ; BC otra vez, como en 0x48B9
+	pop hl			;48c8   ; HL otra vez, como en 0x48B8
+	ret			;48c9   ; fin de bios_en_pagina_0
 pon_ranura:		; Pone la ranura A en la pagina de H
 	call mascaras_de_ranura		;48ca   ; prepara las mascaras de la ranura
-	jp m,pon_ranura_1		;48cd   ; salta: sigue en pon_ranura
+	jp m,pon_ranura_1		;48cd   ; la ranura es ampliada: antes hay que poner la subranura
 	in a,(0a8h)		;48d0   ; las ranuras de las cuatro paginas
 	and c			;48d2   ; quita la que habia
 	or b			;48d3   ; y pone esta
 	out (0a8h),a		;48d4   ; las ranuras de las cuatro paginas
-	ret			;48d6   ; vuelve
+	ret			;48d6   ; fin de pon_ranura
 pon_ranura_1:
-	push hl			;48d7   ; lo aparta
+	push hl			;48d7   ; guarda HL mientras llama a pon_subranura
 	call pon_subranura		;48d8   ; pone la subranura
 	ld c,a			;48db   ; la ranura
 	ld b,000h		;48dc   ; en BC
@@ -8690,100 +8690,100 @@ pon_ranura_1:
 	or d			;48e0   ; con la nueva
 	ld hl,0fcc5h		;48e1   ; BIOS: lo que hay en cada subranura
 	add hl,bc			;48e4   ; la de esta
-	ld (hl),a			;48e5   ; lo escribe en HL
-	pop hl			;48e6   ; lo recupera
+	ld (hl),a			;48e5   ; lo guarda en BIOS: lo que hay en cada subranura
+	pop hl			;48e6   ; HL otra vez: la ranura
 	ld a,c			;48e7   ; la ranura
 	jr pon_ranura		;48e8   ; pone la ranura A en la pagina de H
 interrupcion:		; La interrupcion: llama a la de la BIOS
-	di			;48ea   ; sin interrupciones
-	push af			;48eb   ; lo aparta
-	push bc			;48ec   ; lo aparta
-	push hl			;48ed   ; lo aparta
-	push de			;48ee   ; lo aparta
-	push ix		;48ef   ; lo aparta
-	push iy		;48f1   ; lo aparta
-	ex af,af'			;48f3   ; los otros A y banderas
-	push af			;48f4   ; lo aparta
-	exx			;48f5   ; los otros registros
-	push bc			;48f6   ; lo aparta
-	push hl			;48f7   ; lo aparta
-	push de			;48f8   ; lo aparta
+	di			;48ea   ; sin interrupciones: va a usar la pila o el VDP
+	push af			;48eb   ; guarda A y banderas mientras llama a llama_bios
+	push bc			;48ec   ; guarda BC mientras llama a llama_bios
+	push hl			;48ed   ; guarda HL mientras llama a llama_bios
+	push de			;48ee   ; guarda DE mientras llama a llama_bios
+	push ix		;48ef   ; guarda IX mientras llama a llama_bios
+	push iy		;48f1   ; guarda IY mientras llama a llama_bios
+	ex af,af'			;48f3   ; guarda A en el otro juego
+	push af			;48f4   ; guarda A y banderas mientras llama a llama_bios
+	exx			;48f5   ; cambia al otro juego de registros: la interrupcion
+	push bc			;48f6   ; guarda BC mientras llama a llama_bios
+	push hl			;48f7   ; guarda HL mientras llama a llama_bios
+	push de			;48f8   ; guarda DE mientras llama a llama_bios
 	ld ix,00038h		;48f9   ; la interrupcion
 	call llama_bios		;48fd   ; llama a la BIOS por IX
-	pop de			;4900   ; lo recupera
-	pop hl			;4901   ; lo recupera
-	pop bc			;4902   ; lo recupera
-	exx			;4903   ; los otros registros
-	pop af			;4904   ; lo recupera
-	ex af,af'			;4905   ; los otros A y banderas
-	pop iy		;4906   ; lo recupera
-	pop ix		;4908   ; lo recupera
-	pop de			;490a   ; lo recupera
-	pop hl			;490b   ; lo recupera
-	pop bc			;490c   ; lo recupera
-	pop af			;490d   ; lo recupera
-	ret			;490e   ; vuelve
+	pop de			;4900   ; DE otra vez, como en 0x48F8
+	pop hl			;4901   ; HL otra vez, como en 0x48F7
+	pop bc			;4902   ; BC otra vez, como en 0x48F6
+	exx			;4903   ; vuelve a los de antes
+	pop af			;4904   ; A y banderas otra vez, como en 0x48F4
+	ex af,af'			;4905   ; recupera el A guardado
+	pop iy		;4906   ; IY otra vez, como en 0x48F1
+	pop ix		;4908   ; IX otra vez, como en 0x48EF
+	pop de			;490a   ; DE otra vez, como en 0x48EE
+	pop hl			;490b   ; HL otra vez, como en 0x48ED
+	pop bc			;490c   ; BC otra vez, como en 0x48EC
+	pop af			;490d   ; A y banderas otra vez, como en 0x48EB
+	ret			;490e   ; fin de interrupcion
 llama_a_ranura:		; Lo que hace la BIOS en 0x001C: llamar a otra ranura
-	exx			;490f   ; los otros registros
-	ex af,af'			;4910   ; los otros A y banderas
-	push iy		;4911   ; lo aparta
-	pop af			;4913   ; lo recupera
-	push ix		;4914   ; lo aparta
-	pop hl			;4916   ; lo recupera
+	exx			;490f   ; cambia al otro juego de registros
+	ex af,af'			;4910   ; guarda A en el otro juego
+	push iy		;4911   ; IY pasa a A y banderas
+	pop af			;4913   ; y ya esta en A y banderas
+	push ix		;4914   ; IX pasa a HL
+	pop hl			;4916   ; y ya esta en HL
 	call mascaras_de_ranura		;4917   ; prepara las mascaras de la ranura
 	jp m,ranura_ampliada		;491a   ; salta: la ranura es ampliada
 	in a,(0a8h)		;491d   ; las ranuras de las cuatro paginas
-	push af			;491f   ; lo aparta
+	push af			;491f   ; guarda A y banderas: se saca mas adelante, en otra parte
 	and c			;4920   ; sin esa pagina
 	or b			;4921   ; con la suya
-	exx			;4922   ; los otros registros
+	exx			;4922   ; vuelve a los de antes
 	jp 0f38ch		;4923   ; BIOS CLPRIM - Routine that calls a routine in a primary slot | BIOS: cambia, llama y vuelve
 mascaras_de_ranura:		; Prepara las mascaras de la ranura
-	di			;4926   ; sin interrupciones
-	push af			;4927   ; lo aparta
+	di			;4926   ; sin interrupciones mientras: la ranura
+	push af			;4927   ; guarda la ranura
 	ld a,h			;4928   ; la direccion
-	rlca			;4929   ; los bits altos, abajo
-	rlca			;492a   ; los bits altos, abajo
+	rlca			;4929   ; los bits altos, abajo: la direccion
+	rlca			;492a   ; los bits altos, abajo: la direccion
 	and 003h		;492b   ; la pagina
 	ld e,a			;492d   ; en E
 	ld a,0c0h		;492e   ; la mascara de la pagina
 mascaras_de_ranura_1:
-	rlca			;4930   ; los bits altos, abajo
-	rlca			;4931   ; los bits altos, abajo
+	rlca			;4930   ; la mascara, a la pagina siguiente
+	rlca			;4931   ; la mascara, a la pagina siguiente
 	dec e			;4932   ; una pagina menos
-	jp p,mascaras_de_ranura_1		;4933   ; salta: sigue en mascaras_de_ranura
+	jp p,mascaras_de_ranura_1		;4933   ; hasta la pagina que toca
 	ld e,a			;4936   ; la mascara
 	cpl			;4937   ; lo contrario
 	ld c,a			;4938   ; en C
-	pop af			;4939   ; lo recupera
-	push af			;493a   ; lo aparta
+	pop af			;4939   ; A y banderas otra vez: la ranura
+	push af			;493a   ; guarda A y banderas: el bucle lo gasta
 	and 003h		;493b   ; la ranura
 	inc a			;493d   ; una mas
 	ld b,a			;493e   ; en B
 	ld a,0abh		;493f   ; para sumar de 0x55 en 0x55
 mascaras_de_ranura_2:
 	add a,055h		;4941   ; la ranura, repetida en las cuatro paginas
-	djnz mascaras_de_ranura_2		;4943   ; y asi hasta acabar
+	djnz mascaras_de_ranura_2		;4943   ; repite desde 0x4941, B vueltas: la ranura
 	ld d,a			;4945   ; se guarda
 	and e			;4946   ; solo en la suya
 	ld b,a			;4947   ; en B
-	pop af			;4948   ; lo recupera
-	and a			;4949   ; es cero?
-	ret			;494a   ; vuelve
+	pop af			;4948   ; A y banderas otra vez, como en 0x493A
+	and a			;4949   ; sale sin acarreo, y con Z si A es cero
+	ret			;494a   ; sale con Z si A es cero, y sin acarreo de mascaras_de_ranura
 ranura_ampliada:		; La ranura es ampliada
-	push af			;494b   ; lo aparta
+	push af			;494b   ; guarda la ranura
 	and 003h		;494c   ; es la ranura 0?
-	jr nz,ranura_ampliada_1		;494e   ; no: sigue en ranura_ampliada
+	jr nz,ranura_ampliada_1		;494e   ; no: adelante, a 0x4956: pone la subranura
 	ld a,h			;4950   ; la direccion
 	and 0c0h		;4951   ; es la pagina 0?
 	jp z,a_la_pagina_0		;4953   ; si: llamada a la pagina 0 de una ranura ampliada
 ranura_ampliada_1:
-	pop af			;4956   ; lo recupera
+	pop af			;4956   ; A y banderas otra vez: pone la subranura
 	call pon_subranura		;4957   ; pone la subranura
-	push af			;495a   ; lo aparta
-	pop iy		;495b   ; lo recupera
-	push hl			;495d   ; lo aparta
-	push bc			;495e   ; lo aparta
+	push af			;495a   ; A y banderas pasa a IY
+	pop iy		;495b   ; y ya esta en IY
+	push hl			;495d   ; guarda HL, que saldra en DE
+	push bc			;495e   ; guarda BC mientras llama a llama_a_ranura
 	ld c,a			;495f   ; la ranura
 	ld b,000h		;4960   ; en BC
 	ld a,l			;4962   ; lo que habia
@@ -8791,42 +8791,42 @@ ranura_ampliada_1:
 	or d			;4964   ; con la nueva
 	ld hl,0fcc5h		;4965   ; BIOS: lo que hay en cada subranura
 	add hl,bc			;4968   ; la de esta
-	ld (hl),a			;4969   ; lo escribe en HL
-	push hl			;496a   ; lo aparta
-	ex af,af'			;496b   ; los otros A y banderas
-	exx			;496c   ; los otros registros
+	ld (hl),a			;4969   ; lo guarda en BIOS: lo que hay en cada subranura
+	push hl			;496a   ; guarda HL mientras llama a llama_a_ranura
+	ex af,af'			;496b   ; guarda A en el otro juego: lo que hace la BIOS
+	exx			;496c   ; cambia al otro juego de registros: lo que hace la BIOS
 	call llama_a_ranura		;496d   ; lo que hace la BIOS en 0x001C
-	exx			;4970   ; los otros registros
-	ex af,af'			;4971   ; los otros A y banderas
-	pop hl			;4972   ; lo recupera
-	pop bc			;4973   ; lo recupera
-	pop de			;4974   ; lo recupera
+	exx			;4970   ; vuelve a los de antes
+	ex af,af'			;4971   ; recupera el A guardado
+	pop hl			;4972   ; HL otra vez: estaban puestas las interrupciones
+	pop bc			;4973   ; BC otra vez: estaban puestas las interrupciones
+	pop de			;4974   ; DE, con lo que habia en HL
 	ld a,i		;4975   ; estaban puestas las interrupciones?
-	push af			;4977   ; lo aparta
+	push af			;4977   ; guarda si habia interrupciones
 	ld a,b			;4978   ; lo que habia de ranuras
 	and 03fh		;4979   ; sin la pagina 3
 	or c			;497b   ; con la de la ampliada
-	di			;497c   ; sin interrupciones
+	di			;497c   ; sin interrupciones mientras: las ranuras de las cuatro paginas
 	out (0a8h),a		;497d   ; las ranuras de las cuatro paginas
 	ld a,e			;497f   ; la subranura de antes
 	ld (0ffffh),a		;4980   ; la deja como estaba
 	ld a,b			;4983   ; las ranuras de antes
 	out (0a8h),a		;4984   ; las ranuras de las cuatro paginas
 	ld (hl),e			;4986   ; y lo apunta
-	pop af			;4987   ; lo recupera
-	jp po,ranura_ampliada_2		;4988   ; salta: sigue en ranura_ampliada
-	ei			;498b   ; con interrupciones
+	pop af			;4987   ; A y banderas otra vez: no las habia: vuelve sin ellas
+	jp po,ranura_ampliada_2		;4988   ; no las habia: vuelve sin ellas
+	ei			;498b   ; vuelven las interrupciones, y con ellas la musica
 ranura_ampliada_2:
-	ex af,af'			;498c   ; los otros A y banderas
-	exx			;498d   ; los otros registros
-	ret			;498e   ; vuelve
+	ex af,af'			;498c   ; guarda A en el otro juego
+	exx			;498d   ; cambia al otro juego de registros
+	ret			;498e   ; fin de ranura_ampliada
 pon_subranura:		; Pone la subranura
-	push af			;498f   ; lo aparta
+	push af			;498f   ; guarda la ranura
 	ld a,d			;4990   ; la ranura
 	and 0c0h		;4991   ; solo la de la pagina 3
 	ld c,a			;4993   ; en C
-	pop af			;4994   ; lo recupera
-	push af			;4995   ; lo aparta
+	pop af			;4994   ; A y banderas otra vez: la ranura
+	push af			;4995   ; guarda la ranura
 	ld d,a			;4996   ; la ranura entera
 	in a,(0a8h)		;4997   ; las ranuras de las cuatro paginas
 	ld b,a			;4999   ; en B
@@ -8834,19 +8834,19 @@ pon_subranura:		; Pone la subranura
 	or c			;499c   ; con esta
 	out (0a8h),a		;499d   ; las ranuras de las cuatro paginas
 	ld a,d			;499f   ; la ranura entera
-	rrca			;49a0   ; los bits bajos, arriba
-	rrca			;49a1   ; los bits bajos, arriba
+	rrca			;49a0   ; los bits bajos, arriba: la ranura entera
+	rrca			;49a1   ; los bits bajos, arriba: la ranura entera
 	and 003h		;49a2   ; la subranura
 	ld d,a			;49a4   ; en D
 	ld a,0abh		;49a5   ; para sumar de 0x55 en 0x55
 pon_subranura_1:
 	add a,055h		;49a7   ; repetida en las cuatro paginas
 	dec d			;49a9   ; una menos
-	jp p,pon_subranura_1		;49aa   ; salta: sigue en pon_subranura
+	jp p,pon_subranura_1		;49aa   ; hasta la subranura que toca
 	and e			;49ad   ; solo en la suya
 	ld d,a			;49ae   ; en D
 	ld a,e			;49af   ; la mascara
-	cpl			;49b0   ; al reves
+	cpl			;49b0   ; la mascara, al reves: las paginas que no se tocan
 	ld h,a			;49b1   ; en H
 	ld a,(0ffffh)		;49b2   ; las subranuras que hay
 	cpl			;49b5   ; se leen del reves
@@ -8856,15 +8856,15 @@ pon_subranura_1:
 	ld (0ffffh),a		;49b9   ; puesta
 	ld a,b			;49bc   ; las ranuras de antes
 	out (0a8h),a		;49bd   ; las ranuras de las cuatro paginas
-	pop af			;49bf   ; lo recupera
+	pop af			;49bf   ; A y banderas otra vez: la ranura
 	and 003h		;49c0   ; la ranura
-	ret			;49c2   ; vuelve
+	ret			;49c2   ; fin de pon_subranura
 a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
-	pop af			;49c3   ; lo recupera
+	pop af			;49c3   ; saca A y banderas, que se guardo antes de llegar aqui
 	ld d,0fch		;49c4   ; la mascara de la pagina 0
 	and 00ch		;49c6   ; la subranura
-	rrca			;49c8   ; los bits bajos, arriba
-	rrca			;49c9   ; los bits bajos, arriba
+	rrca			;49c8   ; los bits bajos, arriba: la subranura
+	rrca			;49c9   ; los bits bajos, arriba: la subranura
 	ld h,a			;49ca   ; en H
 	in a,(0a8h)		;49cb   ; las ranuras de las cuatro paginas
 	ld b,a			;49cd   ; en B
@@ -8882,14 +8882,14 @@ a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
 	out (0a8h),a		;49df   ; las ranuras de las cuatro paginas
 	ld a,b			;49e1   ; lo de antes
 	ld (0ffc5h),a		;49e2   ; BIOS: por si salta desde ahi
-	push bc			;49e5   ; lo aparta
-	exx			;49e6   ; los otros registros
-	ex af,af'			;49e7   ; los otros A y banderas
+	push bc			;49e5   ; guarda BC mientras llama a la BIOS
+	exx			;49e6   ; cambia al otro juego de registros: BIOS: cambia, llama y vuelve
+	ex af,af'			;49e7   ; guarda A en el otro juego: BIOS: cambia, llama y vuelve
 	call 0f398h		;49e8   ; BIOS: cambia, llama y vuelve
-	di			;49eb   ; sin interrupciones
-	ex af,af'			;49ec   ; los otros A y banderas
-	exx			;49ed   ; los otros registros
-	pop bc			;49ee   ; lo recupera
+	di			;49eb   ; sin interrupciones mientras: lo de antes
+	ex af,af'			;49ec   ; recupera el A guardado: lo de antes
+	exx			;49ed   ; vuelve a los de antes: lo de antes
+	pop bc			;49ee   ; BC otra vez: lo de antes
 	ld a,b			;49ef   ; lo de antes
 	and 03fh		;49f0   ; sin la pagina 3
 	out (0a8h),a		;49f2   ; las ranuras de las cuatro paginas
@@ -8899,9 +8899,9 @@ a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
 	out (0a8h),a		;49f9   ; las ranuras de las cuatro paginas
 	ld a,c			;49fb   ; la subranura de antes
 	ld (0fcc5h),a		;49fc   ; y apuntada
-	ex af,af'			;49ff   ; los otros A y banderas
-	exx			;4a00   ; los otros registros
-	ret			;4a01   ; vuelve
+	ex af,af'			;49ff   ; guarda A en el otro juego
+	exx			;4a00   ; cambia al otro juego de registros
+	ret			;4a01   ; fin de a_la_pagina_0
 
 ; ----------------------------------------------------------------------
 ; DATOS duracion_de_horas: Lo que dura cada hora de cada dia, de 256 en 256
@@ -8938,12 +8938,12 @@ DATA_nombres_de_horas:
 ; =====  Las frases  =====
 ; ----------------------------------------------------------------------
 escribe_texto:		; Escribe el texto que va detras de la llamada, hasta 0xFF
-	pop ix		;4a76   ; lo recupera
+	pop ix		;4a76   ; saca IX, que se guardo antes de llegar aqui
 	ld a,(ix+000h)		;4a78   ; lee la letra
-	inc ix		;4a7b   ; el siguiente
-	push ix		;4a7d   ; lo aparta
-	cp 0ffh		;4a7f   ; 0xFF: se acaba la lista
-	ret z			;4a81   ; si es, vuelve
+	inc ix		;4a7b   ; IX al byte siguiente
+	push ix		;4a7d   ; guarda IX: se saca mas adelante, en otra parte
+	cp 0ffh		;4a7f   ; 0xFF: fin del texto
+	ret z			;4a81   ; fin del texto: sigue el codigo de detras
 	and 07fh		;4a82   ; sin el bit 7
 	call escribe_letra		;4a84   ; escribe la letra A en el cursor
 	jr escribe_texto		;4a87   ; escribe el texto que va detras de la llamada, hasta 0xFF
@@ -8952,64 +8952,64 @@ borra_frase:		; Deja en blanco el hueco de la frase
 	ld de,03127h		;4a8c   ; lo que se ve de la frase, desde la segunda letra
 	ld bc,0000fh		;4a8f   ; quince letras
 	ld (hl),020h		;4a92   ; un espacio
-	ldir		;4a94   ; lo copia
+	ldir		;4a94   ; copia lo que se ve de la frase en: lo que se ve de la frase
 	ld hl,0a410h		;4a96   ; la linea 164, en el marco
 	ld (022d8h),hl		;4a99   ; guarda donde se escribe la letra siguiente
 	jp pinta_frase		;4a9c   ; pinta los dieciseis huecos de la frase
 corta_y_dice:		; Corta la frase que hubiera y dice la que va detras
-	di			;4a9f   ; sin interrupciones
-	xor a			;4aa0   ; cero
+	di			;4a9f   ; sin interrupciones mientras: hay alguien hablando
+	xor a			;4aa0   ; A a cero, para hay alguien hablando
 	ld (022e2h),a		;4aa1   ; guarda hay alguien hablando
 	ld (022e3h),a		;4aa4   ; guarda hay una frase saliendo
 	call borra_frase		;4aa7   ; deja en blanco el hueco de la frase
 dice:		; Dice la frase que va detras, si no hay otra
-	pop hl			;4aaa   ; lo recupera
-	inc hl			;4aab   ; avanza en la tabla
-	push hl			;4aac   ; lo aparta
+	pop hl			;4aaa   ; saca HL, que se guardo antes de llegar aqui
+	inc hl			;4aab   ; HL al byte siguiente, para la proxima
+	push hl			;4aac   ; guarda HL: se saca mas adelante, en otra parte
 	ld a,(022e2h)		;4aad   ; hay alguien hablando
-	and a			;4ab0   ; es cero?
-	ret nz			;4ab1   ; si no es, vuelve
-	di			;4ab2   ; sin interrupciones
+	and a			;4ab0   ; es cero? (hay alguien hablando)
+	ret nz			;4ab1   ; ya hay alguien hablando: esta frase no se dice
+	di			;4ab2   ; sin interrupciones mientras: resto: la ranura de los bancos
 	ld bc,07ffdh		;4ab3   ; resto: la ranura de los bancos
 	ld a,00bh		;4ab6   ; del Spectrum de 128
 	dec hl			;4ab8   ; el numero de la frase
 	ld de,05146h		;4ab9   ; la voz de cada frase
-	ld a,(hl)			;4abc   ; lo lee de HL
-	ex de,hl			;4abd   ; cambia DE por HL
-	call hl_mas_a		;4abe   ; HL + A
-	ld a,(hl)			;4ac1   ; lo lee de HL
+	ld a,(hl)			;4abc   ; lee el byte que toca
+	ex de,hl			;4abd   ; HL pasa a DE: la voz de cada frase
+	call hl_mas_a		;4abe   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;4ac1   ; lee el byte que toca: el tono de la voz que habla
 	ld (05719h),a		;4ac2   ; guarda el tono de la voz que habla
-	ex de,hl			;4ac5   ; cambia DE por HL
+	ex de,hl			;4ac5   ; HL pasa a DE: el tono de la voz que habla
 	ld b,(hl)			;4ac6   ; el numero de la frase
-	inc hl			;4ac7   ; avanza en la tabla
+	inc hl			;4ac7   ; HL al byte siguiente, para la proxima
 	ld a,001h		;4ac8   ; 1: a hablar
 	ld (022e2h),a		;4aca   ; guarda hay alguien hablando
 	ld (022e3h),a		;4acd   ; guarda hay una frase saliendo
 	ld (022e1h),a		;4ad0   ; guarda 1: toca palabra nueva
 	ld hl,08500h		;4ad3   ; las frases
 	ld a,b			;4ad6   ; el numero de la frase
-	and a			;4ad7   ; es cero?
+	and a			;4ad7   ; la frase 0 es la primera: no hay que saltar ninguna
 	call nz,busca_frase		;4ad8   ; salta B frases
 	ld (022dfh),hl		;4adb   ; guarda la palabra que toca de la frase
-	xor a			;4ade   ; cero
+	xor a			;4ade   ; A a cero, para blancos que quedan para acabar la frase
 	ld (022dch),a		;4adf   ; guarda blancos que quedan para acabar la frase
-	scf			;4ae2   ; acarreo: asi avisa a quien llama
-	ei			;4ae3   ; con interrupciones
-	ret			;4ae4   ; vuelve
+	scf			;4ae2   ; acarreo: dice dice que no
+	ei			;4ae3   ; vuelven las interrupciones, y con ellas la musica
+	ret			;4ae4   ; fin de dice
 busca_frase:		; Salta B frases
-	ld a,(hl)			;4ae5   ; lo lee de HL
-	inc hl			;4ae6   ; avanza en la tabla
-	cp 0ffh		;4ae7   ; 0xFF: se acaba la lista
+	ld a,(hl)			;4ae5   ; lee la palabra
+	inc hl			;4ae6   ; HL al byte siguiente, para la proxima
+	cp 0ffh		;4ae7   ; 0xFF: fin de esa frase
 	jr nz,busca_frase		;4ae9   ; no: salta B frases
-	djnz busca_frase		;4aeb   ; y asi hasta acabar
-	ret			;4aed   ; vuelve
+	djnz busca_frase		;4aeb   ; repite desde 0x4AE5, B vueltas: lee la palabra
+	ret			;4aed   ; fin de busca_frase
 pregunta_dormir:		; Pregunta S o N, parpadeando
-	push ix		;4aee   ; lo aparta
+	push ix		;4aee   ; guarda IX mientras llama a escribe_texto
 	ld hl,0a41dh		;4af0   ; la linea 164, columna 29
 	ld (022d8h),hl		;4af3   ; guarda donde se escribe la letra siguiente
 	ld a,(03369h)		;4af6   ; lo que espera Adso la respuesta
 	and 001h		;4af9   ; una vuelta si y otra no
-	jr z,$+12		;4afb   ; si: sigue en pregunta_dormir
+	jr z,$+12		;4afb   ; si: adelante, a 0x4B07: escribe el texto que va detras de la llamada
 	call escribe_texto		;4afd   ; escribe el texto que va detras de la llamada, hasta 0xFF
 
 ; ----------------------------------------------------------------------
@@ -9023,8 +9023,8 @@ DATA_t_blanco:
 ; ======================================================================
 
 
-	pop ix		;4b04   ; lo recupera
-	ret			;4b06   ; vuelve
+	pop ix		;4b04   ; IX otra vez, como en 0x4AEE
+	ret			;4b06   ; fin de pregunta_dormir
 pregunta_dormir_1:
 	call escribe_texto		;4b07   ; escribe el texto que va detras de la llamada, hasta 0xFF
 
@@ -9039,78 +9039,78 @@ DATA_t_s_n:
 ; ======================================================================
 
 
-	pop ix		;4b0e   ; lo recupera
-	ret			;4b10   ; vuelve
+	pop ix		;4b0e   ; saca IX, que se guardo antes de llegar aqui
+	ret			;4b10   ; fin de pregunta_dormir
 
 ; ----------------------------------------------------------------------
 ; =====  Coger y dejar  =====
 ; ----------------------------------------------------------------------
 suena_coger:		; Un sonido al coger y otro al dejar
-	push af			;4b11   ; lo aparta
-	push bc			;4b12   ; lo aparta
+	push af			;4b11   ; guarda A y banderas mientras llama a s_deja y s_coge
+	push bc			;4b12   ; guarda BC mientras llama a s_deja y s_coge
 	and c			;4b13   ; el objeto que ha cambiado, esta ahora?
-	push af			;4b14   ; lo aparta
+	push af			;4b14   ; guarda A y banderas mientras llama a s_deja
 	call z,s_deja		;4b15   ; el sonido de dejar
-	pop af			;4b18   ; lo recupera
+	pop af			;4b18   ; A y banderas otra vez: el sonido de coger
 	call nz,s_coge		;4b19   ; el sonido de coger
-	pop bc			;4b1c   ; lo recupera
-	pop af			;4b1d   ; lo recupera
-	ret			;4b1e   ; vuelve
+	pop bc			;4b1c   ; BC otra vez, como en 0x4B12
+	pop af			;4b1d   ; A y banderas otra vez, como en 0x4B11
+	ret			;4b1e   ; fin de suena_coger
 coge_y_deja:		; Mira que coge y que deja cada uno
 	ld ix,0232dh		;4b1f   ; lo que lleva cada personaje
 	ld a,(ix+003h)		;4b23   ; lo que lleva
 	ld (022dah),a		;4b26   ; guarda lo que llevaba Guillermo antes
 	ld a,(ix+007h)		;4b29   ; los objetos de Adso
-	push af			;4b2c   ; lo aparta
+	push af			;4b2c   ; guarda A y banderas mientras llama a recorre_personajes y guillermo_deja
 	ld a,(02337h)		;4b2d   ; las llaves de Adso
-	push af			;4b30   ; lo aparta
+	push af			;4b30   ; guarda A y banderas mientras llama a recorre_personajes y guillermo_deja
 	call recorre_personajes		;4b31   ; mira si cada personaje tiene un objeto delante
 	call guillermo_deja		;4b34   ; con el espacio, Guillermo deja lo que lleva
 	call llaves_y_puertas		;4b37   ; las llaves que lleva deciden que puertas se abren
 	ld a,(02337h)		;4b3a   ; las llaves de Adso
 	ld c,a			;4b3d   ; en C
-	pop af			;4b3e   ; lo recupera
+	pop af			;4b3e   ; A y banderas otra vez: ha cambiado algo
 	xor c			;4b3f   ; ha cambiado algo?
 	call nz,suena_coger		;4b40   ; un sonido al coger y otro al dejar
 	ld a,(02334h)		;4b43   ; los objetos de Adso
 	ld c,a			;4b46   ; los de Adso
-	pop af			;4b47   ; lo recupera
+	pop af			;4b47   ; A y banderas otra vez: ha cambiado algo
 	xor c			;4b48   ; ha cambiado algo?
 	call nz,suena_coger		;4b49   ; un sonido al coger y otro al dejar
 	ld a,(02330h)		;4b4c   ; los objetos de Guillermo
 	ld c,a			;4b4f   ; en C
 	ld a,(022dah)		;4b50   ; lo que llevaba Guillermo antes
 	xor c			;4b53   ; ha cambiado algo?
-	push af			;4b54   ; lo aparta
-	push bc			;4b55   ; lo aparta
+	push af			;4b54   ; guarda A y banderas mientras llama a suena_coger y dice_la_clave
+	push bc			;4b55   ; guarda BC mientras llama a suena_coger y dice_la_clave
 	call nz,suena_coger		;4b56   ; un sonido al coger y otro al dejar
 	and 030h		;4b59   ; el pergamino o las gafas?
-	jr z,coge_y_deja_1		;4b5b   ; si: sigue en coge_y_deja
+	jr z,coge_y_deja_1		;4b5b   ; si: adelante, a 0x4B65: pinta los seis huecos que hayan cambiado
 	ld a,c			;4b5d   ; lo que lleva
 	and 030h		;4b5e   ; los dos bits
 	cp 030h		;4b60   ; tiene los dos?
 	call z,dice_la_clave		;4b62   ; al leer el pergamino con las gafas, sale el numero romano
 coge_y_deja_1:
-	pop bc			;4b65   ; lo recupera
-	pop af			;4b66   ; lo recupera
+	pop bc			;4b65   ; BC otra vez: pinta los seis huecos que hayan cambiado
+	pop af			;4b66   ; A y banderas otra vez: pinta los seis huecos que hayan cambiado
 	call nz,pinta_huecos		;4b67   ; pinta los seis huecos que hayan cambiado
 	ld hl,02549h		;4b6a   ; los objetos
 	ld bc,00005h		;4b6d   ; cinco bytes por objeto
 	ld a,0ffh		;4b70   ; el final
 coge_y_deja_2:
 	cp (hl)			;4b72   ; se acabo?
-	ret z			;4b73   ; si es, vuelve
+	ret z			;4b73   ; ha mirado todos los objetos
 	res 0,(hl)		;4b74   ; el bit 0: ya se puede coger
-	add hl,bc			;4b76   ; el siguiente
-	jr coge_y_deja_2		;4b77   ; sigue en coge_y_deja
+	add hl,bc			;4b76   ; cinco bytes mas: el objeto que sigue
+	jr coge_y_deja_2		;4b77   ; atras, a 0x4B72: se acabo
 recorre_personajes:		; Mira si cada personaje tiene un objeto delante
 	ld a,(ix+000h)		;4b79   ; bits de los objetos, byte bajo
-	cp 0ffh		;4b7c   ; 0xFF: se acaba la lista
-	ret z			;4b7e   ; si es, vuelve
+	cp 0ffh		;4b7c   ; 0xFF: no hay mas personajes
+	ret z			;4b7e   ; ha mirado a todos los personajes
 	dec (ix+006h)		;4b7f   ; espera antes de volver a coger o dejar
 	ld a,(ix+006h)		;4b82   ; espera antes de volver a coger o dejar
-	cp 0ffh		;4b85   ; 0xFF: se acaba la lista
-	jp nz,objeto_siguiente_1		;4b87   ; no: sigue en objeto_siguiente
+	cp 0ffh		;4b85   ; -1: ya no tiene que esperar
+	jp nz,objeto_siguiente_1		;4b87   ; no: adelante, a 0x4C55: siete bytes por personaje
 	inc (ix+006h)		;4b8a   ; espera antes de volver a coger o dejar
 	call casilla_de_delante		;4b8d   ; la casilla que tiene delante
 	ld a,(ix+004h)		;4b90   ; lo que puede coger, byte bajo
@@ -9124,15 +9124,15 @@ recorre_personajes:		; Mira si cada personaje tiene un objeto delante
 	ld a,(ix+000h)		;4ba4   ; bits de los objetos, byte bajo
 	and 001h		;4ba7   ; el bit 0: quien roba a otros
 	ld (04bddh),a		;4ba9   ; lo escribe dentro de la instruccion de 0x4BDC
-	push ix		;4bac   ; lo aparta
-	exx			;4bae   ; los otros registros
+	push ix		;4bac   ; guarda IX, que saldra en DE
+	exx			;4bae   ; cambia al otro juego de registros: el bit del primer objeto
 	ld hl,08000h		;4baf   ; el bit del primer objeto
-	exx			;4bb2   ; los otros registros
+	exx			;4bb2   ; vuelve a los de antes: los dibujos de los objetos
 	ld ix,0245ch		;4bb3   ; los dibujos de los objetos
 	ld iy,02549h		;4bb7   ; los objetos
 recorre_personajes_1:
-	add hl,hl			;4bbb   ; x 2
-	push hl			;4bbc   ; lo aparta
+	add hl,hl			;4bbb   ; el bit del objeto que toca, al acarreo
+	push hl			;4bbc   ; guarda HL mientras llama a quita_dibujo
 	jp nc,objeto_siguiente		;4bbd   ; no: el objeto que sigue
 	ld a,(iy+000h)		;4bc0   ; estado: bit 7, lo lleva alguien
 	bit 0,a		;4bc3   ; el bit 0: recien dejado
@@ -9143,84 +9143,84 @@ recorre_personajes_1:
 	ld l,(iy+002h)		;4bd0   ; X
 	ld a,(iy+004h)		;4bd3   ; altura
 	bit 7,(iy+000h)		;4bd6   ; mira el bit 7: estado: bit 7, lo lleva alguien
-	jr z,recorre_personajes_2		;4bda   ; si: sigue en recorre_personajes
-	ld a,000h		;4bdc   ; el numero lo pone el programa sobre la marcha
-	and a			;4bde   ; es cero?
+	jr z,recorre_personajes_2		;4bda   ; si: adelante, a 0x4BEF: a su altura, o hasta cinco mas arriba
+	ld a,000h		;4bdc   ; el numero se escribe aqui desde 0x4BA9: el bit 0: quien roba a otros
+	and a			;4bde   ; el propio personaje puede quitar cosas a otro?
 	jp nz,objeto_siguiente		;4bdf   ; no: el objeto que sigue
-	push hl			;4be2   ; lo aparta
-	inc hl			;4be3   ; avanza en la tabla
-	ld e,(hl)			;4be4   ; de la tabla, byte bajo
-	inc hl			;4be5   ; avanza en la tabla
-	ld d,(hl)			;4be6   ; de la tabla, byte alto
-	ex de,hl			;4be7   ; cambia DE por HL
-	ld e,(hl)			;4be8   ; de la tabla, byte bajo
-	inc hl			;4be9   ; avanza en la tabla
-	ld d,(hl)			;4bea   ; de la tabla, byte alto
-	inc hl			;4beb   ; avanza en la tabla
-	ld a,(hl)			;4bec   ; lo lee de HL
-	ex de,hl			;4bed   ; cambia DE por HL
-	pop de			;4bee   ; lo recupera
+	push hl			;4be2   ; guarda HL, que saldra en DE
+	inc hl			;4be3   ; HL al byte siguiente, que es el que toca
+	ld e,(hl)			;4be4   ; E, byte bajo de la direccion leida
+	inc hl			;4be5   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;4be6   ; D, byte alto de la direccion leida
+	ex de,hl			;4be7   ; HL pasa a DE, y al reves
+	ld e,(hl)			;4be8   ; E, byte bajo: su altura
+	inc hl			;4be9   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;4bea   ; D, byte alto: su altura
+	inc hl			;4beb   ; HL al byte siguiente: su altura
+	ld a,(hl)			;4bec   ; su altura
+	ex de,hl			;4bed   ; HL pasa a DE: su altura
+	pop de			;4bee   ; DE, con lo que habia en HL
 recorre_personajes_2:
-	sub 000h		;4bef   ; el numero lo pone el programa sobre la marcha
+	sub 000h		;4bef   ; el numero se escribe aqui desde 0x4E39: su altura
 	cp 005h		;4bf1   ; a su altura, o hasta cinco mas arriba?
 	jr nc,objeto_siguiente		;4bf3   ; no: el objeto que sigue
 	ld a,l			;4bf5   ; la X
-	cp 000h		;4bf6   ; el numero lo pone el programa sobre la marcha
+	cp 000h		;4bf6   ; el numero se escribe aqui desde 0x4E2A: en X
 	jr nz,objeto_siguiente		;4bf8   ; no: el objeto que sigue
 	ld a,h			;4bfa   ; la Y
-	cp 000h		;4bfb   ; el numero lo pone el programa sobre la marcha
+	cp 000h		;4bfb   ; el numero se escribe aqui desde 0x4E33: en Y
 	jr nz,objeto_siguiente		;4bfd   ; no: el objeto que sigue
 	bit 7,(iy+000h)		;4bff   ; mira el bit 7: estado: bit 7, lo lleva alguien
-	jr z,recorre_personajes_3		;4c03   ; si: sigue en recorre_personajes
-	ld a,(de)			;4c05   ; lo lee de DE
-	exx			;4c06   ; los otros registros
+	jr z,recorre_personajes_3		;4c03   ; si: adelante, a 0x4C12: lo marca para borrarlo
+	ld a,(de)			;4c05   ; lo que llevaba el otro, byte bajo
+	exx			;4c06   ; cambia al otro juego de registros: se lo quita a quien lo llevaba
 	xor l			;4c07   ; se lo quita a quien lo llevaba
-	exx			;4c08   ; los otros registros
-	ld (de),a			;4c09   ; lo escribe en DE
-	inc de			;4c0a   ; avanza el destino
-	inc de			;4c0b   ; avanza el destino
-	inc de			;4c0c   ; avanza el destino
-	ld a,(de)			;4c0d   ; lo lee de DE
-	exx			;4c0e   ; los otros registros
+	exx			;4c08   ; vuelve a los de antes: sin ese objeto
+	ld (de),a			;4c09   ; sin ese objeto
+	inc de			;4c0a   ; DE al byte siguiente, para la proxima
+	inc de			;4c0b   ; DE al byte siguiente, para la proxima
+	inc de			;4c0c   ; DE al byte siguiente: lo que llevaba el otro, byte alto
+	ld a,(de)			;4c0d   ; lo que llevaba el otro, byte alto
+	exx			;4c0e   ; cambia al otro juego de registros: y en el otro byte
 	xor h			;4c0f   ; y en el otro byte
-	exx			;4c10   ; los otros registros
-	ld (de),a			;4c11   ; lo escribe en DE
+	exx			;4c10   ; vuelve a los de antes: sin ese objeto
+	ld (de),a			;4c11   ; sin ese objeto
 recorre_personajes_3:
 	call quita_dibujo		;4c12   ; lo marca para borrarlo
-	pop hl			;4c15   ; lo recupera
-	pop de			;4c16   ; lo recupera
-	push de			;4c17   ; lo aparta
-	pop ix		;4c18   ; lo recupera
+	pop hl			;4c15   ; HL otra vez: X
+	pop de			;4c16   ; DE, con lo que habia en IX
+	push de			;4c17   ; DE pasa a IX
+	pop ix		;4c18   ; y ya esta en IX
 	ld (iy+002h),e		;4c1a   ; X
 	ld (iy+003h),d		;4c1d   ; Y
 	ld (iy+000h),081h		;4c20   ; estado: bit 7, lo lleva alguien
 	ld (ix+006h),010h		;4c24   ; espera antes de volver a coger o dejar
-	exx			;4c28   ; los otros registros
+	exx			;4c28   ; cambia al otro juego de registros: bits de los objetos, byte bajo
 	ld a,(ix+000h)		;4c29   ; bits de los objetos, byte bajo
 	or l			;4c2c   ; lo apunta
 	ld (ix+000h),a		;4c2d   ; bits de los objetos, byte bajo
 	ld a,(ix+003h)		;4c30   ; lo que lleva
 	or h			;4c33   ; y en el otro byte
 	ld (ix+003h),a		;4c34   ; lo que lleva
-	exx			;4c37   ; los otros registros
-	jr objeto_siguiente_1		;4c38   ; sigue en objeto_siguiente
+	exx			;4c37   ; vuelve a los de antes
+	jr objeto_siguiente_1		;4c38   ; adelante, a 0x4C55: siete bytes por personaje
 objeto_siguiente:		; El objeto que sigue
 	ld bc,00005h		;4c3a   ; cinco bytes por objeto
-	add iy,bc		;4c3d   ; la ficha siguiente
+	add iy,bc		;4c3d   ; IY, 5 mas: a lo que sigue
 	ld bc,00014h		;4c3f   ; veinte por dibujo
-	add ix,bc		;4c42   ; la ficha siguiente
-	exx			;4c44   ; los otros registros
-	srl h		;4c45   ; entre 2
+	add ix,bc		;4c42   ; IX, 20 mas: a lo que sigue
+	exx			;4c44   ; cambia al otro juego de registros: el bit del siguiente
+	srl h		;4c45   ; entre 2: veinte por dibujo
 	rr l		;4c47   ; el bit del siguiente
-	exx			;4c49   ; los otros registros
-	pop hl			;4c4a   ; lo recupera
+	exx			;4c49   ; vuelve a los de antes: estado: bit 7, lo lleva alguien
+	pop hl			;4c4a   ; saca HL, que se guardo antes de llegar aqui
 	ld a,(iy+000h)		;4c4b   ; estado: bit 7, lo lleva alguien
-	cp 0ffh		;4c4e   ; 0xFF: se acaba la lista
-	jp nz,recorre_personajes_1		;4c50   ; no: sigue en recorre_personajes
-	pop ix		;4c53   ; lo recupera
+	cp 0ffh		;4c4e   ; 0xFF: no hay mas objetos
+	jp nz,recorre_personajes_1		;4c50   ; no: atras, a 0x4BBB: el bit del objeto que toca, al acarreo
+	pop ix		;4c53   ; saca IX, que se guardo antes de llegar aqui
 objeto_siguiente_1:
 	ld bc,00007h		;4c55   ; siete bytes por personaje
-	add ix,bc		;4c58   ; la ficha siguiente
+	add ix,bc		;4c58   ; IX, 7 mas: a lo que sigue
 	jp recorre_personajes		;4c5a   ; mira si cada personaje tiene un objeto delante
 pinta_mochila:		; Pinta lo que lleva Guillermo en el marco
 	ld a,(02330h)		;4c5d   ; los objetos de Guillermo
@@ -9236,121 +9236,121 @@ pinta_huecos:		; Pinta los seis huecos que hayan cambiado
 	ld b,006h		;4c73   ; 6 vueltas
 pinta_huecos_1:
 	sla d		;4c75   ; el bit del hueco
-	ex af,af'			;4c77   ; los otros A y banderas
+	ex af,af'			;4c77   ; guarda A en el otro juego: los que hay que pintar
 	ld a,e			;4c78   ; los que hay que pintar
-	and a			;4c79   ; es cero?
-	ret z			;4c7a   ; si es, vuelve
-	push bc			;4c7b   ; lo aparta
-	sla e		;4c7c   ; x 2
-	push hl			;4c7e   ; lo aparta
-	jr nc,pinta_huecos_3		;4c7f   ; no: sigue en pinta_huecos
-	ex af,af'			;4c81   ; los otros A y banderas
+	and a			;4c79   ; quedan huecos que pintar?
+	ret z			;4c7a   ; ya estan todos los que habia que pintar
+	push bc			;4c7b   ; guarda BC mientras llama a vram_escribir y hl_mas_a
+	sla e		;4c7c   ; x 2: ya estan todos los que habia que pintar
+	push hl			;4c7e   ; guarda HL mientras llama a vram_escribir y hl_mas_a
+	jr nc,pinta_huecos_3		;4c7f   ; no: adelante, a 0x4C9E: tres letras por hueco
+	ex af,af'			;4c81   ; recupera el A guardado: 12 vueltas
 	jr c,pinta_en_hueco		;4c82   ; si: pinta el objeto en su hueco
 	ld b,00ch		;4c84   ; 12 vueltas
 pinta_huecos_2:
-	push hl			;4c86   ; lo aparta
-	xor a			;4c87   ; cero
+	push hl			;4c86   ; guarda HL mientras llama a vram_escribir y hl_mas_a
+	xor a			;4c87   ; A a cero, para prepara la VRAM para escribir en HL
 	call vram_escribir		;4c88   ; prepara la VRAM para escribir en HL
 	out (098h),a		;4c8b   ; a la VRAM
 	ld a,008h		;4c8d   ; ocho mas: la letra de al lado
-	call hl_mas_a		;4c8f   ; HL + A
+	call hl_mas_a		;4c8f   ; HL + A, sin tocar otros registros
 	call vram_escribir		;4c92   ; prepara la VRAM para escribir en HL
-	xor a			;4c95   ; cero
+	xor a			;4c95   ; A a cero, para HL, una linea mas abajo en la VRAM
 	out (098h),a		;4c96   ; a la VRAM
-	pop hl			;4c98   ; lo recupera
+	pop hl			;4c98   ; HL otra vez: HL, una linea mas abajo en la VRAM
 	call linea_de_abajo		;4c99   ; HL, una linea mas abajo en la VRAM
-	djnz pinta_huecos_2		;4c9c   ; y asi hasta acabar
+	djnz pinta_huecos_2		;4c9c   ; repite desde 0x4C86, 12 vueltas: prepara la VRAM para escribir en HL
 pinta_huecos_3:
-	pop hl			;4c9e   ; lo recupera
+	pop hl			;4c9e   ; HL otra vez: tres letras por hueco
 	ld bc,00018h		;4c9f   ; tres letras por hueco
 	add hl,bc			;4ca2   ; al siguiente
 	ld bc,00005h		;4ca3   ; cinco bytes por objeto
-	add iy,bc		;4ca6   ; la ficha siguiente
+	add iy,bc		;4ca6   ; IY, 5 mas: a lo que sigue
 	ld bc,00014h		;4ca8   ; veinte por dibujo
-	add ix,bc		;4cab   ; la ficha siguiente
-	pop bc			;4cad   ; lo recupera
+	add ix,bc		;4cab   ; IX, 20 mas: a lo que sigue
+	pop bc			;4cad   ; BC otra vez: el hueco que toca
 	ld a,b			;4cae   ; el hueco que toca
 	cp 004h		;4caf   ; los tres primeros
-	jr nz,pinta_huecos_4		;4cb1   ; no: sigue en pinta_huecos
+	jr nz,pinta_huecos_4		;4cb1   ; no: adelante, a 0x4CB8
 	ld a,008h		;4cb3   ; un hueco mas de separacion
-	call hl_mas_a		;4cb5   ; HL + A
+	call hl_mas_a		;4cb5   ; HL + A, sin tocar otros registros
 pinta_huecos_4:
-	djnz pinta_huecos_1		;4cb8   ; y asi hasta acabar
-	ret			;4cba   ; vuelve
+	djnz pinta_huecos_1		;4cb8   ; repite desde 0x4C75, 6 vueltas: el bit del hueco
+	ret			;4cba   ; fin de pinta_huecos
 pinta_en_hueco:		; Pinta el objeto en su hueco
-	push de			;4cbb   ; lo aparta
-	push hl			;4cbc   ; lo aparta
+	push de			;4cbb   ; guarda DE mientras llama a vram_escribir y linea_de_abajo
+	push hl			;4cbc   ; guarda HL: el bucle lo gasta
 	ld e,(ix+007h)		;4cbd   ; su dibujo
 	ld d,(ix+008h)		;4cc0   ; su dibujo, byte alto
 	ld hl,0c500h		;4cc3   ; la zona de montaje
 	ld b,00ch		;4cc6   ; 12 vueltas
 pinta_en_hueco_1:
-	push bc			;4cc8   ; lo aparta
+	push bc			;4cc8   ; guarda BC: el bucle lo gasta
 	ld b,002h		;4cc9   ; 2 vueltas
 pinta_en_hueco_2:
-	push bc			;4ccb   ; lo aparta
+	push bc			;4ccb   ; guarda las dos parejas de bytes
 	ld b,078h		;4ccc   ; 120 vueltas
-	ld a,(de)			;4cce   ; lo lee de DE
+	ld a,(de)			;4cce   ; el primer byte de la pareja
 	ld c,a			;4ccf   ; en C
 	ld a,(bc)			;4cd0   ; de la tabla que quita las mascaras
 	and 0f0h		;4cd1   ; cuatro puntos
-	ld (hl),a			;4cd3   ; lo escribe en HL
-	inc de			;4cd4   ; avanza el destino
-	ld a,(de)			;4cd5   ; lo lee de DE
+	ld (hl),a			;4cd3   ; lo guarda en donde se montan las figuras antes de ir a la pantalla
+	inc de			;4cd4   ; DE al byte siguiente: el segundo byte de la pareja
+	ld a,(de)			;4cd5   ; el segundo byte de la pareja
 	ld c,a			;4cd6   ; en C
 	ld a,(bc)			;4cd7   ; sin mascara
 	and 00fh		;4cd8   ; los otros cuatro
 	or (hl)			;4cda   ; junta los ocho
-	ld (hl),a			;4cdb   ; lo escribe en HL
-	inc de			;4cdc   ; avanza el destino
-	inc hl			;4cdd   ; avanza en la tabla
-	pop bc			;4cde   ; lo recupera
-	djnz pinta_en_hueco_2		;4cdf   ; y asi hasta acabar
-	pop bc			;4ce1   ; lo recupera
-	djnz pinta_en_hueco_1		;4ce2   ; y asi hasta acabar
-	pop hl			;4ce4   ; lo recupera
+	ld (hl),a			;4cdb   ; lo guarda en donde se montan las figuras antes de ir a la pantalla
+	inc de			;4cdc   ; DE al byte siguiente, para la proxima
+	inc hl			;4cdd   ; HL al byte siguiente de donde se montan las figuras antes de ir
+	pop bc			;4cde   ; BC otra vez, como en 0x4CCB
+	djnz pinta_en_hueco_2		;4cdf   ; repite desde 0x4CCB, 2 vueltas: las dos parejas de bytes
+	pop bc			;4ce1   ; BC otra vez: la zona de montaje
+	djnz pinta_en_hueco_1		;4ce2   ; repite desde 0x4CC8, 12 vueltas: 2 vueltas
+	pop hl			;4ce4   ; HL otra vez: la zona de montaje
 	ld de,0c500h		;4ce5   ; la zona de montaje
 	ld b,00ch		;4ce8   ; 12 vueltas
 pinta_en_hueco_3:
-	push bc			;4cea   ; lo aparta
+	push bc			;4cea   ; guarda BC mientras llama a vram_escribir y linea_de_abajo
 	call vram_escribir		;4ceb   ; prepara la VRAM para escribir en HL
-	ld a,(de)			;4cee   ; lo lee de DE
+	ld a,(de)			;4cee   ; lee donde se montan las figuras antes de ir a la pantalla
 	out (098h),a		;4cef   ; a la VRAM
-	inc de			;4cf1   ; avanza el destino
+	inc de			;4cf1   ; DE al byte siguiente de donde se montan las figuras antes de ir
 	ld a,008h		;4cf2   ; ocho mas
 	add a,l			;4cf4   ; la letra de al lado
 	ld l,a			;4cf5   ; en L
 	call vram_escribir		;4cf6   ; prepara la VRAM para escribir en HL
-	ld a,(de)			;4cf9   ; lo lee de DE
+	ld a,(de)			;4cf9   ; lee donde se montan las figuras antes de ir a la pantalla
 	out (098h),a		;4cfa   ; a la VRAM
-	inc de			;4cfc   ; avanza el destino
-	ld a,l			;4cfd   ; vuelve
+	inc de			;4cfc   ; DE al byte siguiente de donde se montan las figuras antes de ir
+	ld a,l			;4cfd   ; vuelve a la letra de la izquierda
 	sub 008h		;4cfe   ; a la letra de antes
 	ld l,a			;4d00   ; en L
 	call linea_de_abajo		;4d01   ; HL, una linea mas abajo en la VRAM
-	pop bc			;4d04   ; lo recupera
-	djnz pinta_en_hueco_3		;4d05   ; y asi hasta acabar
-	pop de			;4d07   ; lo recupera
-	jr pinta_huecos_3		;4d08   ; sigue en pinta_huecos
+	pop bc			;4d04   ; BC otra vez, como en 0x4CEA
+	djnz pinta_en_hueco_3		;4d05   ; repite desde 0x4CEA, 12 vueltas: prepara la VRAM para escribir en HL
+	pop de			;4d07   ; DE otra vez, como en 0x4CBB
+	jr pinta_huecos_3		;4d08   ; atras, a 0x4C9E: tres letras por hueco
 llaves_y_puertas:		; Las llaves que lleva deciden que puertas se abren
 	ld a,(02337h)		;4d0a   ; las llaves de Adso
 	and 002h		;4d0d   ; la llave del pasadizo
-	add a,a			;4d0f   ; x 8
-	add a,a			;4d10   ; x 8
-	add a,a			;4d11   ; x 8
+	add a,a			;4d0f   ; x 8: la llave del pasadizo
+	add a,a			;4d10   ; x 8: la llave del pasadizo
+	add a,a			;4d11   ; x 8: la llave del pasadizo
 	ld c,a			;4d12   ; en C
 	ld a,0efh		;4d13   ; sin ese permiso
 	ld hl,0231dh		;4d15   ; las puertas que puede abrir Adso
 	and (hl)			;4d18   ; lo quita
 	or c			;4d19   ; lo pone si la tiene
-	ld (hl),a			;4d1a   ; lo escribe en HL
+	ld (hl),a			;4d1a   ; lo guarda en las puertas que puede abrir Adso
 	ld a,(02330h)		;4d1b   ; los objetos de Guillermo
 	and 00ch		;4d1e   ; las dos primeras llaves
 	ld c,a			;4d20   ; en C
 	res 2,c		;4d21   ; la otra aparte
-	srl c		;4d23   ; entre 8
-	srl c		;4d25   ; entre 8
-	srl c		;4d27   ; entre 8
+	srl c		;4d23   ; entre 8: la otra aparte
+	srl c		;4d25   ; entre 8: la otra aparte
+	srl c		;4d27   ; entre 8: la otra aparte
 	and 004h		;4d29   ; en su bit
 	or c			;4d2b   ; con la otra
 	ld c,a			;4d2c   ; en C
@@ -9358,102 +9358,102 @@ llaves_y_puertas:		; Las llaves que lleva deciden que puertas se abren
 	ld a,0fah		;4d30   ; sin esos permisos
 	and (hl)			;4d32   ; los quita
 	or c			;4d33   ; los pone si las tiene
-	ld (hl),a			;4d34   ; lo escribe en HL
-	ret			;4d35   ; vuelve
+	ld (hl),a			;4d34   ; lo guarda en las puertas que puede abrir Guillermo
+	ret			;4d35   ; fin de llaves_y_puertas
 guillermo_deja:		; Con el espacio, Guillermo deja lo que lleva
 	ld a,02fh		;4d36   ; el espacio
 	call tecla		;4d38   ; Z si la tecla A no esta pulsada
-	ret z			;4d3b   ; si es, vuelve
+	ret z			;4d3b   ; no se pulsa el espacio
 	ld ix,0232dh		;4d3c   ; lo que lleva cada personaje
 deja_primero:		; Deja delante el primer objeto que lleve
 	ld a,(ix+003h)		;4d40   ; lo que lleva
 	ld bc,00800h		;4d43   ; ocho objetos
 deja_primero_1:
 	inc c			;4d46   ; el que sigue
-	add a,a			;4d47   ; x 2
-	jr c,deja_primero_2		;4d48   ; si: sigue en deja_primero
-	djnz deja_primero_1		;4d4a   ; y asi hasta acabar
-	ret			;4d4c   ; vuelve
+	add a,a			;4d47   ; el objeto que sigue, al acarreo
+	jr c,deja_primero_2		;4d48   ; si: adelante, a 0x4D4D: cual es
+	djnz deja_primero_1		;4d4a   ; repite desde 0x4D46, B vueltas: el que sigue
+	ret			;4d4c   ; fin de deja_primero
 deja_primero_2:
 	ld a,c			;4d4d   ; cual es
 	ld (suelta_objeto+1),a		;4d4e   ; lo escribe dentro de la instruccion de 0x4DBC
 	dec (ix+006h)		;4d51   ; espera antes de volver a coger o dejar
 	ld a,(ix+006h)		;4d54   ; espera antes de volver a coger o dejar
-	cp 0ffh		;4d57   ; 0xFF: se acaba la lista
-	ret nz			;4d59   ; si no es, vuelve
+	cp 0ffh		;4d57   ; -1: ya no tiene que esperar
+	ret nz			;4d59   ; aun tiene que esperar para dejar otra cosa
 	inc (ix+006h)		;4d5a   ; espera antes de volver a coger o dejar
 	call casilla_de_delante		;4d5d   ; la casilla que tiene delante
-	push bc			;4d60   ; lo aparta
+	push bc			;4d60   ; guarda BC, que saldra en HL
 	call planta		;4d61   ; en B, la altura a la que empieza su planta
 	sub b			;4d64   ; menos la de la planta
 	ld (04d8ah),a		;4d65   ; lo escribe dentro de la instruccion de 0x4D89
 	ld a,(022fbh)		;4d68   ; la altura de la planta que se ve
 	cp b			;4d6b   ; es la que se ve?
-	pop hl			;4d6c   ; lo recupera
-	push ix		;4d6d   ; lo aparta
-	push hl			;4d6f   ; lo aparta
-	jr nz,deja_primero_4		;4d70   ; no: sigue en deja_primero
+	pop hl			;4d6c   ; HL, con lo que habia en BC
+	push ix		;4d6d   ; guarda IX mientras llama a dentro_de_rejilla y celda_de_hl
+	push hl			;4d6f   ; guarda HL, que saldra en DE
+	jr nz,deja_primero_4		;4d70   ; no: adelante, a 0x4DAE: la ficha del personaje
 	call dentro_de_rejilla		;4d72   ; resta la esquina
-	jr c,deja_primero_4		;4d75   ; si: sigue en deja_primero
+	jr c,deja_primero_4		;4d75   ; si: adelante, a 0x4DAE: la ficha del personaje
 	call celda_de_hl		;4d77   ; en IX, la celda de la columna L y la fila H
 	ld a,(ix+000h)		;4d7a   ; bits de los objetos, byte bajo
 	ld c,a			;4d7d   ; en C
 	and 0f0h		;4d7e   ; hay alguien ahi?
-	jr nz,deja_primero_3		;4d80   ; no: sigue en deja_primero
+	jr nz,deja_primero_3		;4d80   ; no: adelante, a 0x4DAB
 	ld a,c			;4d82   ; la altura
 	and 00fh		;4d83   ; sin marcas
 	cp 00dh		;4d85   ; 0x0D: muy alto
-	jr nc,deja_primero_3		;4d87   ; no: sigue en deja_primero
-	sub 000h		;4d89   ; el numero lo pone el programa sobre la marcha
+	jr nc,deja_primero_3		;4d87   ; no: adelante, a 0x4DAB
+	sub 000h		;4d89   ; el numero se escribe aqui desde 0x4D65: menos la de la planta
 	cp 005h		;4d8b   ; se puede dejar?
-	jr nc,deja_primero_3		;4d8d   ; no: sigue en deja_primero
+	jr nc,deja_primero_3		;4d8d   ; no: adelante, a 0x4DAB
 	ld a,c			;4d8f   ; la altura
 	and 00fh		;4d90   ; sin marcas
 	cp (ix-001h)		;4d92   ; la profundidad
-	jr nz,deja_primero_3		;4d95   ; no: sigue en deja_primero
+	jr nz,deja_primero_3		;4d95   ; no: adelante, a 0x4DAB
 	cp (ix-018h)		;4d97   ; y en la de al lado
-	jr nz,deja_primero_3		;4d9a   ; no: sigue en deja_primero
+	jr nz,deja_primero_3		;4d9a   ; no: adelante, a 0x4DAB
 	cp (ix-019h)		;4d9c   ; y en la diagonal
-	jr nz,deja_primero_3		;4d9f   ; no: sigue en deja_primero
+	jr nz,deja_primero_3		;4d9f   ; no: adelante, a 0x4DAB
 	ld c,a			;4da1   ; la altura
 	ld a,(022fbh)		;4da2   ; la altura de la planta que se ve
 	add a,c			;4da5   ; con la de la planta
-	pop de			;4da6   ; lo recupera
-	pop ix		;4da7   ; lo recupera
+	pop de			;4da6   ; DE, con lo que habia en HL
+	pop ix		;4da7   ; IX otra vez, como en 0x4D6D
 	jr suelta_objeto		;4da9   ; lo quita de lo que lleva y lo pone en el suelo
 deja_primero_3:
-	pop hl			;4dab   ; lo recupera
-	pop hl			;4dac   ; lo recupera
-	ret			;4dad   ; vuelve
+	pop hl			;4dab   ; saca HL, que se guardo antes de llegar aqui
+	pop hl			;4dac   ; saca HL, que se guardo antes de llegar aqui
+	ret			;4dad   ; fin de deja_primero
 deja_primero_4:
-	pop hl			;4dae   ; lo recupera
-	pop ix		;4daf   ; lo recupera
+	pop hl			;4dae   ; saca HL, que se guardo antes de llegar aqui
+	pop ix		;4daf   ; saca IX, que se guardo antes de llegar aqui
 	ld l,(ix+001h)		;4db1   ; la ficha del personaje
 	ld h,(ix+002h)		;4db4   ; la ficha, byte alto
-	ld e,(hl)			;4db7   ; de la tabla, byte bajo
-	inc hl			;4db8   ; avanza en la tabla
-	ld d,(hl)			;4db9   ; de la tabla, byte alto
-	inc hl			;4dba   ; avanza en la tabla
-	ld a,(hl)			;4dbb   ; lo lee de HL
+	ld e,(hl)			;4db7   ; E, byte bajo: la altura a la que esta
+	inc hl			;4db8   ; HL al byte siguiente, que es el que toca
+	ld d,(hl)			;4db9   ; D, byte alto: la altura a la que esta
+	inc hl			;4dba   ; HL al byte siguiente: la altura a la que esta
+	ld a,(hl)			;4dbb   ; la altura a la que esta
 suelta_objeto:		; Lo quita de lo que lleva y lo pone en el suelo
-	ld c,000h		;4dbc   ; el numero lo pone el programa sobre la marcha
+	ld c,000h		;4dbc   ; el numero se escribe aqui desde 0x4D4E: cual es
 	ld l,(ix+001h)		;4dbe   ; la ficha del personaje
 	ld h,(ix+002h)		;4dc1   ; la ficha, byte alto
 	dec hl			;4dc4   ; la ficha, un byte atras
 	ld h,a			;4dc5   ; la altura
-	ld a,(hl)			;4dc6   ; lo lee de HL
+	ld a,(hl)			;4dc6   ; hacia donde mira el que lo deja
 	xor 002h		;4dc7   ; hacia donde mira, al reves
 	ld l,a			;4dc9   ; en L
-	push hl			;4dca   ; lo aparta
+	push hl			;4dca   ; guarda la altura y el giro del objeto
 	ld (ix+006h),010h		;4dcb   ; espera antes de volver a coger o dejar
 	ld a,c			;4dcf   ; que objeto es
 	ld hl,08000h		;4dd0   ; su bit
 suelta_objeto_1:
-	dec a			;4dd3   ; uno menos
-	jr z,suelta_objeto_2		;4dd4   ; si: sigue en suelta_objeto
-	srl h		;4dd6   ; entre 2
+	dec a			;4dd3   ; un objeto menos: es este?
+	jr z,suelta_objeto_2		;4dd4   ; si: adelante, a 0x4DDC: los demas
+	srl h		;4dd6   ; el bit del objeto que toca
 	rr l		;4dd8   ; el bit del siguiente
-	jr suelta_objeto_1		;4dda   ; sigue en suelta_objeto
+	jr suelta_objeto_1		;4dda   ; atras, a 0x4DD3: un objeto menos: es este
 suelta_objeto_2:
 	ld a,l			;4ddc   ; los demas
 	cpl			;4ddd   ; sin ese
@@ -9467,16 +9467,16 @@ suelta_objeto_2:
 	ld iy,02549h		;4df0   ; los objetos
 	ld a,c			;4df4   ; que objeto es
 suelta_objeto_3:
-	dec a			;4df5   ; uno menos
-	jr z,suelta_objeto_4		;4df6   ; si: sigue en suelta_objeto
+	dec a			;4df5   ; un objeto menos: es este?
+	jr z,suelta_objeto_4		;4df6   ; si: adelante, a 0x4E04: quita el bit 7
 	ld bc,00014h		;4df8   ; veinte bytes por dibujo
-	add ix,bc		;4dfb   ; la ficha siguiente
+	add ix,bc		;4dfb   ; IX, 20 mas: a lo que sigue
 	ld bc,00005h		;4dfd   ; cinco por objeto
-	add iy,bc		;4e00   ; la ficha siguiente
-	jr suelta_objeto_3		;4e02   ; sigue en suelta_objeto
+	add iy,bc		;4e00   ; IY, 5 mas: a lo que sigue
+	jr suelta_objeto_3		;4e02   ; atras, a 0x4DF5: un objeto menos: es este
 suelta_objeto_4:
 	res 7,(iy+000h)		;4e04   ; quita el bit 7: estado: bit 7, lo lleva alguien
-	pop hl			;4e08   ; lo recupera
+	pop hl			;4e08   ; HL otra vez: altura
 	ld (iy+004h),h		;4e09   ; altura
 	ld (iy+001h),l		;4e0c   ; giro del dibujo y permisos
 	ld (iy+002h),e		;4e0f   ; X
@@ -9486,34 +9486,34 @@ casilla_de_delante:		; La casilla que tiene delante
 	ld e,(ix+001h)		;4e18   ; la ficha del personaje
 	ld d,(ix+002h)		;4e1b   ; la ficha, byte alto
 	dec de			;4e1e   ; un byte atras: hacia donde mira
-	ld a,(de)			;4e1f   ; lo lee de DE
+	ld a,(de)			;4e1f   ; hacia donde mira
 	ld hl,01db0h		;4e20   ; el desplazamiento de cada lado
 	call mas_ocho_a		;4e23   ; HL + 8 x A
-	inc de			;4e26   ; avanza el destino
-	ld a,(de)			;4e27   ; lo lee de DE
+	inc de			;4e26   ; DE al byte siguiente: su X
+	ld a,(de)			;4e27   ; su X
 	add a,(hl)			;4e28   ; dos casillas
 	add a,(hl)			;4e29   ; en X
 	ld (04bf7h),a		;4e2a   ; lo escribe dentro de la instruccion de 0x4BF6
 	ld c,a			;4e2d   ; a mano en C
-	inc de			;4e2e   ; avanza el destino
-	inc hl			;4e2f   ; avanza en la tabla
-	ld a,(de)			;4e30   ; lo lee de DE
+	inc de			;4e2e   ; DE al byte siguiente, para la proxima
+	inc hl			;4e2f   ; HL al byte siguiente: dos casillas
+	ld a,(de)			;4e30   ; su Y
 	add a,(hl)			;4e31   ; dos casillas
 	add a,(hl)			;4e32   ; en Y
 	ld (04bfch),a		;4e33   ; lo escribe dentro de la instruccion de 0x4BFB
 	ld b,a			;4e36   ; en B
-	inc de			;4e37   ; avanza el destino
-	ld a,(de)			;4e38   ; lo lee de DE
+	inc de			;4e37   ; DE al byte siguiente: su altura
+	ld a,(de)			;4e38   ; su altura
 	ld (recorre_personajes_2+1),a		;4e39   ; lo escribe dentro de la instruccion de 0x4BEF
-	ret			;4e3c   ; vuelve
+	ret			;4e3c   ; fin de casilla_de_delante
 
 ; ----------------------------------------------------------------------
 ; =====  El espejo  =====
 ; ----------------------------------------------------------------------
 reflejo:		; Dibuja en el espejo a Guillermo y a Adso
 	ld a,(022cdh)		;4e3d   ; no 0: el espejo esta cerrado
-	and a			;4e40   ; es cero?
-	ret z			;4e41   ; si es, vuelve
+	and a			;4e40   ; es cero? (no 0: el espejo esta cerrado)
+	ret z			;4e41   ; el espejo ya esta abierto: no refleja nada
 	ld iy,02577h		;4e42   ; la ficha de Guillermo
 	ld ix,02394h		;4e46   ; el dibujo del reflejo de Guillermo
 	ld hl,0cadch		;4e4a   ; donde se monta
@@ -9526,24 +9526,24 @@ reflejo:		; Dibuja en el espejo a Guillermo y a Adso
 	ld iy,02586h		;4e5f   ; la ficha de Adso
 	ld ix,023a8h		;4e63   ; el dibujo del reflejo de Adso
 reflejo_de_uno:		; El reflejo de uno, si se ve
-	push bc			;4e67   ; lo aparta
+	push bc			;4e67   ; guarda BC mientras llama a calcula_reflejo
 	call calcula_reflejo		;4e68   ; lo pone al otro lado del espejo, mirando al reves
-	pop bc			;4e6b   ; lo recupera
+	pop bc			;4e6b   ; BC otra vez: se ve o no
 	ld a,l			;4e6c   ; se ve o no
 	ld (bc),a			;4e6d   ; lo apunta
 	cp 0feh		;4e6e   ; 0xFE: no se ve
-	ret nz			;4e70   ; si no es, vuelve
+	ret nz			;4e70   ; si se ve, ya esta dibujado
 	res 7,(ix+00bh)		;4e71   ; quita el bit 7: si es un monje, y su cara
-	ret			;4e75   ; vuelve
+	ret			;4e75   ; fin de reflejo_de_uno
 calcula_reflejo:		; Lo pone al otro lado del espejo, mirando al reves
 	ld (04f4ch),hl		;4e76   ; donde se monta
 	ld l,0feh		;4e79   ; 0xFE: de momento, no se ve
 	ld a,(01d06h)		;4e7b   ; X de la pantalla
 	cp 01ch		;4e7e   ; 0x1C: la columna del espejo
-	ret nz			;4e80   ; si no es, vuelve
+	ret nz			;4e80   ; no es la pantalla del espejo
 	ld a,(01cfah)		;4e81   ; Y de la pantalla
 	cp 05ch		;4e84   ; 0x5C: la fila del espejo
-	ret nz			;4e86   ; si no es, vuelve
+	ret nz			;4e86   ; no es la pantalla del espejo
 	ld a,(bc)			;4e87   ; se veia antes?
 	ld (04f1ch),a		;4e88   ; lo escribe dentro de la instruccion de 0x4F1B
 	inc bc			;4e8b   ; lo de antes
@@ -9557,27 +9557,27 @@ calcula_reflejo:		; Lo pone al otro lado del espejo, mirando al reves
 	call planta		;4ea1   ; en B, la altura a la que empieza su planta
 	sub b			;4ea4   ; menos la de la planta
 	cp 008h		;4ea5   ; ocho escalones como mucho
-	ret nc			;4ea7   ; si pasa, vuelve
+	ret nc			;4ea7   ; esta demasiado alto para reflejarse
 	ld a,b			;4ea8   ; la planta
 	cp 016h		;4ea9   ; 0x16: la biblioteca
-	ret nz			;4eab   ; si no es, vuelve
+	ret nz			;4eab   ; no esta en la planta de la biblioteca
 	ld a,(iy+002h)		;4eac   ; X
 	ld b,a			;4eaf   ; en B
 	sub 020h		;4eb0   ; desde X 0x20
-	ret c			;4eb2   ; si no llega, vuelve
+	ret c			;4eb2   ; no esta delante del espejo
 	cp 00ah		;4eb3   ; diez casillas
-	ret nc			;4eb5   ; si pasa, vuelve
+	ret nc			;4eb5   ; no esta delante del espejo
 	ld a,(iy+003h)		;4eb6   ; Y
 	sub 062h		;4eb9   ; desde Y 0x62
-	ret c			;4ebb   ; si no llega, vuelve
+	ret c			;4ebb   ; no esta delante del espejo
 	cp 00ah		;4ebc   ; diez casillas
-	ret nc			;4ebe   ; si pasa, vuelve
+	ret nc			;4ebe   ; no esta delante del espejo
 	ld c,(iy+001h)		;4ebf   ; hacia donde mira
 	ld a,(iy+000h)		;4ec2   ; paso
-	push af			;4ec5   ; lo aparta
+	push af			;4ec5   ; guarda A y banderas mientras llama a prepara_dibujo
 	xor 002h		;4ec6   ; el otro pie
 	ld (iy+000h),a		;4ec8   ; paso
-	push bc			;4ecb   ; lo aparta
+	push bc			;4ecb   ; guarda BC mientras llama a prepara_dibujo
 	ld a,b			;4ecc   ; la X
 	sub 021h		;4ecd   ; 0x21: donde esta el espejo
 	neg		;4ecf   ; al otro lado
@@ -9585,12 +9585,12 @@ calcula_reflejo:		; Lo pone al otro lado del espejo, mirando al reves
 	ld (iy+002h),a		;4ed3   ; X
 	ld a,c			;4ed6   ; hacia donde mira
 	bit 0,a		;4ed7   ; mira a lo largo del espejo?
-	jr nz,calcula_reflejo_1		;4ed9   ; no: sigue en calcula_reflejo
+	jr nz,calcula_reflejo_1		;4ed9   ; no: adelante, a 0x4EDD: hacia donde mira
 	xor 002h		;4edb   ; no: del reves
 calcula_reflejo_1:
 	ld (iy+001h),a		;4edd   ; hacia donde mira
 	bit 7,(iy+005h)		;4ee0   ; mira el bit 7: si va por una escalera, y como
-	jr z,calcula_reflejo_2		;4ee4   ; si: sigue en calcula_reflejo
+	jr z,calcula_reflejo_2		;4ee4   ; si: adelante, a 0x4EE9: la tabla del reflejo
 	dec (iy+002h)		;4ee6   ; X
 calcula_reflejo_2:
 	ld hl,dibujo_reflejado		;4ee9   ; la tabla del reflejo
@@ -9598,54 +9598,54 @@ calcula_reflejo_2:
 	ld (01fe1h),de		;4eef   ; guarda dibujos de los monjes o de Guillermo
 	set 7,(ix+00bh)		;4ef3   ; pone el bit 7: si es un monje, y su cara
 	ld a,(ix+000h)		;4ef7   ; estado del dibujo
-	push af			;4efa   ; lo aparta
+	push af			;4efa   ; guarda A y banderas mientras llama a prepara_dibujo
 	call prepara_dibujo		;4efb   ; elige el dibujo y calcula donde va
-	pop af			;4efe   ; lo recupera
+	pop af			;4efe   ; A y banderas otra vez: columna
 	ld l,(ix+001h)		;4eff   ; columna
 	ld h,(ix+002h)		;4f02   ; linea
 	ld e,(ix+005h)		;4f05   ; ancho
 	ld d,(ix+006h)		;4f08   ; alto
-	exx			;4f0b   ; los otros registros
+	exx			;4f0b   ; cambia al otro juego de registros: lo que refleja el espejo de Guillermo
 	ld hl,(022ceh)		;4f0c   ; lo que refleja el espejo de Guillermo
 	ld de,(022d0h)		;4f0f   ; lo que refleja el espejo de Guillermo, el dibujo
-	exx			;4f13   ; los otros registros
+	exx			;4f13   ; vuelve a los de antes: lo que refleja el espejo de Guillermo
 	ld (022ceh),hl		;4f14   ; guarda lo que refleja el espejo de Guillermo
 	ld (022d0h),de		;4f17   ; guarda lo que refleja el espejo de Guillermo, el dibujo
-	ld a,000h		;4f1b   ; el numero lo pone el programa sobre la marcha
+	ld a,000h		;4f1b   ; el numero se escribe aqui desde 0x4E88: se veia antes
 	cp 0feh		;4f1d   ; 0xFE: antes no se veia
-	jr z,calcula_reflejo_3		;4f1f   ; si: sigue en calcula_reflejo
-	exx			;4f21   ; los otros registros
+	jr z,calcula_reflejo_3		;4f1f   ; si: adelante, a 0x4F22: columna de antes
+	exx			;4f21   ; cambia al otro juego de registros: columna de antes
 calcula_reflejo_3:
 	ld (ix+003h),l		;4f22   ; columna de antes
 	ld (ix+004h),h		;4f25   ; linea de antes
 	ld (ix+009h),e		;4f28   ; ancho de antes
 	ld (ix+00ah),d		;4f2b   ; alto de antes
-	pop bc			;4f2e   ; lo recupera
+	pop bc			;4f2e   ; BC otra vez: X
 	ld (iy+002h),b		;4f2f   ; X
 	ld (iy+001h),c		;4f32   ; hacia donde mira
-	pop af			;4f35   ; lo recupera
+	pop af			;4f35   ; A y banderas otra vez: paso
 	ld (iy+000h),a		;4f36   ; paso
 	ld l,000h		;4f39   ; 0: se ve
-	ret			;4f3b   ; vuelve
+	ret			;4f3b   ; fin de calcula_reflejo
 dibujo_reflejado:		; El reflejo: copia el dibujo y le da la vuelta
 	ld l,(ix+005h)		;4f3c   ; ancho
 	ld h,(ix+006h)		;4f3f   ; alto
-	push hl			;4f42   ; lo aparta
+	push hl			;4f42   ; guarda HL, que saldra en BC
 	ld a,h			;4f43   ; el alto
 	ld h,000h		;4f44   ; 16 bits
 	call multiplica		;4f46   ; DE = A x HL
 	ld b,d			;4f49   ; lo que ocupa
 	ld c,e			;4f4a   ; en BC
-	ld de,0cb40h		;4f4b   ; el numero lo pone el programa sobre la marcha
-	push de			;4f4e   ; lo aparta
+	ld de,0cb40h		;4f4b   ; el numero se escribe aqui desde 0x4E76
+	push de			;4f4e   ; guarda DE, que saldra en HL
 	ld l,(ix+007h)		;4f4f   ; su dibujo
 	ld h,(ix+008h)		;4f52   ; su dibujo, byte alto
 copia_y_voltea:		; Sigue
 	ld (ix+007h),e		;4f55   ; su dibujo
 	ld (ix+008h),d		;4f58   ; su dibujo, byte alto
-	ldir		;4f5b   ; lo copia
-	pop hl			;4f5d   ; lo recupera
-	pop bc			;4f5e   ; lo recupera
+	ldir		;4f5b   ; copia BC bytes de HL a DE
+	pop hl			;4f5d   ; HL, con lo que habia en DE
+	pop bc			;4f5e   ; BC, con lo que habia en HL
 	jp voltea		;4f5f   ; voltea B dibujos de C bytes de ancho
 
 ; ----------------------------------------------------------------------
@@ -9653,16 +9653,16 @@ copia_y_voltea:		; Sigue
 ; ----------------------------------------------------------------------
 letrero_de_hora:		; Las letras de la hora entran una a una
 	ld a,(022e6h)		;4f62   ; letras que quedan de la hora nueva
-	and a			;4f65   ; es cero?
-	ret z			;4f66   ; si es, vuelve
+	and a			;4f65   ; es cero? (letras que quedan de la hora nueva)
+	ret z			;4f66   ; el letrero ya esta entero
 	dec a			;4f67   ; una letra menos
 	ld (022e6h),a		;4f68   ; guarda letras que quedan de la hora nueva
 	cp 007h		;4f6b   ; quedan siete o menos?
 	ld a,020h		;4f6d   ; un espacio, de momento
-	jr nc,letrero_de_hora_1		;4f6f   ; no: sigue en letrero_de_hora
+	jr nc,letrero_de_hora_1		;4f6f   ; no: adelante, a 0x4F79: linea 176
 	ld hl,(022c3h)		;4f71   ; las letras de la hora
-	ld a,(hl)			;4f74   ; lo lee de HL
-	inc hl			;4f75   ; avanza en la tabla
+	ld a,(hl)			;4f74   ; lee las letras de la hora
+	inc hl			;4f75   ; HL al byte siguiente de las letras de la hora
 	ld (022c3h),hl		;4f76   ; guarda las letras de la hora
 letrero_de_hora_1:
 	ld hl,0b000h		;4f79   ; linea 176
@@ -9670,7 +9670,7 @@ letrero_de_hora_1:
 	ld hl,04f91h		;4f7f   ; las letras, una a la izquierda
 	ld de,04f90h		;4f82   ; donde se ven
 	ld bc,00006h		;4f85   ; seis
-	ldir		;4f88   ; lo copia
+	ldir		;4f88   ; copia las letras, una a la izquierda en: las letras de la hora
 	ld (04f96h),a		;4f8a   ; la que entra
 	call escribe_texto		;4f8d   ; escribe el texto que va detras de la llamada, hasta 0xFF
 
@@ -9685,91 +9685,91 @@ DATA_letrero:
 ; ======================================================================
 
 
-	ret			;4f98   ; vuelve
+	ret			;4f98   ; fin de letrero_de_hora
 dia_primero:		; Dia 1, hora nona
 	ld a,001h		;4f99   ; dia 1
 	ld (022c1h),a		;4f9b   ; guarda el dia
 	ld a,004h		;4f9e   ; hora 4: nona
 	ld (022c2h),a		;4fa0   ; guarda la hora del dia
-	ret			;4fa3   ; vuelve
+	ret			;4fa3   ; fin de dia_primero
 pon_reloj:		; Pinta el dia y la hora
 	ld a,(022c2h)		;4fa4   ; la hora del dia
 	dec a			;4fa7   ; desde prima
 	cp 005h		;4fa8   ; cinco horas de dia
-	push af			;4faa   ; lo aparta
+	push af			;4faa   ; guarda A y banderas mientras llama a color_de_dia
 	call c,color_de_dia		;4fab   ; el color de la pantalla de dia
-	pop af			;4fae   ; lo recupera
-	push af			;4faf   ; lo aparta
+	pop af			;4fae   ; A y banderas otra vez: el color de la pantalla de noche
+	push af			;4faf   ; guarda A y banderas mientras llama a color_de_noche y pon_dia
 	call nc,color_de_noche		;4fb0   ; el color de la pantalla de noche
 	ld a,(022c1h)		;4fb3   ; el dia
 	call pon_dia		;4fb6   ; pinta el dia en numeros romanos
 	ld hl,04a44h		;4fb9   ; las letras de cada hora
-	pop af			;4fbc   ; lo recupera
+	pop af			;4fbc   ; A y banderas otra vez: la hora del dia
 	ld (022c2h),a		;4fbd   ; guarda la hora del dia
 	inc a			;4fc0   ; la siguiente
 	ld b,a			;4fc1   ; en B
-	add a,a			;4fc2   ; x 2
+	add a,a			;4fc2   ; x 2: la siguiente
 	ld c,a			;4fc3   ; x 2, en C
-	add a,a			;4fc4   ; x 2
+	add a,a			;4fc4   ; x 2: la siguiente
 	add a,c			;4fc5   ; x 4 y dos mas
 	add a,b			;4fc6   ; x 7: siete letras por hora
-	call hl_mas_a		;4fc7   ; HL + A
+	call hl_mas_a		;4fc7   ; HL + A, sin tocar otros registros: siete letras por hora
 	ld (022c3h),hl		;4fca   ; guarda las letras de la hora
 	jr hora_siguiente		;4fcd   ; pasa a la hora siguiente
 tiempo_de_la_hora:		; Lo que dura la hora, segun el dia
 	ld a,(022c1h)		;4fcf   ; el dia
 	dec a			;4fd2   ; desde cero
 	ld b,a			;4fd3   ; en B
-	add a,a			;4fd4   ; x 2
+	add a,a			;4fd4   ; x 2: desde cero
 	ld c,a			;4fd5   ; x 2, en C
-	add a,a			;4fd6   ; x 2
+	add a,a			;4fd6   ; x 2: desde cero
 	add a,b			;4fd7   ; x 4 y uno mas
 	add a,c			;4fd8   ; x 7: siete horas por dia
 	ld hl,04a02h		;4fd9   ; lo que dura cada una
-	call hl_mas_a		;4fdc   ; HL + A
+	call hl_mas_a		;4fdc   ; HL + A, sin tocar otros registros: lo que dura cada hora de cada dia
 	ld a,(022c2h)		;4fdf   ; la hora del dia
-	call hl_mas_a		;4fe2   ; HL + A
+	call hl_mas_a		;4fe2   ; HL + A, sin tocar otros registros: lo que dura cada hora de cada dia
 	ld h,(hl)			;4fe5   ; de 256 en 256 vueltas
 	ld l,000h		;4fe6   ; 0 es que no se acaba sola
 	ld (022c7h),hl		;4fe8   ; guarda tiempo que queda de la hora
-	ret			;4feb   ; vuelve
+	ret			;4feb   ; fin de tiempo_de_la_hora
 pasa_el_tiempo:		; Cuenta el tiempo de la hora
 	ld a,03dh		;4fec   ; la D, pasar de hora: anulada
 	call tecla_nueva		;4fee   ; Z si la tecla A no se acaba de pulsar
 	call tecla_de_programador		;4ff1   ; siempre Z
 	jr nz,hora_siguiente		;4ff4   ; no: pasa a la hora siguiente
 	ld hl,(022c7h)		;4ff6   ; tiempo que queda de la hora
-	ld a,h			;4ff9   ; a cero?
-	or l			;4ffa   ; a cero?
-	ret z			;4ffb   ; si es, vuelve
+	ld a,h			;4ff9   ; HL es cero? (tiempo que queda de la hora)
+	or l			;4ffa   ; cero si los dos bytes de HL lo son
+	ret z			;4ffb   ; esta hora no se acaba por tiempo
 	dec hl			;4ffc   ; una vuelta menos
 	ld (022c7h),hl		;4ffd   ; guarda tiempo que queda de la hora
-	ld a,h			;5000   ; a cero?
-	or l			;5001   ; a cero?
-	ret nz			;5002   ; si no es, vuelve
+	ld a,h			;5000   ; queda algo en HL?
+	or l			;5001   ; cero si los dos bytes de HL lo son
+	ret nz			;5002   ; aun le queda tiempo a la hora
 hora_siguiente:		; Pasa a la hora siguiente
 	ld a,(022c2h)		;5003   ; la hora del dia
 	inc a			;5006   ; la que sigue
 	cp 007h		;5007   ; solo hay siete
-	jr nz,pon_dia_2		;5009   ; no: sigue en pon_dia
+	jr nz,pon_dia_2		;5009   ; no: adelante, a 0x503D: la hora del dia
 	ld hl,04a44h		;500b   ; vuelve a la noche
 	ld (022c3h),hl		;500e   ; guarda las letras de la hora
 	ld a,(022c1h)		;5011   ; el dia
 	inc a			;5014   ; un dia mas
 	ld (022c1h),a		;5015   ; guarda el dia
 	cp 008h		;5018   ; son siete
-	jr c,pon_dia_1		;501a   ; si: sigue en pon_dia
+	jr c,pon_dia_1		;501a   ; si: adelante, a 0x5021: desde cero
 	ld a,001h		;501c   ; vuelve al primero
 pon_dia:		; Pinta el dia en numeros romanos
 	ld (022c1h),a		;501e   ; guarda el dia
 pon_dia_1:
 	dec a			;5021   ; desde cero
 	ld c,a			;5022   ; en C
-	add a,a			;5023   ; x 2
+	add a,a			;5023   ; x 2: desde cero
 	add a,c			;5024   ; x 3: tres cifras por dia
 	ld hl,04a2fh		;5025   ; los numeros romanos de cada dia
-	call hl_mas_a		;5028   ; HL + A
-	ex de,hl			;502b   ; cambia DE por HL
+	call hl_mas_a		;5028   ; HL + A, sin tocar otros registros: las tres cifras romanas de cada dia
+	ex de,hl			;502b   ; HL pasa a DE: las tres cifras romanas de cada dia
 	ld hl,0a408h		;502c   ; linea 164, columna 8
 	call a_vram		;502f   ; de columna y linea a direccion de la VRAM
 	call pinta_cifra		;5032   ; pinta una cifra romana
@@ -9781,7 +9781,7 @@ pon_dia_2:
 	ld a,009h		;5040   ; nueve letras
 	ld (022e6h),a		;5042   ; guarda letras que quedan de la hora nueva
 	call tiempo_de_la_hora		;5045   ; lo que dura la hora, segun el dia
-	ret			;5048   ; vuelve
+	ret			;5048   ; fin de pon_dia
 
 ; ----------------------------------------------------------------------
 ; DATOS cifras_romanas: El dibujo de la I y de la V, y el hueco
@@ -9796,37 +9796,37 @@ DATA_cifras_romanas:
 
 
 pinta_cifra:		; Pinta una cifra romana
-	push hl			;5061   ; lo aparta
-	ld a,(de)			;5062   ; lo lee de DE
+	push hl			;5061   ; guarda HL mientras llama a vram_escribir y linea_de_abajo
+	ld a,(de)			;5062   ; que cifra es: 0, nada; 1, la V; 2, la I
 	ld bc,05049h		;5063   ; la I
 	cp 002h		;5066   ; 2: la X?
-	jr z,pinta_cifra_1		;5068   ; si: sigue en pinta_cifra
+	jr z,pinta_cifra_1		;5068   ; si: adelante, a 0x5073: ocho lineas
 	ld bc,05051h		;506a   ; la V
-	and a			;506d   ; es cero?
-	jr nz,pinta_cifra_1		;506e   ; no: sigue en pinta_cifra
+	and a			;506d   ; es cero? (que cifra es: 0, nada; 1, la V; 2, la I)
+	jr nz,pinta_cifra_1		;506e   ; no: adelante, a 0x5073: ocho lineas
 	ld bc,05059h		;5070   ; nada
 pinta_cifra_1:
 	ld a,008h		;5073   ; ocho lineas
 pinta_cifra_2:
-	push af			;5075   ; lo aparta
+	push af			;5075   ; guarda A y banderas mientras llama a vram_escribir y linea_de_abajo
 	ld a,(bc)			;5076   ; la linea de la cifra
 	cpl			;5077   ; del reves: negro sobre claro
 	call vram_escribir		;5078   ; prepara la VRAM para escribir en HL
 	out (098h),a		;507b   ; a la VRAM
 	inc bc			;507d   ; la linea que sigue
 	call linea_de_abajo		;507e   ; HL, una linea mas abajo en la VRAM
-	pop af			;5081   ; lo recupera
+	pop af			;5081   ; A y banderas otra vez: una menos
 	dec a			;5082   ; una menos
-	jr nz,pinta_cifra_2		;5083   ; no: sigue en pinta_cifra
-	pop hl			;5085   ; lo recupera
+	jr nz,pinta_cifra_2		;5083   ; no: atras, a 0x5075: la linea de la cifra
+	pop hl			;5085   ; HL otra vez: la letra de al lado
 	ld a,008h		;5086   ; la letra de al lado
-	call hl_mas_a		;5088   ; HL + A
-	inc de			;508b   ; avanza el destino
-	ret			;508c   ; vuelve
+	call hl_mas_a		;5088   ; HL + A, sin tocar otros registros
+	inc de			;508b   ; DE al byte siguiente, para la proxima
+	ret			;508c   ; fin de pinta_cifra
 relojes:		; La hora, la lampara y el amanecer
-	push bc			;508d   ; lo aparta
-	push hl			;508e   ; lo aparta
-	push de			;508f   ; lo aparta
+	push bc			;508d   ; guarda BC mientras llama a pasa_el_tiempo y gasta_lampara
+	push hl			;508e   ; guarda HL mientras llama a pasa_el_tiempo y gasta_lampara
+	push de			;508f   ; guarda DE mientras llama a pasa_el_tiempo y gasta_lampara
 	call pasa_el_tiempo		;5090   ; cuenta el tiempo de la hora
 	call gasta_lampara		;5093   ; gasta la lampara en la biblioteca a oscuras
 	ld a,c			;5096   ; el aviso de la lampara
@@ -9834,10 +9834,10 @@ relojes:		; La hora, la lampara y el amanecer
 	call mira_amanecer		;509a   ; avisa cuando la noche se acaba
 	ld a,c			;509d   ; el del amanecer
 	ld (0335ch),a		;509e   ; guarda 1: esta a punto de amanecer
-	pop de			;50a1   ; lo recupera
-	pop hl			;50a2   ; lo recupera
-	pop bc			;50a3   ; lo recupera
-	ret			;50a4   ; vuelve
+	pop de			;50a1   ; DE otra vez, como en 0x508F
+	pop hl			;50a2   ; HL otra vez, como en 0x508E
+	pop bc			;50a3   ; BC otra vez, como en 0x508D
+	ret			;50a4   ; fin de relojes
 quita_dos:		; Quita 2 de obsequium
 	call quita_obsequium		;50a5   ; quita 2 de obsequium
 
@@ -9852,34 +9852,34 @@ DATA_dos_puntos:
 ; ======================================================================
 
 
-	ret			;50a9   ; vuelve
+	ret			;50a9   ; fin de quita_dos
 quita_obsequium:		; Quita de obsequium el numero que va detras; a cero, el abad lo echa
-	pop hl			;50aa   ; lo recupera
+	pop hl			;50aa   ; saca HL, que se guardo antes de llegar aqui
 	ld c,(hl)			;50ab   ; cuantos puntos
-	inc hl			;50ac   ; avanza en la tabla
-	push hl			;50ad   ; lo aparta
+	inc hl			;50ac   ; HL al byte siguiente, para la proxima
+	push hl			;50ad   ; guarda HL: se saca mas adelante, en otra parte
 	ld a,(022c0h)		;50ae   ; el obsequium
 	sub c			;50b1   ; menos esos
-	jr nc,quita_obsequium_2		;50b2   ; no: sigue en quita_obsequium
+	jr nc,quita_obsequium_2		;50b2   ; no: adelante, a 0x50C0: el obsequium
 	ld a,(03367h)		;50b4   ; no 0: la partida se ha acabado
-	and a			;50b7   ; es cero?
-	jr nz,quita_obsequium_1		;50b8   ; no: sigue en quita_obsequium
+	and a			;50b7   ; es cero? (no 0: la partida se ha acabado)
+	jr nz,quita_obsequium_1		;50b8   ; no: adelante, a 0x50BF: el obsequium
 	ld a,00bh		;50ba   ; 0x0B: el abad lo echa
 	ld (03397h),a		;50bc   ; guarda el estado del abad
 quita_obsequium_1:
-	xor a			;50bf   ; cero
+	xor a			;50bf   ; A a cero, para el obsequium
 quita_obsequium_2:
 	ld (022c0h),a		;50c0   ; guarda el obsequium
 	ld c,a			;50c3   ; en C
 	ld hl,05113h		;50c4   ; la barra, segun lo que sobre
 	and 007h		;50c7   ; de cada ocho
-	call hl_mas_a		;50c9   ; HL + A
+	call hl_mas_a		;50c9   ; HL + A, sin tocar otros registros: la barra, de uno en uno
 	ld e,(hl)			;50cc   ; el trozo a medias
 	ld hl,0b136h		;50cd   ; la linea 177
 	call a_vram		;50d0   ; de columna y linea a direccion de la VRAM
-	srl c		;50d3   ; entre 8
-	srl c		;50d5   ; entre 8
-	srl c		;50d7   ; entre 8
+	srl c		;50d3   ; entre 8: de columna y linea a direccion de la VRAM
+	srl c		;50d5   ; entre 8: de columna y linea a direccion de la VRAM
+	srl c		;50d7   ; entre 8: de columna y linea a direccion de la VRAM
 	ld a,c			;50d9   ; entre 8: trozos enteros
 	ld d,000h		;50da   ; ocho puntos llenos
 	call pinta_barra		;50dc   ; un trozo de la barra del obsequium
@@ -9890,27 +9890,27 @@ quita_obsequium_2:
 	sub c			;50e7   ; los que quedan
 	ld d,0ffh		;50e8   ; vacios
 	call pinta_barra		;50ea   ; un trozo de la barra del obsequium
-	ret			;50ed   ; vuelve
+	ret			;50ed   ; fin de quita_obsequium
 pinta_barra:		; Un trozo de la barra del obsequium
-	and a			;50ee   ; es cero?
-	ret z			;50ef   ; si es, vuelve
+	and a			;50ee   ; mira si A es cero
+	ret z			;50ef   ; sale de pinta_barra si es cero
 	ld b,a			;50f0   ; cuantos
 pinta_barra_1:
-	push bc			;50f1   ; lo aparta
-	push hl			;50f2   ; lo aparta
+	push bc			;50f1   ; guarda BC mientras llama a vram_escribir y linea_de_abajo
+	push hl			;50f2   ; guarda HL mientras llama a vram_escribir y linea_de_abajo
 	ld b,006h		;50f3   ; 6 vueltas
 pinta_barra_2:
 	call vram_escribir		;50f5   ; prepara la VRAM para escribir en HL
 	ld a,d			;50f8   ; los puntos del trozo
 	out (098h),a		;50f9   ; a la VRAM
 	call linea_de_abajo		;50fb   ; HL, una linea mas abajo en la VRAM
-	djnz pinta_barra_2		;50fe   ; y asi hasta acabar
-	pop hl			;5100   ; lo recupera
-	pop bc			;5101   ; lo recupera
+	djnz pinta_barra_2		;50fe   ; repite desde 0x50F5, 6 vueltas: prepara la VRAM para escribir en HL
+	pop hl			;5100   ; HL otra vez: la letra de al lado
+	pop bc			;5101   ; BC otra vez: la letra de al lado
 	ld a,008h		;5102   ; la letra de al lado
-	call hl_mas_a		;5104   ; HL + A
-	djnz pinta_barra_1		;5107   ; y asi hasta acabar
-	ret			;5109   ; vuelve
+	call hl_mas_a		;5104   ; HL + A, sin tocar otros registros
+	djnz pinta_barra_1		;5107   ; repite desde 0x50F1, B vueltas: 6 vueltas
+	ret			;5109   ; fin de pinta_barra
 
 ; ----------------------------------------------------------------------
 ; DATOS claves: IXX, XIX y XXI: las tres claves del espejo
@@ -9931,11 +9931,11 @@ DATA_barra_parcial:
 
 dice_la_clave:		; Al leer el pergamino con las gafas, sale el numero romano
 	ld a,(022fdh)		;511b   ; que numero romano abre el espejo
-	and a			;511e   ; es cero?
-	jr nz,dice_la_clave_1		;511f   ; no: sigue en dice_la_clave
+	and a			;511e   ; es cero? (que numero romano abre el espejo)
+	jr nz,dice_la_clave_1		;511f   ; no: adelante, a 0x5128: mete en la frase el numero romano que abre
 	ld a,r		;5121   ; un numero al azar
 	and 003h		;5123   ; entre 0 y 3
-	jr nz,dice_la_clave_1		;5125   ; no: sigue en dice_la_clave
+	jr nz,dice_la_clave_1		;5125   ; no: adelante, a 0x5128: mete en la frase el numero romano que abre
 	inc a			;5127   ; que no sea cero
 dice_la_clave_1:
 	call nz,pon_la_clave		;5128   ; mete en la frase el numero romano que abre el espejo
@@ -9952,19 +9952,19 @@ DATA_frase_0:
 ; ======================================================================
 
 
-	ret			;512f   ; vuelve
+	ret			;512f   ; fin de dice_la_clave
 pon_la_clave:		; Mete en la frase el numero romano que abre el espejo
 	ld (022fdh),a		;5130   ; guarda que numero romano abre el espejo
 	dec a			;5133   ; desde cero
 	ld c,a			;5134   ; en C
-	add a,a			;5135   ; x 2
+	add a,a			;5135   ; x 2: desde cero
 	add a,c			;5136   ; mas uno: x 3
 	ld hl,0510ah		;5137   ; las tres claves
-	call hl_mas_a		;513a   ; HL + A
+	call hl_mas_a		;513a   ; HL + A, sin tocar otros registros: IXX, XIX y XXI
 	ld de,08a1eh		;513d   ; el hueco del numero en el diccionario
 	ld bc,00003h		;5140   ; tres letras
-	ldir		;5143   ; lo copia
-	ret			;5145   ; vuelve
+	ldir		;5143   ; copia IXX, XIX y XXI en: el hueco del numero
+	ret			;5145   ; fin de pon_la_clave
 
 ; ----------------------------------------------------------------------
 ; DATOS voces: La voz de cada frase
@@ -9985,7 +9985,7 @@ DATA_voces:
 ; =====  Sonidos y teclado  =====
 ; ----------------------------------------------------------------------
 pon_musica:		; Engancha la musica a la interrupcion
-	di			;517e   ; sin interrupciones
+	di			;517e   ; sin interrupciones mientras: BIOS: el gancho de la interrupcion
 	ld hl,0fd9fh		;517f   ; BIOS: el gancho de la interrupcion
 	ld de,05277h		;5182   ; resto: una copia que no se hace
 	ld bc,00005h		;5185   ; cinco bytes
@@ -9993,7 +9993,7 @@ pon_musica:		; Engancha la musica a la interrupcion
 	ld hl,0526ah		;518a   ; la entrada de la interrupcion: un ret la apaga
 	ld (0fd9fh),a		;518d   ; guarda BIOS: el gancho de la interrupcion
 	ld (0fda0h),hl		;5190   ; guarda BIOS: el gancho de la interrupcion, la direccion
-	ret			;5193   ; vuelve
+	ret			;5193   ; fin de pon_musica
 s_espejo:		; El sonido del espejo al abrirse
 	ld hl,056e2h		;5194   ; la partitura
 	jr toca_en_a		;5197   ; toca en el canal A
@@ -10030,8 +10030,8 @@ s_deja:		; El sonido de dejar
 toca_en_c_si:		; Toca en el canal C, si esta libre
 	ld ix,052b6h		;51cb   ; el canal C
 	ld a,(ix+00eh)		;51cf   ; estado del canal
-	and a			;51d2   ; es cero?
-	ret nz			;51d3   ; si no es, vuelve
+	and a			;51d2   ; es cero? (estado del canal)
+	ret nz			;51d3   ; el canal esta ocupado: no lo interrumpe
 	jr empieza_melodia		;51d4   ; empieza la melodia HL en el canal
 toca_en_a:		; Toca en el canal A
 	ld ix,05286h		;51d6   ; el canal A
@@ -10042,13 +10042,13 @@ toca_en_b:		; Toca en el canal B
 toca_en_c:		; Toca en el canal C
 	ld ix,052b6h		;51e2   ; el canal C
 empieza_melodia:		; Empieza la melodia HL en el canal
-	di			;51e6   ; sin interrupciones
+	di			;51e6   ; sin interrupciones mientras: estado del canal
 	ld (ix+00eh),005h		;51e7   ; estado del canal
 	ld (ix+000h),l		;51eb   ; por donde va la partitura
 	ld (ix+001h),h		;51ee   ; la partitura, byte alto
 	ld (ix+002h),001h		;51f1   ; lo que queda de nota
-	ei			;51f5   ; con interrupciones
-	ret			;51f6   ; vuelve
+	ei			;51f5   ; vuelven las interrupciones, y con ellas la musica
+	ret			;51f6   ; fin de empieza_melodia
 
 ; ----------------------------------------------------------------------
 ; DATOS palanca: Las direcciones de la palanca, como teclas
@@ -10062,60 +10062,60 @@ DATA_palanca:
 
 
 lee_teclado:		; Lee la matriz del teclado y el mando
-	di			;51ff   ; sin interrupciones
-	push bc			;5200   ; lo aparta
-	push hl			;5201   ; lo aparta
-	push de			;5202   ; lo aparta
-	push ix		;5203   ; lo aparta
-	push iy		;5205   ; lo aparta
+	di			;51ff   ; sin interrupciones mientras: el teclado, fila por fila
+	push bc			;5200   ; guarda BC mientras llama a llama_bios y hl_mas_a_2
+	push hl			;5201   ; guarda HL mientras llama a llama_bios y hl_mas_a_2
+	push de			;5202   ; guarda DE mientras llama a llama_bios y hl_mas_a_2
+	push ix		;5203   ; guarda IX mientras llama a llama_bios y hl_mas_a_2
+	push iy		;5205   ; guarda IY mientras llama a llama_bios y hl_mas_a_2
 	ld hl,05252h		;5207   ; el teclado, fila por fila
 	ld de,0525eh		;520a   ; las teclas recien pulsadas
 	ld bc,0000ch		;520d   ; doce filas: once y el mando
 lee_fila:		; Lee una fila y apunta lo recien pulsado
-	push bc			;5210   ; lo aparta
+	push bc			;5210   ; guarda BC mientras llama a llama_bios y hl_mas_a_2
 	ld c,0feh		;5211   ; 0xFE: todas las filas
 	ld a,b			;5213   ; la fila
-	push hl			;5214   ; lo aparta
-	push de			;5215   ; lo aparta
+	push hl			;5214   ; guarda HL mientras llama a llama_bios y hl_mas_a_2
+	push de			;5215   ; guarda DE mientras llama a llama_bios y hl_mas_a_2
 	ld ix,00141h		;5216   ; BIOS: lee una fila
 	cp 00bh		;521a   ; 11: no es fila, es el mando
-	jr nz,lee_fila_1		;521c   ; no: sigue en lee_fila
+	jr nz,lee_fila_1		;521c   ; no: adelante, a 0x5234: llama a la BIOS por IX
 	ld a,001h		;521e   ; la palanca de la puerta 1
 	ld ix,000d5h		;5220   ; BIOS: lee la palanca
 	call llama_bios		;5224   ; llama a la BIOS por IX
 	sub 001h		;5227   ; desde cero
-	jr c,lee_fila_2		;5229   ; si: sigue en lee_fila
+	jr c,lee_fila_2		;5229   ; si: adelante, a 0x5237: lo de ahora
 	ld hl,051f7h		;522b   ; como si fueran teclas
-	call hl_mas_a_2		;522e   ; HL + A
-	ld a,(hl)			;5231   ; lo lee de HL
-	jr lee_fila_2		;5232   ; sigue en lee_fila
+	call hl_mas_a_2		;522e   ; HL + A, sin tocar otros registros: las direcciones de la palanca, como teclas
+	ld a,(hl)			;5231   ; lee las direcciones de la palanca, como teclas
+	jr lee_fila_2		;5232   ; adelante, a 0x5237: lo de ahora
 lee_fila_1:
 	call llama_bios		;5234   ; llama a la BIOS por IX
 lee_fila_2:
-	pop de			;5237   ; lo recupera
-	pop hl			;5238   ; lo recupera
+	pop de			;5237   ; DE otra vez: lo de ahora
+	pop hl			;5238   ; HL otra vez: lo de ahora
 	ld b,a			;5239   ; lo de ahora
 	or (hl)			;523a   ; lo que estaba suelto antes
 	ld (hl),b			;523b   ; guarda lo de ahora
-	cpl			;523c   ; al reves
+	cpl			;523c   ; al reves: unos donde estaba suelta
 	ld b,a			;523d   ; en B
-	ld a,(de)			;523e   ; lo lee de DE
+	ld a,(de)			;523e   ; lee el byte que toca: lo recien pulsado que siga
 	and b			;523f   ; lo recien pulsado que siga
 	or (hl)			;5240   ; y lo nuevo
-	ld (de),a			;5241   ; lo escribe en DE
-	inc hl			;5242   ; avanza en la tabla
-	inc de			;5243   ; avanza el destino
-	pop bc			;5244   ; lo recupera
-	scf			;5245   ; acarreo: asi avisa a quien llama
+	ld (de),a			;5241   ; lo guarda donde apunta DE: y lo nuevo
+	inc hl			;5242   ; HL al byte siguiente, para la proxima
+	inc de			;5243   ; DE al byte siguiente, para la proxima
+	pop bc			;5244   ; BC otra vez: la fila siguiente
+	scf			;5245   ; acarreo: lee_fila dice que no
 	inc b			;5246   ; la fila siguiente
 	dec c			;5247   ; una menos
 	jr nz,lee_fila		;5248   ; no: lee una fila y apunta lo recien pulsado
-	pop iy		;524a   ; lo recupera
-	pop ix		;524c   ; lo recupera
-	pop de			;524e   ; lo recupera
-	pop hl			;524f   ; lo recupera
-	pop bc			;5250   ; lo recupera
-	ret			;5251   ; vuelve
+	pop iy		;524a   ; IY otra vez, como en 0x5205
+	pop ix		;524c   ; IX otra vez, como en 0x5203
+	pop de			;524e   ; DE otra vez, como en 0x5202
+	pop hl			;524f   ; HL otra vez, como en 0x5201
+	pop bc			;5250   ; BC otra vez, como en 0x5200
+	ret			;5251   ; fin de lee_fila
 
 ; ----------------------------------------------------------------------
 ; DATOS teclado: El teclado, fila por fila
@@ -10140,14 +10140,14 @@ DATA_teclas_nuevas:
 ; ----------------------------------------------------------------------
 cada_interrupcion:		; Cuenta la interrupcion y toca la musica
 	nop			;526a   ; un ret la apaga
-	di			;526b   ; sin interrupciones
-	ld a,000h		;526c   ; el numero lo pone el programa sobre la marcha
+	di			;526b   ; sin interrupciones mientras: una mas, hasta 255
+	ld a,000h		;526c   ; el numero se escribe aqui desde 0x1B0E y 0x1BA8 y 0x3DB1: las de Severino
 	inc a			;526e   ; una mas, hasta 255
-	jr z,cada_interrupcion_1		;526f   ; si: sigue en cada_interrupcion
+	jr z,cada_interrupcion_1		;526f   ; si: adelante, a 0x5274: los tres canales
 	ld (0526dh),a		;5271   ; guarda interrupciones que lleva esta vuelta
 cada_interrupcion_1:
 	call toca_musica		;5274   ; los tres canales
-	ret			;5277   ; vuelve
+	ret			;5277   ; fin de cada_interrupcion
 
 ; ----------------------------------------------------------------------
 ; DATOS psg_comun: Lo comun de los tres canales: mezclador, ritmo, envolvente
@@ -10188,10 +10188,10 @@ toca_musica:		; Los tres canales
 	ld a,(052c4h)		;52ec   ; estado del canal C
 	or c			;52ef   ; con el tercero
 	and 001h		;52f0   ; el bit 0: suena algo?
-	jr nz,toca_musica_1		;52f2   ; no: sigue en toca_musica
-	ret			;52f4   ; vuelve
+	jr nz,toca_musica_1		;52f2   ; no: adelante, a 0x52F5: el volumen general y el ritmo
+	ret			;52f4   ; fin de toca_musica
 toca_musica_1:
-	ld a,006h		;52f5   ; el numero lo pone el programa sobre la marcha
+	ld a,006h		;52f5   ; el numero se escribe aqui desde 0x1AAE: el ritmo de la musica
 	ld (0527eh),a		;52f7   ; guarda el volumen general y el ritmo
 	ld a,03fh		;52fa   ; 0x3F: los tres canales, cerrados
 	ld (0527ch),a		;52fc   ; guarda el mezclador que toca
@@ -10210,23 +10210,23 @@ toca_musica_1:
 	ld hl,(0527ch)		;5329   ; el mezclador que toca
 	ld a,l			;532c   ; el que hay
 	cp h			;532d   ; el que toca
-	jr z,toca_musica_2		;532e   ; si: sigue en toca_musica
+	jr z,toca_musica_2		;532e   ; si: adelante, a 0x5339: estado del canal
 	ld (0527dh),a		;5330   ; guarda el mezclador que hay puesto
 	ld c,a			;5333   ; en C
 	ld a,007h		;5334   ; el mezclador
 	call psg		;5336   ; escribe C en el registro A del PSG
 toca_musica_2:
-	ret			;5339   ; vuelve
+	ret			;5339   ; fin de toca_musica
 al_psg:		; Lleva al PSG lo que haya cambiado del canal
 	ld l,(ix+00eh)		;533a   ; estado del canal
 	bit 0,l		;533d   ; el bit 0: el canal suena?
-	ret z			;533f   ; si es, vuelve
+	ret z			;533f   ; el canal no suena
 	bit 2,l		;5340   ; el bit 2: callado
-	ret nz			;5342   ; si no es, vuelve
+	ret nz			;5342   ; el canal esta callado
 	bit 7,l		;5343   ; el bit 7: silencio
-	ret nz			;5345   ; si no es, vuelve
+	ret nz			;5345   ; es un silencio
 	bit 6,l		;5346   ; el bit 6: ha cambiado el tono
-	jr z,al_psg_1		;5348   ; si: sigue en al_psg
+	jr z,al_psg_1		;5348   ; si: adelante, a 0x535D: el bit 5: ha cambiado el volumen
 	ld c,(ix+003h)		;534a   ; periodo
 	ld a,(ix-003h)		;534d   ; su registro de periodo
 	call psg		;5350   ; escribe C en el registro A del PSG
@@ -10236,13 +10236,13 @@ al_psg:		; Lleva al PSG lo que haya cambiado del canal
 	call psg		;535a   ; escribe C en el registro A del PSG
 al_psg_1:
 	bit 5,l		;535d   ; el bit 5: ha cambiado el volumen
-	jr z,al_psg_3		;535f   ; si: sigue en al_psg
+	jr z,al_psg_3		;535f   ; si: adelante, a 0x5393: solo el tono
 	bit 4,l		;5361   ; el bit 4: usa la envolvente del PSG
-	jr nz,al_psg_2		;5363   ; no: sigue en al_psg
+	jr nz,al_psg_2		;5363   ; no: adelante, a 0x5370: envolvente, byte bajo
 	ld a,(ix-002h)		;5365   ; su registro de volumen
 	ld c,(ix+007h)		;5368   ; volumen
 	call psg		;536b   ; escribe C en el registro A del PSG
-	jr al_psg_3		;536e   ; sigue en al_psg
+	jr al_psg_3		;536e   ; adelante, a 0x5393: solo el tono
 al_psg_2:
 	ld a,(0527fh)		;5370   ; envolvente, byte bajo
 	ld c,a			;5373   ; en C
@@ -10262,10 +10262,10 @@ al_psg_2:
 al_psg_3:
 	ld a,007h		;5393   ; solo el tono
 	bit 1,l		;5395   ; el bit 1: lleva ruido
-	jr z,al_psg_4		;5397   ; si: sigue en al_psg
+	jr z,al_psg_4		;5397   ; si: adelante, a 0x53AA: su mascara en el mezclador
 	ld a,03fh		;5399   ; tono y ruido
 	bit 3,l		;539b   ; el bit 3: ruido nuevo
-	jr z,al_psg_4		;539d   ; si: sigue en al_psg
+	jr z,al_psg_4		;539d   ; si: adelante, a 0x53AA: su mascara en el mezclador
 	ld a,(05282h)		;539f   ; el ruido
 	ld c,a			;53a2   ; en C
 	ld a,006h		;53a3   ; el registro 6
@@ -10277,11 +10277,11 @@ al_psg_4:
 	ld a,(0527ch)		;53ae   ; el mezclador que toca
 	xor c			;53b1   ; los abre
 	ld (0527ch),a		;53b2   ; guarda el mezclador que toca
-	ret			;53b5   ; vuelve
+	ret			;53b5   ; fin de al_psg
 canal:		; Un paso del canal: nota nueva o envolventes
 	ld a,(ix+00eh)		;53b6   ; estado del canal
 	bit 0,a		;53b9   ; el bit 0: el canal suena?
-	ret z			;53bb   ; si es, vuelve
+	ret z			;53bb   ; el canal no suena
 	and 087h		;53bc   ; quita las marcas de cambio
 	ld (ix+00eh),a		;53be   ; estado del canal
 	dec (ix+002h)		;53c1   ; lo que queda de nota
@@ -10293,55 +10293,55 @@ orden_de_musica:		; Mira si lo que viene es una orden
 	ld b,006h		;53d1   ; 6 vueltas
 	ld hl,0557ch		;53d3   ; la tabla de ordenes
 orden_de_musica_1:
-	ld a,(de)			;53d6   ; lo lee de DE
+	ld a,(de)			;53d6   ; lo que viene en la partitura
 	cp (hl)			;53d7   ; es esta orden?
-	jr nz,orden_de_musica_2		;53d8   ; no: sigue en orden_de_musica
-	inc hl			;53da   ; avanza en la tabla
-	ld a,(hl)			;53db   ; lo lee de HL
-	inc hl			;53dc   ; avanza en la tabla
+	jr nz,orden_de_musica_2		;53d8   ; no: adelante, a 0x53EB: 0xFF: fin de la partitura
+	inc hl			;53da   ; HL al byte siguiente de las seis ordenes de las partituras y sus
+	ld a,(hl)			;53db   ; lee las seis ordenes de las partituras y sus rutinas
+	inc hl			;53dc   ; HL al byte siguiente: byte alto
 	ld h,(hl)			;53dd   ; byte alto
 	ld l,a			;53de   ; en HL
 	ld bc,orden_de_musica		;53df   ; al acabar, vuelve a leer
-	push bc			;53e2   ; lo aparta
-	ex de,hl			;53e3   ; cambia DE por HL
-	inc hl			;53e4   ; avanza en la tabla
-	ld c,(hl)			;53e5   ; de la tabla, byte bajo
-	inc hl			;53e6   ; avanza en la tabla
-	ld b,(hl)			;53e7   ; de la tabla, byte alto
-	inc hl			;53e8   ; avanza en la tabla
-	ex de,hl			;53e9   ; cambia DE por HL
+	push bc			;53e2   ; guarda BC: se saca mas adelante, en otra parte
+	ex de,hl			;53e3   ; HL pasa a DE: al acabar, vuelve a leer
+	inc hl			;53e4   ; HL al byte siguiente, que es el que toca
+	ld c,(hl)			;53e5   ; C, byte bajo de la direccion leida
+	inc hl			;53e6   ; HL al byte siguiente, que es el que toca
+	ld b,(hl)			;53e7   ; B, byte alto: a la rutina de la orden
+	inc hl			;53e8   ; HL al byte siguiente, para la proxima
+	ex de,hl			;53e9   ; HL pasa a DE, y al reves
 	jp (hl)			;53ea   ; a la rutina de la orden
 orden_de_musica_2:
-	inc hl			;53eb   ; avanza en la tabla
-	inc hl			;53ec   ; avanza en la tabla
-	inc hl			;53ed   ; avanza en la tabla
-	djnz orden_de_musica_1		;53ee   ; y asi hasta acabar
-	cp 0ffh		;53f0   ; 0xFF: se acaba la lista
+	inc hl			;53eb   ; HL al byte siguiente, para la proxima
+	inc hl			;53ec   ; HL al byte siguiente, para la proxima
+	inc hl			;53ed   ; HL al byte siguiente, para la proxima
+	djnz orden_de_musica_1		;53ee   ; repite desde 0x53D6, 6 vueltas: lo que viene en la partitura
+	cp 0ffh		;53f0   ; 0xFF: fin de la partitura
 	jr nz,nota		;53f2   ; no: una nota
 	ld (ix+00eh),000h		;53f4   ; estado del canal
-	ret			;53f8   ; vuelve
+	ret			;53f8   ; fin de orden_de_musica
 nota:		; Una nota: tono, octava y lo que dura
-	ex de,hl			;53f9   ; cambia DE por HL
+	ex de,hl			;53f9   ; HL pasa a DE, y al reves
 	ld b,001h		;53fa   ; las envolventes, desde el principio
 	ld (ix+011h),b		;53fc   ; espera de la de tono
 	ld (ix+008h),b		;53ff   ; tramo de la de tono
 	ld (ix+012h),b		;5402   ; espera de la de volumen
 	ld (ix+00dh),b		;5405   ; tramo de la de volumen
-	dec b			;5408   ; cero
+	dec b			;5408   ; B a cero
 	ld (ix+00ch),b		;5409   ; por donde va la de volumen
 	ld (ix+009h),b		;540c   ; por donde va la de tono
 	ld c,(hl)			;540f   ; tono y octava
-	inc hl			;5410   ; avanza en la tabla
-	ld a,(hl)			;5411   ; lo lee de HL
-	inc hl			;5412   ; avanza en la tabla
+	inc hl			;5410   ; HL al byte siguiente: lo que dura la nota
+	ld a,(hl)			;5411   ; lo que dura la nota
+	inc hl			;5412   ; HL al byte siguiente, para la proxima
 	ld (ix+002h),a		;5413   ; lo que queda de nota
 	bit 7,c		;5416   ; el bit 7: con ruido
 	jr z,pon_tono		;5418   ; si: el periodo de la nota
-	ld a,(hl)			;541a   ; lo lee de HL
+	ld a,(hl)			;541a   ; el tono del ruido
 	ld (05282h),a		;541b   ; guarda el ruido
 	set 1,(ix+00eh)		;541e   ; pone el bit 1: estado del canal
 	set 3,(ix+00eh)		;5422   ; pone el bit 3: estado del canal
-	inc hl			;5426   ; avanza en la tabla
+	inc hl			;5426   ; HL al byte siguiente, para la proxima
 pon_tono:		; El periodo de la nota
 	ld (ix+007h),000h		;5427   ; volumen
 	ld (ix+000h),l		;542b   ; por donde va la partitura
@@ -10350,48 +10350,48 @@ pon_tono:		; El periodo de la nota
 	ld a,c			;5435   ; el tono y la octava
 	and 00fh		;5436   ; el tono
 	cp 00fh		;5438   ; 15: silencio
-	ret z			;543a   ; si es, vuelve
+	ret z			;543a   ; un silencio: no hay tono que poner
 	res 7,(ix+00eh)		;543b   ; quita el bit 7: estado del canal
-	add a,a			;543f   ; x 2
+	add a,a			;543f   ; x 2: el tono
 	ld hl,052cbh		;5440   ; los periodos de las doce notas
-	call hl_mas_a_2		;5443   ; HL + A
-	ld e,(hl)			;5446   ; de la tabla, byte bajo
-	inc hl			;5447   ; avanza en la tabla
-	ld d,(hl)			;5448   ; de la tabla, byte alto
+	call hl_mas_a_2		;5443   ; HL + A, sin tocar otros registros: el periodo de las doce notas
+	ld e,(hl)			;5446   ; E, byte bajo de el periodo de las doce notas
+	inc hl			;5447   ; HL al byte siguiente de el periodo de las doce notas
+	ld d,(hl)			;5448   ; D, byte alto de el periodo de las doce notas
 	ld a,c			;5449   ; la octava
-	rrca			;544a   ; entre 16
-	rrca			;544b   ; entre 16
-	rrca			;544c   ; entre 16
-	rrca			;544d   ; entre 16
+	rrca			;544a   ; entre 16: la octava
+	rrca			;544b   ; entre 16: la octava
+	rrca			;544c   ; entre 16: la octava
+	rrca			;544d   ; entre 16: la octava
 	and 007h		;544e   ; solo eso
-	ex de,hl			;5450   ; cambia DE por HL
+	ex de,hl			;5450   ; HL pasa a DE: el periodo de las doce notas
 	call baja_octavas		;5451   ; divide el periodo entre dos por cada octava
 	ld (ix+003h),l		;5454   ; periodo
 	ld (ix+004h),h		;5457   ; periodo, byte alto
 envolventes:		; Las dos envolventes
 	bit 7,(ix+00eh)		;545a   ; mira el bit 7: estado del canal
-	ret nz			;545e   ; si no es, vuelve
+	ret nz			;545e   ; es un silencio: sin envolventes
 	bit 2,(ix+00eh)		;545f   ; mira el bit 2: estado del canal
-	ret nz			;5463   ; si no es, vuelve
+	ret nz			;5463   ; el canal esta callado: sin envolventes
 	ld a,(toca_musica_1+1)		;5464   ; la velocidad de la musica
-	push af			;5467   ; lo aparta
+	push af			;5467   ; guarda A y banderas mientras llama a envolvente_volumen
 envolventes_1:
-	push af			;5468   ; lo aparta
+	push af			;5468   ; guarda A y banderas mientras llama a envolvente_volumen
 	call envolvente_volumen		;5469   ; un paso de la envolvente de volumen
-	pop af			;546c   ; lo recupera
+	pop af			;546c   ; A y banderas otra vez: tantas veces como el ritmo
 	dec a			;546d   ; tantas veces como el ritmo
-	jr nz,envolventes_1		;546e   ; no: sigue en envolventes
-	pop af			;5470   ; lo recupera
+	jr nz,envolventes_1		;546e   ; no: atras, a 0x5468: un paso de la envolvente de volumen
+	pop af			;5470   ; A y banderas otra vez: un paso de la envolvente de tono
 envolventes_2:
-	push af			;5471   ; lo aparta
+	push af			;5471   ; guarda A y banderas mientras llama a envolvente_tono
 	call envolvente_tono		;5472   ; un paso de la envolvente de tono
-	pop af			;5475   ; lo recupera
+	pop af			;5475   ; A y banderas otra vez: y otras tantas
 	dec a			;5476   ; y otras tantas
-	jr nz,envolventes_2		;5477   ; no: sigue en envolventes
-	ret			;5479   ; vuelve
+	jr nz,envolventes_2		;5477   ; no: atras, a 0x5471: un paso de la envolvente de tono
+	ret			;5479   ; fin de envolventes
 envolvente_tono:		; Un paso de la envolvente de tono
 	dec (ix+011h)		;547a   ; espera de la de tono
-	ret nz			;547d   ; si no es, vuelve
+	ret nz			;547d   ; aun no toca mover el tono
 	dec (ix+008h)		;547e   ; tramo de la de tono
 	call z,tramo_de_tono		;5481   ; el tramo siguiente de la de tono
 	ld a,(ix+00fh)		;5484   ; ritmo de la de tono
@@ -10399,7 +10399,7 @@ envolvente_tono:		; Un paso de la envolvente de tono
 	ld a,(ix+013h)		;548a   ; cuanto cambia el periodo
 	ld d,000h		;548d   ; con signo
 	bit 7,a		;548f   ; negativo?
-	jr z,envolvente_tono_1		;5491   ; si: sigue en envolvente_tono
+	jr z,envolvente_tono_1		;5491   ; si: adelante, a 0x5494: periodo
 	dec d			;5493   ; negativo
 envolvente_tono_1:
 	ld l,(ix+003h)		;5494   ; periodo
@@ -10409,109 +10409,109 @@ envolvente_tono_1:
 	ld (ix+003h),l		;549c   ; periodo
 	ld (ix+004h),h		;549f   ; periodo, byte alto
 	set 6,(ix+00eh)		;54a2   ; pone el bit 6: estado del canal
-	ret			;54a6   ; vuelve
+	ret			;54a6   ; fin de envolvente_tono
 tramo_de_tono:		; El tramo siguiente de la de tono
 	ld a,(ix+009h)		;54a7   ; por donde va la de tono
 	ld l,(ix+005h)		;54aa   ; envolvente de tono
 	ld h,(ix+006h)		;54ad   ; envolvente de tono, byte alto
-	call hl_mas_a_2		;54b0   ; HL + A
-	ld a,(hl)			;54b3   ; lo lee de HL
+	call hl_mas_a_2		;54b0   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;54b3   ; cuantas veces, o una marca
 	cp 07fh		;54b4   ; 0x7F: se queda asi
-	jr nz,tramo_de_tono_1		;54b6   ; no: sigue en tramo_de_tono
+	jr nz,tramo_de_tono_1		;54b6   ; no: adelante, a 0x54C8: 0x80: vuelve a empezar
 	ld a,0ffh		;54b8   ; 255 vueltas
 	ld (ix+011h),a		;54ba   ; espera de la de tono
 	ld (ix+00fh),a		;54bd   ; ritmo de la de tono
 	ld (ix+008h),a		;54c0   ; tramo de la de tono
 	ld (ix+013h),000h		;54c3   ; cuanto cambia el periodo
-	ret			;54c7   ; vuelve
+	ret			;54c7   ; fin de tramo_de_tono
 tramo_de_tono_1:
 	cp 080h		;54c8   ; 0x80: vuelve a empezar
-	jr nz,tramo_de_tono_2		;54ca   ; no: sigue en tramo_de_tono
-	xor a			;54cc   ; cero
+	jr nz,tramo_de_tono_2		;54ca   ; no: adelante, a 0x54D2: tramo de la de tono
+	xor a			;54cc   ; A a cero, para por donde va la de tono
 	ld (ix+009h),a		;54cd   ; por donde va la de tono
 	jr tramo_de_tono		;54d0   ; el tramo siguiente de la de tono
 tramo_de_tono_2:
 	ld (ix+008h),a		;54d2   ; tramo de la de tono
-	inc hl			;54d5   ; avanza en la tabla
-	ld a,(hl)			;54d6   ; lo lee de HL
+	inc hl			;54d5   ; HL al byte siguiente: cuanto sube o baja el periodo
+	ld a,(hl)			;54d6   ; cuanto sube o baja el periodo
 	ld (ix+013h),a		;54d7   ; cuanto cambia el periodo
-	inc hl			;54da   ; avanza en la tabla
-	ld a,(hl)			;54db   ; lo lee de HL
+	inc hl			;54da   ; HL al byte siguiente: cada cuantas interrupciones
+	ld a,(hl)			;54db   ; cada cuantas interrupciones
 	ld (ix+00fh),a		;54dc   ; ritmo de la de tono
 	ld (ix+011h),a		;54df   ; espera de la de tono
 	ld a,(ix+009h)		;54e2   ; por donde va la de tono
 	add a,003h		;54e5   ; tres bytes por tramo
 	ld (ix+009h),a		;54e7   ; por donde va la de tono
-	ret			;54ea   ; vuelve
+	ret			;54ea   ; fin de tramo_de_tono
 envolvente_volumen:		; Un paso de la envolvente de volumen
 	dec (ix+012h)		;54eb   ; espera de la de volumen
-	ret nz			;54ee   ; si no es, vuelve
+	ret nz			;54ee   ; aun no toca mover el volumen
 	dec (ix+00dh)		;54ef   ; tramo de la de volumen
 	call z,tramo_de_volumen		;54f2   ; el tramo siguiente de la de volumen
 	set 5,(ix+00eh)		;54f5   ; pone el bit 5: estado del canal
 	ld a,(ix+010h)		;54f9   ; ritmo de la de volumen
 	ld (ix+012h),a		;54fc   ; espera de la de volumen
 	bit 4,(ix+00eh)		;54ff   ; mira el bit 4: estado del canal
-	ret nz			;5503   ; si no es, vuelve
+	ret nz			;5503   ; el volumen lo lleva la envolvente del PSG
 	ld a,(ix+007h)		;5504   ; volumen
 	add a,(ix+014h)		;5507   ; cuanto cambia el volumen
 	and 00fh		;550a   ; entre 0 y 15
 	ld (ix+007h),a		;550c   ; volumen
 	ld c,a			;550f   ; en C
-	ret			;5510   ; vuelve
+	ret			;5510   ; fin de envolvente_volumen
 tramo_de_volumen:		; El tramo siguiente de la de volumen
 	ld a,(ix+00ch)		;5511   ; por donde va la de volumen
 	ld l,(ix+00ah)		;5514   ; envolvente de volumen
 	ld h,(ix+00bh)		;5517   ; envolvente de volumen, byte alto
-	call hl_mas_a_2		;551a   ; HL + A
-	ld a,(hl)			;551d   ; lo lee de HL
+	call hl_mas_a_2		;551a   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;551d   ; cuantas veces, o una marca
 	cp 07fh		;551e   ; 0x7F: se queda asi
-	jr nz,tramo_de_volumen_1		;5520   ; no: sigue en tramo_de_volumen
+	jr nz,tramo_de_volumen_1		;5520   ; no: adelante, a 0x5532: 0x80: vuelve a empezar
 	ld a,0ffh		;5522   ; 255 vueltas
 	ld (ix+012h),a		;5524   ; espera de la de volumen
 	ld (ix+010h),a		;5527   ; ritmo de la de volumen
 	ld (ix+00dh),a		;552a   ; tramo de la de volumen
 	ld (ix+014h),000h		;552d   ; cuanto cambia el volumen
-	ret			;5531   ; vuelve
+	ret			;5531   ; fin de tramo_de_volumen
 tramo_de_volumen_1:
 	cp 080h		;5532   ; 0x80: vuelve a empezar
-	jr nz,tramo_de_volumen_2		;5534   ; no: sigue en tramo_de_volumen
-	xor a			;5536   ; cero
+	jr nz,tramo_de_volumen_2		;5534   ; no: adelante, a 0x553C: el bit 7: usa la envolvente del PSG
+	xor a			;5536   ; A a cero, para por donde va la de volumen
 	ld (ix+00ch),a		;5537   ; por donde va la de volumen
 	jr tramo_de_volumen		;553a   ; el tramo siguiente de la de volumen
 tramo_de_volumen_2:
 	bit 7,a		;553c   ; el bit 7: usa la envolvente del PSG
-	jr z,tramo_de_volumen_3		;553e   ; si: sigue en tramo_de_volumen
+	jr z,tramo_de_volumen_3		;553e   ; si: adelante, a 0x5563: tramo de la de volumen
 	and 00fh		;5540   ; la forma
 	ld (05281h),a		;5542   ; guarda forma de la envolvente
-	inc hl			;5545   ; avanza en la tabla
-	ld a,(hl)			;5546   ; lo lee de HL
+	inc hl			;5545   ; HL al byte siguiente: el periodo de la envolvente, byte bajo
+	ld a,(hl)			;5546   ; el periodo de la envolvente, byte bajo
 	ld (0527fh),a		;5547   ; guarda envolvente, byte bajo
-	inc hl			;554a   ; avanza en la tabla
-	ld a,(hl)			;554b   ; lo lee de HL
+	inc hl			;554a   ; HL al byte siguiente: el periodo de la envolvente, byte alto
+	ld a,(hl)			;554b   ; el periodo de la envolvente, byte alto
 	ld (05280h),a		;554c   ; guarda envolvente, byte alto
-	inc hl			;554f   ; avanza en la tabla
-	ld a,(hl)			;5550   ; lo lee de HL
+	inc hl			;554f   ; HL al byte siguiente: cuanto dura
+	ld a,(hl)			;5550   ; cuanto dura
 	ld (ix+012h),a		;5551   ; espera de la de volumen
 	ld (ix+00dh),001h		;5554   ; tramo de la de volumen
 	set 4,(ix+00eh)		;5558   ; pone el bit 4: estado del canal
 	ld a,(ix+00ch)		;555c   ; por donde va la de volumen
 	add a,004h		;555f   ; cuatro bytes de estos
-	jr tramo_de_volumen_4		;5561   ; sigue en tramo_de_volumen
+	jr tramo_de_volumen_4		;5561   ; adelante, a 0x5578: por donde va la de volumen
 tramo_de_volumen_3:
 	ld (ix+00dh),a		;5563   ; tramo de la de volumen
-	inc hl			;5566   ; avanza en la tabla
-	ld a,(hl)			;5567   ; lo lee de HL
+	inc hl			;5566   ; HL al byte siguiente: cuanto sube o baja el volumen
+	ld a,(hl)			;5567   ; cuanto sube o baja el volumen
 	ld (ix+014h),a		;5568   ; cuanto cambia el volumen
-	inc hl			;556b   ; avanza en la tabla
-	ld a,(hl)			;556c   ; lo lee de HL
+	inc hl			;556b   ; HL al byte siguiente: cada cuantas interrupciones
+	ld a,(hl)			;556c   ; cada cuantas interrupciones
 	ld (ix+010h),a		;556d   ; ritmo de la de volumen
 	ld (ix+012h),a		;5570   ; espera de la de volumen
 	ld a,(ix+00ch)		;5573   ; por donde va la de volumen
 	add a,003h		;5576   ; tres bytes por tramo
 tramo_de_volumen_4:
 	ld (ix+00ch),a		;5578   ; por donde va la de volumen
-	ret			;557b   ; vuelve
+	ret			;557b   ; fin de tramo_de_volumen
 
 ; ----------------------------------------------------------------------
 ; DATOS ordenes_de_musica: Las seis ordenes de las partituras y sus rutinas
@@ -10528,56 +10528,56 @@ DATA_ordenes_de_musica:
 m_salta:		; Orden 0xF9: la partitura sigue en otro sitio
 	ld d,b			;558e   ; la partitura, byte alto
 	ld e,c			;558f   ; byte bajo
-	ret			;5590   ; vuelve
+	ret			;5590   ; fin de m_salta
 m_canal_b:		; Orden 0xFE: empieza otra partitura en el canal B
 	ld (0529eh),bc		;5591   ; guarda el canal B
 	ld a,005h		;5595   ; suena, y empieza ahora
 	ld (052ach),a		;5597   ; guarda estado del canal B
 	ld a,001h		;559a   ; una vuelta: a leer
 	ld (052a0h),a		;559c   ; guarda lo que queda de nota en el canal B
-	ret			;559f   ; vuelve
+	ret			;559f   ; fin de m_canal_b
 m_canal_c:		; Orden 0xFD: empieza otra partitura en el canal C
 	ld (052b6h),bc		;55a0   ; guarda el canal C
 	ld a,005h		;55a4   ; suena, y empieza ahora
 	ld (052c4h),a		;55a6   ; guarda estado del canal C
 	ld a,001h		;55a9   ; una vuelta: a leer
 	ld (052b8h),a		;55ab   ; guarda lo que queda de nota en el canal C
-	ret			;55ae   ; vuelve
+	ret			;55ae   ; fin de m_canal_c
 m_env_tono:		; Orden 0xFB: cambia la envolvente de tono
 	ld (ix+005h),c		;55af   ; envolvente de tono
 	ld (ix+006h),b		;55b2   ; envolvente de tono, byte alto
-	ret			;55b5   ; vuelve
+	ret			;55b5   ; fin de m_env_tono
 m_env_volumen:		; Orden 0xFA: cambia la envolvente de volumen
 	ld (ix+00ah),c		;55b6   ; envolvente de volumen
 	ld (ix+00bh),b		;55b9   ; envolvente de volumen, byte alto
-	ret			;55bc   ; vuelve
+	ret			;55bc   ; fin de m_env_volumen
 m_nada:		; Orden 0xFC: nada
-	ret			;55bd   ; vuelve
+	ret			;55bd   ; esta orden no hace nada
 psg:		; Escribe C en el registro A del PSG
 	ld b,c			;55be   ; el valor
-	push bc			;55bf   ; lo aparta
+	push bc			;55bf   ; guarda BC, que saldra en A y banderas
 	out (0a0h),a		;55c0   ; elige el registro del PSG
-	pop af			;55c2   ; lo recupera
+	pop af			;55c2   ; A y banderas, con lo que habia en BC
 	out (0a1h),a		;55c3   ; su valor
-	ret			;55c5   ; vuelve
+	ret			;55c5   ; fin de psg
 baja_octavas:		; Divide el periodo entre dos por cada octava
-	and a			;55c6   ; es cero?
-	ret z			;55c7   ; si es, vuelve
+	and a			;55c6   ; mira si A es cero
+	ret z			;55c7   ; octava 0: tal como viene de la tabla
 	dec a			;55c8   ; la octava 1 es la de la tabla
-	ret z			;55c9   ; si es, vuelve
+	ret z			;55c9   ; octava 1: tal como viene de la tabla
 baja_octavas_1:
-	srl h		;55ca   ; entre 2
+	srl h		;55ca   ; el periodo entre 2: una octava mas aguda
 	rr l		;55cc   ; y la parte baja
 	dec a			;55ce   ; una octava menos
-	jr nz,baja_octavas_1		;55cf   ; no: sigue en baja_octavas
-	ret			;55d1   ; vuelve
+	jr nz,baja_octavas_1		;55cf   ; no: atras, a 0x55CA: el periodo entre 2: una octava mas aguda
+	ret			;55d1   ; fin de baja_octavas
 hl_mas_a_2:		; HL + A
-	add a,l			;55d2   ; HL + A
-	ld l,a			;55d3   ; HL + A
-	adc a,h			;55d4   ; HL + A
-	sub l			;55d5   ; HL + A
-	ld h,a			;55d6   ; HL + A
-	ret			;55d7   ; vuelve
+	add a,l			;55d2   ; HL + A, sin tocar otros registros
+	ld l,a			;55d3   ; L, ya sumado
+	adc a,h			;55d4   ; el acarreo pasa a H
+	sub l			;55d5   ; sin contar L dos veces
+	ld h,a			;55d6   ; H, ya sumado: HL listo
+	ret			;55d7   ; fin de hl_mas_a_2
 calla:		; Los tres canales, callados
 	ld a,084h		;55d8   ; 0x84: callado
 	ld (05294h),a		;55da   ; guarda estado del canal A
@@ -10660,7 +10660,7 @@ DATA_dato_57e0:
 ; ======================================================================
 
 
-	ret			;57e2   ; vuelve
+	ret			;57e2   ; fin de l_camara
 l_camara_1:
 	rst 8			;57e3   ; cierto si ((((hora == 3) Y (abad.sitio >= 2)) O (abad.estado == 21)) O (aviso_al_abad == 1)) O (abad.estado == 11)
 
@@ -10690,7 +10690,7 @@ DATA_dato_57fa:
 ; ======================================================================
 
 
-	ret			;57fc   ; vuelve
+	ret			;57fc   ; fin de l_camara
 l_camara_2:
 	rst 8			;57fd   ; cierto si (malaquias.destino == 254) O ((hora == 5) Y (malaquias.estado < 6))
 
@@ -10719,7 +10719,7 @@ DATA_dato_580d:
 ; ======================================================================
 
 
-	ret			;580f   ; vuelve
+	ret			;580f   ; fin de l_camara
 l_camara_3:
 	rst 8			;5810   ; cierto si severino.destino == 255
 
@@ -10748,7 +10748,7 @@ DATA_dato_5818:
 ; ======================================================================
 
 
-	ret			;581a   ; vuelve
+	ret			;581a   ; fin de l_camara
 l_camara_4:
 	rst 10h			;581b   ; camara = 0
 
@@ -11001,7 +11001,7 @@ DATA_dato_5895:
 
 
 l_camara_12:
-	ret			;5899   ; vuelve
+	ret			;5899   ; fin de l_camara
 
 ; ----------------------------------------------------------------------
 ; =====  La logica: Malaquias, el bibliotecario  =====
@@ -11096,7 +11096,7 @@ DATA_dato_58c6:
 ; ======================================================================
 
 
-	ret			;58c8   ; vuelve
+	ret			;58c8   ; fin de l_malaquias
 l_malaquias_4:
 	rst 8			;58c9   ; cierto si hora == 5
 
@@ -11180,7 +11180,7 @@ DATA_dato_58e5:
 
 
 l_malaquias_5:
-	ret			;58e7   ; vuelve
+	ret			;58e7   ; fin de l_malaquias
 l_malaquias_6:
 	rst 8			;58e8   ; cierto si malaquias.estado == 0
 
@@ -11251,7 +11251,7 @@ DATA_dato_58fb:
 
 	jr l_malaquias_8		;58fd   ; ya esta: salta los demas casos
 l_malaquias_7:
-	ret			;58ff   ; vuelve
+	ret			;58ff   ; fin de l_malaquias
 l_malaquias_8:
 	rst 8			;5900   ; cierto si malaquias.estado < 4
 
@@ -11309,7 +11309,7 @@ DATA_dato_5913:
 ; ======================================================================
 
 
-	ret			;5915   ; vuelve
+	ret			;5915   ; fin de l_malaquias
 l_malaquias_10:
 	rst 8			;5916   ; cierto si malaquias.estado == 2
 
@@ -11367,7 +11367,7 @@ DATA_dato_5929:
 
 
 l_malaquias_11:
-	ret			;592b   ; vuelve
+	ret			;592b   ; fin de l_malaquias
 l_malaquias_12:
 	rst 8			;592c   ; cierto si malaquias.estado == 3
 
@@ -11437,7 +11437,7 @@ DATA_dato_5943:
 
 
 l_malaquias_13:
-	ret			;5945   ; vuelve
+	ret			;5945   ; fin de l_malaquias
 l_malaquias_14:
 	rst 8			;5946   ; cierto si malaquias.estado == 4
 
@@ -11536,7 +11536,7 @@ DATA_dato_5969:
 
 
 l_malaquias_16:
-	ret			;596d   ; vuelve
+	ret			;596d   ; fin de l_malaquias
 l_malaquias_17:
 	rst 8			;596e   ; cierto si malaquias.estado == 5
 
@@ -11679,7 +11679,7 @@ DATA_dato_59a0:
 
 
 l_malaquias_21:
-	ret			;59a2   ; vuelve
+	ret			;59a2   ; fin de l_malaquias
 l_malaquias_22:
 	rst 8			;59a3   ; cierto si malaquias.estado == 7
 
@@ -11763,9 +11763,9 @@ DATA_dato_59c2:
 
 
 l_malaquias_23:
-	ret			;59c3   ; vuelve
+	ret			;59c3   ; fin de l_malaquias
 l_malaquias_24:
-	ret			;59c4   ; vuelve
+	ret			;59c4   ; fin de l_malaquias
 malaquias_de_dia:		; Malaquias, fuera de visperas y de la noche
 	rst 8			;59c5   ; cierto si hora == 1
 
@@ -11807,7 +11807,7 @@ DATA_dato_59cf:
 ; ======================================================================
 
 
-	ret			;59d1   ; vuelve
+	ret			;59d1   ; fin de malaquias_de_dia
 malaquias_de_dia_1:
 	rst 8			;59d2   ; cierto si malaquias.sitio == 2
 
@@ -11992,7 +11992,7 @@ DATA_dato_5a25:
 ; ======================================================================
 
 
-	ret			;5a26   ; vuelve
+	ret			;5a26   ; fin de malaquias_de_dia
 malaquias_de_dia_5:
 	jr $+19		;5a27   ; ya esta: salta los demas casos
 malaquias_de_dia_6:
@@ -12012,7 +12012,7 @@ DATA_dato_5a2a:
 	jr nz,$+13		;5a2d   ; si no es cierto, salta al caso siguiente
 	call cerca_de_guillermo		;5a2f   ; Z si tiene a Guillermo delante y cerca
 	jr nz,malaquias_de_dia_7		;5a32   ; si no es cierto, salta al caso siguiente
-	ret			;5a34   ; vuelve
+	ret			;5a34   ; fin de malaquias_de_dia
 malaquias_de_dia_7:
 	rst 10h			;5a35   ; visita = visita Y 16
 
@@ -12028,10 +12028,10 @@ DATA_dato_5a36:
 
 
 malaquias_de_dia_8:
-	ret			;5a3a   ; vuelve
+	ret			;5a3a   ; fin de malaquias_de_dia
 malaquias_de_dia_9:
 	call borra_ordenes		;5a3b   ; olvida el camino que llevaba
-	xor a			;5a3e   ; cero
+	xor a			;5a3e   ; A a cero, para Z si la tecla A no esta pulsada
 	call tecla		;5a3f   ; Z si la tecla A no esta pulsada
 	jr nz,malaquias_de_dia_10		;5a42   ; si no es cierto, salta al caso siguiente
 	jp no_te_muevas		;5a44   ; el personaje se queda donde esta
@@ -12049,7 +12049,7 @@ DATA_dato_5a48:
 ; ======================================================================
 
 
-	ret			;5a4a   ; vuelve
+	ret			;5a4a   ; fin de malaquias_de_dia
 malaquias_de_dia_11:
 	rst 10h			;5a4b   ; malaquias.destino = 2
 
@@ -12064,7 +12064,7 @@ DATA_dato_5a4c:
 ; ======================================================================
 
 
-	ret			;5a4e   ; vuelve
+	ret			;5a4e   ; fin de malaquias_de_dia
 malaquias_de_dia_12:
 	rst 8			;5a4f   ; cierto si hora == 2
 
@@ -12148,7 +12148,7 @@ DATA_dato_5a70:
 
 
 malaquias_de_dia_13:
-	ret			;5a72   ; vuelve
+	ret			;5a72   ; fin de malaquias_de_dia
 malaquias_de_dia_14:
 	rst 10h			;5a73   ; malaquias.estado = 10
 
@@ -12176,9 +12176,9 @@ DATA_dato_5a77:
 ; ======================================================================
 
 
-	ret			;5a79   ; vuelve
+	ret			;5a79   ; fin de malaquias_de_dia
 malaquias_de_dia_15:
-	ret			;5a7a   ; vuelve
+	ret			;5a7a   ; fin de malaquias_de_dia
 
 ; ----------------------------------------------------------------------
 ; =====  La logica: Berengario, Bernardo Gui y Jorge  =====
@@ -12460,7 +12460,7 @@ DATA_dato_5aed:
 
 
 l_berengario_10:
-	ret			;5aef   ; vuelve
+	ret			;5aef   ; fin de l_berengario
 berengario_otros_dias:		; Berengario, los demas dias
 	rst 8			;5af0   ; cierto si hora == 3
 
@@ -12489,7 +12489,7 @@ DATA_dato_5af7:
 ; ======================================================================
 
 
-	ret			;5af9   ; vuelve
+	ret			;5af9   ; fin de berengario_otros_dias
 berengario_otros_dias_1:
 	rst 8			;5afa   ; cierto si hora == 1
 
@@ -12518,7 +12518,7 @@ DATA_dato_5b01:
 ; ======================================================================
 
 
-	ret			;5b03   ; vuelve
+	ret			;5b03   ; fin de berengario_otros_dias
 berengario_otros_dias_2:
 	rst 8			;5b04   ; cierto si dia == 5
 
@@ -12616,7 +12616,7 @@ DATA_dato_5b20:
 ; ======================================================================
 
 
-	ret			;5b22   ; vuelve
+	ret			;5b22   ; fin de berengario_otros_dias
 berengario_otros_dias_5:
 	rst 8			;5b23   ; cierto si hora == 0
 
@@ -12700,7 +12700,7 @@ DATA_dato_5b42:
 ; ======================================================================
 
 
-	ret			;5b44   ; vuelve
+	ret			;5b44   ; fin de berengario_otros_dias
 berengario_otros_dias_6:
 	rst 10h			;5b45   ; berengario.destino = 253
 
@@ -12771,7 +12771,7 @@ DATA_dato_5b5d:
 
 
 berengario_otros_dias_8:
-	ret			;5b5f   ; vuelve
+	ret			;5b5f   ; fin de berengario_otros_dias
 berengario_otros_dias_9:
 	rst 8			;5b60   ; cierto si berengario.sitio == 3
 
@@ -12801,7 +12801,7 @@ DATA_dato_5b67:
 
 
 	call cara_encapuchado		;5b69   ; berengario se pone la capucha
-	ret			;5b6c   ; vuelve
+	ret			;5b6c   ; fin de berengario_otros_dias
 berengario_otros_dias_10:
 	rst 10h			;5b6d   ; berengario.destino = 3
 
@@ -12816,7 +12816,7 @@ DATA_dato_5b6e:
 ; ======================================================================
 
 
-	ret			;5b70   ; vuelve
+	ret			;5b70   ; fin de berengario_otros_dias
 berengario_otros_dias_11:
 	rst 8			;5b71   ; cierto si hora == 5
 
@@ -12874,7 +12874,7 @@ DATA_dato_5b88:
 ; ======================================================================
 
 
-	ret			;5b8a   ; vuelve
+	ret			;5b8a   ; fin de berengario_otros_dias
 berengario_otros_dias_13:
 	rst 8			;5b8b   ; cierto si dia < 3
 
@@ -12959,7 +12959,7 @@ DATA_dato_5baf:
 
 
 berengario_otros_dias_14:
-	ret			;5bb1   ; vuelve
+	ret			;5bb1   ; fin de berengario_otros_dias
 berengario_otros_dias_15:
 	rst 10h			;5bb2   ; berengario.estado = 5
 
@@ -12975,7 +12975,7 @@ DATA_dato_5bb3:
 
 
 	call alarga_la_hora		;5bb5   ; la hora no se acaba mientras tanto
-	ret			;5bb8   ; vuelve
+	ret			;5bb8   ; fin de berengario_otros_dias
 berengario_otros_dias_16:
 	rst 8			;5bb9   ; cierto si berengario.estado == 5
 
@@ -13071,7 +13071,7 @@ DATA_dato_5bd5:
 
 
 berengario_otros_dias_17:
-	ret			;5bd9   ; vuelve
+	ret			;5bd9   ; fin de berengario_otros_dias
 berengario_otros_dias_18:
 	rst 8			;5bda   ; cierto si berengario.sitio == 2
 
@@ -13147,7 +13147,7 @@ DATA_dato_5bf7:
 
 	call alarga_la_hora		;5bf9   ; la hora no se acaba mientras tanto
 berengario_otros_dias_20:
-	ret			;5bfc   ; vuelve
+	ret			;5bfc   ; fin de berengario_otros_dias
 berengario_otros_dias_21:
 	rst 8			;5bfd   ; cierto si ((visita O 64) == 64) Y (guillermo.z >= 13)
 
@@ -13249,7 +13249,7 @@ DATA_dato_5c2f:
 berengario_otros_dias_22:
 	jp no_te_muevas		;5c30   ; el personaje se queda donde esta
 berengario_otros_dias_23:
-	ret			;5c33   ; vuelve
+	ret			;5c33   ; fin de berengario_otros_dias
 
 ; ----------------------------------------------------------------------
 ; DATOS dato_5c34: lo que lee la llamada de antes
@@ -13333,7 +13333,7 @@ DATA_dato_5c54:
 
 
 berengario_otros_dias_25:
-	ret			;5c55   ; vuelve
+	ret			;5c55   ; fin de berengario_otros_dias
 berengario_otros_dias_26:
 	rst 8			;5c56   ; cierto si berengario.sitio == 2
 
@@ -13389,7 +13389,7 @@ DATA_dato_5c66:
 ; ======================================================================
 
 
-	ret			;5c68   ; vuelve
+	ret			;5c68   ; fin de berengario_otros_dias
 bernardo:		; Bernardo Gui busca el pergamino
 	rst 8			;5c69   ; cierto si berengario.estado == 20
 
@@ -13433,7 +13433,7 @@ DATA_dato_5c76:
 
 
 bernardo_1:
-	ret			;5c7a   ; vuelve
+	ret			;5c7a   ; fin de bernardo
 bernardo_2:
 	rst 8			;5c7b   ; cierto si dia == 4
 
@@ -13502,7 +13502,7 @@ DATA_dato_5c96:
 ; ======================================================================
 
 
-	ret			;5c98   ; vuelve
+	ret			;5c98   ; fin de bernardo
 bernardo_3:
 	rst 8			;5c99   ; cierto si (berengario.objetos O 16) == 16
 
@@ -13545,7 +13545,7 @@ DATA_dato_5ca9:
 ; ======================================================================
 
 
-	ret			;5cab   ; vuelve
+	ret			;5cab   ; fin de bernardo
 bernardo_4:
 	rst 8			;5cac   ; cierto si ((pergamino_guardado == 1) O ((abad.objetos O 16) == 16)) O (abad.estado == 11)
 
@@ -13587,7 +13587,7 @@ DATA_dato_5cc0:
 ; ======================================================================
 
 
-	ret			;5cc2   ; vuelve
+	ret			;5cc2   ; fin de bernardo
 bernardo_5:
 	rst 10h			;5cc3   ; pergamino_guardado = 0
 
@@ -13692,7 +13692,7 @@ DATA_dato_5cf5:
 ; ======================================================================
 
 
-	ret			;5cf7   ; vuelve
+	ret			;5cf7   ; fin de bernardo
 bernardo_8:
 	rst 10h			;5cf8   ; berengario.estado = 7
 
@@ -13707,7 +13707,7 @@ DATA_dato_5cf9:
 ; ======================================================================
 
 
-	ret			;5cfb   ; vuelve
+	ret			;5cfb   ; fin de bernardo
 bernardo_9:
 	jr $+6		;5cfc   ; ya esta: salta los demas casos
 bernardo_10:
@@ -13725,7 +13725,7 @@ DATA_dato_5cff:
 
 
 bernardo_11:
-	ret			;5d02   ; vuelve
+	ret			;5d02   ; fin de bernardo
 
 ; ----------------------------------------------------------------------
 ; =====  La logica: Severino, y Jorge al final  =====
@@ -14119,7 +14119,7 @@ DATA_dato_5da7:
 ; ======================================================================
 
 
-	call apaga_y_huye		;5da9   ; jorge apaga la lampara y se va con el libro
+	call apaga_y_huye		;5da9   ; todo a oscuras
 	rst 10h			;5dac   ; algo_a_la_vista = 0
 
 ; ----------------------------------------------------------------------
@@ -14146,7 +14146,7 @@ DATA_dato_5db0:
 ; ======================================================================
 
 
-	ret			;5db2   ; vuelve
+	ret			;5db2   ; fin de l_severino
 l_severino_13:
 	jp no_te_muevas		;5db3   ; el personaje se queda donde esta
 l_severino_14:
@@ -14231,7 +14231,7 @@ DATA_dato_5dd5:
 
 
 l_severino_15:
-	ret			;5dd7   ; vuelve
+	ret			;5dd7   ; fin de l_severino
 l_severino_16:
 	rst 8			;5dd8   ; cierto si pantalla == 115
 
@@ -14329,7 +14329,7 @@ DATA_dato_5dfb:
 ; ======================================================================
 
 
-	ret			;5dfd   ; vuelve
+	ret			;5dfd   ; fin de severino_de_dia
 severino_de_dia_1:
 	rst 8			;5dfe   ; cierto si hora == 1
 
@@ -14359,7 +14359,7 @@ DATA_dato_5e05:
 
 
 	jr nz,severino_de_dia_2		;5e0d   ; si no es cierto, salta al caso siguiente
-	ret			;5e0f   ; vuelve
+	ret			;5e0f   ; fin de severino_de_dia
 severino_de_dia_2:
 	rst 10h			;5e10   ; severino.destino = 0
 
@@ -14415,7 +14415,7 @@ DATA_dato_5e24:
 ; ======================================================================
 
 
-	ret			;5e26   ; vuelve
+	ret			;5e26   ; fin de severino_de_dia
 severino_de_dia_3:
 	rst 10h			;5e27   ; severino.destino = 255
 
@@ -14471,7 +14471,7 @@ DATA_dato_5e37:
 
 
 severino_de_dia_4:
-	ret			;5e39   ; vuelve
+	ret			;5e39   ; fin de severino_de_dia
 severino_de_dia_5:
 	rst 8			;5e3a   ; cierto si hora == 3
 
@@ -14500,7 +14500,7 @@ DATA_dato_5e41:
 ; ======================================================================
 
 
-	ret			;5e43   ; vuelve
+	ret			;5e43   ; fin de severino_de_dia
 severino_de_dia_6:
 	rst 8			;5e44   ; cierto si hora < 5
 
@@ -14585,7 +14585,7 @@ DATA_dato_5e75:
 ; ======================================================================
 
 
-	ret			;5e76   ; vuelve
+	ret			;5e76   ; fin de severino_de_dia
 severino_de_dia_7:
 	rst 8			;5e77   ; cierto si (visita O 4) == 4
 
@@ -14668,7 +14668,7 @@ DATA_dato_5e90:
 
 
 severino_de_dia_8:
-	ret			;5e94   ; vuelve
+	ret			;5e94   ; fin de severino_de_dia
 severino_de_dia_9:
 	rst 8			;5e95   ; cierto si severino.sitio == 255
 
@@ -14725,7 +14725,7 @@ DATA_dato_5ea7:
 
 
 severino_de_dia_10:
-	ret			;5ea9   ; vuelve
+	ret			;5ea9   ; fin de severino_de_dia
 severino_de_dia_11:
 	rst 8			;5eaa   ; cierto si severino.sitio == 2
 
@@ -14800,7 +14800,7 @@ DATA_dato_5ecf:
 
 
 severino_de_dia_13:
-	ret			;5ed0   ; vuelve
+	ret			;5ed0   ; fin de severino_de_dia
 severino_de_dia_14:
 	rst 10h			;5ed1   ; severino.destino = 3
 
@@ -14831,7 +14831,7 @@ DATA_dato_5ed7:
 
 
 severino_de_dia_16:
-	ret			;5ed9   ; vuelve
+	ret			;5ed9   ; fin de severino_de_dia
 severino_de_dia_17:
 	rst 10h			;5eda   ; severino.destino = 0
 
@@ -14846,7 +14846,7 @@ DATA_dato_5edb:
 ; ======================================================================
 
 
-	ret			;5edd   ; vuelve
+	ret			;5edd   ; fin de severino_de_dia
 
 ; ----------------------------------------------------------------------
 ; =====  La logica: Adso  =====
@@ -15073,7 +15073,7 @@ DATA_dato_5f2d:
 ; ======================================================================
 
 
-	ret			;5f2f   ; vuelve
+	ret			;5f2f   ; fin de l_adso
 l_adso_5:
 	rst 10h			;5f30   ; a_oscuras = a_oscuras - 1
 
@@ -15128,7 +15128,7 @@ DATA_dato_5f41:
 ; ======================================================================
 
 
-	ret			;5f42   ; vuelve
+	ret			;5f42   ; fin de l_adso
 l_adso_6:
 	jr $+38		;5f43   ; ya esta: salta los demas casos
 l_adso_7:
@@ -15199,7 +15199,7 @@ DATA_dato_5f5c:
 ; ======================================================================
 
 
-	ret			;5f5e   ; vuelve
+	ret			;5f5e   ; fin de l_adso
 l_adso_8:
 	rst 10h			;5f5f   ; lampara_encendida = 1
 
@@ -15214,7 +15214,7 @@ DATA_dato_5f60:
 ; ======================================================================
 
 
-	ret			;5f62   ; vuelve
+	ret			;5f62   ; fin de l_adso
 l_adso_9:
 	rst 10h			;5f63   ; lampara_encendida = 0
 
@@ -15393,7 +15393,7 @@ DATA_dato_5f9b:
 ; ======================================================================
 
 
-	ret			;5f9d   ; vuelve
+	ret			;5f9d   ; fin de l_adso
 l_adso_13:
 	rst 8			;5f9e   ; cierto si hora == 0
 
@@ -15492,7 +15492,7 @@ DATA_dato_5fc1:
 ; ======================================================================
 
 
-	ret			;5fc3   ; vuelve
+	ret			;5fc3   ; fin de l_adso
 l_adso_15:
 	rst 10h			;5fc4   ; cuenta_dormir = cuenta_dormir + 1
 
@@ -15528,7 +15528,7 @@ DATA_dato_5fcd:
 	ld a,02eh		;5fdb   ; la N
 	call tecla		;5fdd   ; Z si la tecla A no esta pulsada
 	jr nz,l_adso_16		;5fe0   ; si no es cierto, salta al caso siguiente
-	ret			;5fe2   ; vuelve
+	ret			;5fe2   ; fin de l_adso
 l_adso_16:
 	rst 10h			;5fe3   ; adso.estado = 5
 
@@ -15543,7 +15543,7 @@ DATA_dato_5fe4:
 ; ======================================================================
 
 
-	ret			;5fe6   ; vuelve
+	ret			;5fe6   ; fin de l_adso
 l_adso_17:
 	rst 10h			;5fe7   ; pasa_la_hora = 2
 
@@ -15559,7 +15559,7 @@ DATA_dato_5fe8:
 
 
 l_adso_18:
-	ret			;5fea   ; vuelve
+	ret			;5fea   ; fin de l_adso
 l_adso_19:
 	rst 10h			;5feb   ; adso.destino = 255
 
@@ -15602,7 +15602,7 @@ DATA_dato_5ff6:
 
 
 	jr nz,l_adso_20		;5ffa   ; si no es cierto, salta al caso siguiente
-	ret			;5ffc   ; vuelve
+	ret			;5ffc   ; fin de l_adso
 l_adso_20:
 	rst 10h			;5ffd   ; adso.estado = 6
 
@@ -15688,7 +15688,7 @@ DATA_dato_601b:
 
 
 l_adso_22:
-	ret			;601c   ; vuelve
+	ret			;601c   ; fin de l_adso
 l_adso_23:
 	rst 10h			;601d   ; adso.destino = 255
 
@@ -15703,7 +15703,7 @@ DATA_dato_601e:
 ; ======================================================================
 
 
-	ret			;6021   ; vuelve
+	ret			;6021   ; fin de l_adso
 adso_avisa:		; Adso avisa una sola vez de lo que toca
 	rst 8			;6022   ; cierto si adso.estado == faltan
 
@@ -15719,7 +15719,7 @@ DATA_dato_6023:
 
 
 	jr nz,adso_avisa_1		;6026   ; si no es cierto, salta al caso siguiente
-	ret			;6028   ; vuelve
+	ret			;6028   ; fin de adso_avisa
 adso_avisa_1:
 	call cerca_de_guillermo		;6029   ; Z si tiene a Guillermo delante y cerca
 	jr nz,adso_avisa_2		;602c   ; si no es cierto, salta al caso siguiente
@@ -15738,7 +15738,7 @@ DATA_dato_6032:
 ; ======================================================================
 
 
-	ret			;6034   ; vuelve
+	ret			;6034   ; fin de adso_avisa
 
 ; ----------------------------------------------------------------------
 ; DATOS dato_6035: lo que lee la llamada de antes
@@ -15770,7 +15770,7 @@ DATA_dato_6037:
 
 
 	jr nz,$+5		;603a   ; si no es cierto, salta al caso siguiente
-	ret			;603c   ; vuelve
+	ret			;603c   ; fin de l_hora
 
 ; ----------------------------------------------------------------------
 ; DATOS dato_603d: lo que lee la llamada de antes
@@ -15836,7 +15836,7 @@ DATA_dato_604b:
 ; ======================================================================
 
 
-	ret			;605b   ; vuelve
+	ret			;605b   ; fin de l_hora
 h_noche:		; De noche
 	rst 8			;605c   ; cierto si dia == 5
 
@@ -15885,7 +15885,7 @@ DATA_dato_6075:
 
 
 h_noche_2:
-	ret			;6077   ; vuelve
+	ret			;6077   ; fin de h_noche
 h_prima:		; En prima
 	call espiral		;6078   ; la espiral que tapa y destapa la pantalla al pasar la hora
 	rst 10h			;607b   ; puertas = 239
@@ -16024,11 +16024,11 @@ DATA_dato_60bc:
 	jr nz,h_prima_4		;60c3   ; si no es cierto, salta al caso siguiente
 	call quita_llave_1		;60c5   ; la primera llave desaparece del altar
 h_prima_4:
-	ret			;60c8   ; vuelve
+	ret			;60c8   ; fin de h_prima
 h_tercia:		; En tercia
 	call espiral		;60c9   ; la espiral que tapa y destapa la pantalla al pasar la hora
 	call s_llamada		;60cc   ; la campana que llama a los oficios
-	ret			;60cf   ; vuelve
+	ret			;60cf   ; fin de h_tercia
 h_sexta:		; En sexta
 	call s_campana		;60d0   ; la campana de la hora
 	rst 8			;60d3   ; cierto si dia == 4
@@ -16073,7 +16073,7 @@ DATA_dato_60e0:
 
 
 h_sexta_1:
-	ret			;60e2   ; vuelve
+	ret			;60e2   ; fin de h_sexta
 h_nona:		; En nona
 	call espiral		;60e3   ; la espiral que tapa y destapa la pantalla al pasar la hora
 	rst 8			;60e6   ; cierto si dia == 3
@@ -16118,10 +16118,10 @@ DATA_dato_60f0:
 
 h_nona_1:
 	call s_llamada		;60f2   ; la campana que llama a los oficios
-	ret			;60f5   ; vuelve
+	ret			;60f5   ; fin de h_nona
 h_visperas:		; En visperas
 	call s_campana		;60f6   ; la campana de la hora
-	ret			;60f9   ; vuelve
+	ret			;60f9   ; fin de h_visperas
 h_completas:		; En completas
 	call espiral		;60fa   ; la espiral que tapa y destapa la pantalla al pasar la hora
 	call color_de_noche		;60fd   ; el color de la pantalla de noche
@@ -16139,7 +16139,7 @@ DATA_dato_6101:
 
 
 	call s_llamada		;6104   ; la campana que llama a los oficios
-	ret			;6107   ; vuelve
+	ret			;6107   ; fin de h_completas
 
 ; ----------------------------------------------------------------------
 ; =====  La logica: el abad  =====
@@ -16213,7 +16213,7 @@ DATA_dato_6127:
 ; ======================================================================
 
 
-	ret			;6129   ; vuelve
+	ret			;6129   ; fin de l_abad
 l_abad_2:
 	rst 8			;612a   ; cierto si abad.estado == 11
 
@@ -16258,7 +16258,7 @@ DATA_dato_613a:
 
 
 	jr nz,l_abad_3		;613d   ; si no es cierto, salta al caso siguiente
-	ret			;613f   ; vuelve
+	ret			;613f   ; fin de l_abad
 l_abad_3:
 	rst 8			;6140   ; cierto si hablando == 0
 
@@ -16301,7 +16301,7 @@ DATA_dato_614b:
 
 
 l_abad_4:
-	ret			;614d   ; vuelve
+	ret			;614d   ; fin de l_abad
 l_abad_5:
 	rst 8			;614e   ; cierto si (pantalla == 13) Y camara
 
@@ -16358,7 +16358,7 @@ DATA_dato_6164:
 ; ======================================================================
 
 
-	ret			;6166   ; vuelve
+	ret			;6166   ; fin de l_abad
 l_abad_6:
 	rst 10h			;6167   ; abad.destino = 2
 
@@ -16373,7 +16373,7 @@ DATA_dato_6168:
 ; ======================================================================
 
 
-	ret			;616a   ; vuelve
+	ret			;616a   ; fin de l_abad
 l_abad_7:
 	rst 8			;616b   ; cierto si ((abad.destino == abad.sitio) Y (abad.sitio == 2)) Y ((abad.objetos O 16) == 16)
 
@@ -16471,7 +16471,7 @@ DATA_dato_6198:
 ; ======================================================================
 
 
-	ret			;619a   ; vuelve
+	ret			;619a   ; fin de l_abad
 l_abad_9:
 	rst 8			;619b   ; cierto si abad.estado >= 128
 
@@ -16529,7 +16529,7 @@ DATA_dato_61b0:
 ; ======================================================================
 
 
-	ret			;61b3   ; vuelve
+	ret			;61b3   ; fin de l_abad
 l_abad_11:
 	rst 8			;61b4   ; cierto si hora == 5
 
@@ -16600,7 +16600,7 @@ DATA_dato_61c7:
 
 	call faltan_en_visperas		;61ca   ; quien falta en visperas, segun el dia
 	call empieza_oficio		;61cd   ; espera a que esten todos y a Guillermo, y habla
-	ret			;61d0   ; vuelve
+	ret			;61d0   ; fin de l_abad
 l_abad_12:
 	rst 8			;61d1   ; cierto si hora == 1
 
@@ -16671,7 +16671,7 @@ DATA_dato_61e4:
 
 	call faltan_en_prima		;61e7   ; quien falta en prima, y que dice el abad
 	call empieza_oficio		;61ea   ; espera a que esten todos y a Guillermo, y habla
-	ret			;61ed   ; vuelve
+	ret			;61ed   ; fin de l_abad
 l_abad_13:
 	rst 8			;61ee   ; cierto si hora == 3
 
@@ -16755,7 +16755,7 @@ DATA_dato_6204:
 
 	call faltan_en_comida		;6207   ; quien falta en el refectorio, segun el dia
 	call empieza_oficio		;620a   ; espera a que esten todos y a Guillermo, y habla
-	ret			;620d   ; vuelve
+	ret			;620d   ; fin de l_abad
 l_abad_14:
 	rst 8			;620e   ; cierto si (hora == 6) Y (abad.estado == 5)
 
@@ -16812,7 +16812,7 @@ DATA_dato_6224:
 
 
 l_abad_15:
-	ret			;6225   ; vuelve
+	ret			;6225   ; fin de l_abad
 l_abad_16:
 	rst 8			;6226   ; cierto si aviso_al_abad == 1
 
@@ -16841,7 +16841,7 @@ DATA_dato_622d:
 ; ======================================================================
 
 
-	call deja_objeto_1		;6230   ; sigue en deja_objeto
+	call deja_objeto_1		;6230   ; atras, a 0x37EF: 0x80: lleva el libro
 	rst 8			;6233   ; cierto si (abad.objetos O 16) == 16
 
 ; ----------------------------------------------------------------------
@@ -16895,7 +16895,7 @@ DATA_dato_6243:
 ; ======================================================================
 
 
-	ret			;6245   ; vuelve
+	ret			;6245   ; fin de l_abad
 l_abad_17:
 	call cerca_de_guillermo		;6246   ; Z si tiene a Guillermo delante y cerca
 	jr nz,$+26		;6249   ; si no es cierto, salta al caso siguiente
@@ -16970,7 +16970,7 @@ DATA_dato_6264:
 
 
 l_abad_20:
-	ret			;6267   ; vuelve
+	ret			;6267   ; fin de l_abad
 l_abad_21:
 	rst 8			;6268   ; cierto si hora == 6
 
@@ -17042,7 +17042,7 @@ DATA_dato_627f:
 
 	call si_ha_llegado		;6281   ; si ha llegado, pasa al estado siguiente
 l_abad_22:
-	ret			;6284   ; vuelve
+	ret			;6284   ; fin de l_abad
 l_abad_23:
 	rst 8			;6285   ; cierto si abad.estado == 7
 
@@ -17085,7 +17085,7 @@ DATA_dato_6293:
 ; ======================================================================
 
 
-	ret			;6295   ; vuelve
+	ret			;6295   ; fin de l_abad
 l_abad_24:
 	call cerca_de_guillermo		;6296   ; Z si tiene a Guillermo delante y cerca
 	jr nz,$+10		;6299   ; si no es cierto, salta al caso siguiente
@@ -17115,7 +17115,7 @@ DATA_dato_62a1:
 ; ======================================================================
 
 
-	ret			;62a2   ; vuelve
+	ret			;62a2   ; fin de l_abad
 l_abad_25:
 	rst 10h			;62a3   ; contador = contador + 1
 
@@ -17158,7 +17158,7 @@ DATA_dato_62af:
 
 
 l_abad_26:
-	ret			;62b1   ; vuelve
+	ret			;62b1   ; fin de l_abad
 l_abad_27:
 	rst 8			;62b2   ; cierto si abad.estado == 8
 
@@ -17201,7 +17201,7 @@ DATA_dato_62c0:
 ; ======================================================================
 
 
-	ret			;62c2   ; vuelve
+	ret			;62c2   ; fin de l_abad
 l_abad_28:
 	rst 10h			;62c3   ; contador = contador + 1
 
@@ -17288,7 +17288,7 @@ DATA_dato_62e4:
 
 
 l_abad_30:
-	ret			;62e6   ; vuelve
+	ret			;62e6   ; fin de l_abad
 l_abad_31:
 	rst 10h			;62e7   ; abad.destino = 255
 
@@ -17303,7 +17303,7 @@ DATA_dato_62e8:
 ; ======================================================================
 
 
-	ret			;62eb   ; vuelve
+	ret			;62eb   ; fin de l_abad
 l_abad_32:
 	rst 8			;62ec   ; cierto si abad.estado == 9
 
@@ -17377,7 +17377,7 @@ DATA_dato_6308:
 
 
 l_abad_34:
-	ret			;630b   ; vuelve
+	ret			;630b   ; fin de l_abad
 l_abad_35:
 	rst 8			;630c   ; cierto si abad.estado == 10
 
@@ -17420,7 +17420,7 @@ DATA_dato_6316:
 
 
 l_abad_36:
-	ret			;631b   ; vuelve
+	ret			;631b   ; fin de l_abad
 abad_de_noche:		; El abad vigila de noche
 	rst 8			;631c   ; cierto si hora == 0
 
@@ -17559,7 +17559,7 @@ DATA_dato_6359:
 
 
 abad_de_noche_2:
-	ret			;635b   ; vuelve
+	ret			;635b   ; fin de abad_de_noche
 abad_de_noche_3:
 	rst 8			;635c   ; cierto si abad.estado == 13
 
@@ -17615,7 +17615,7 @@ DATA_dato_6371:
 ; ======================================================================
 
 
-	ret			;6373   ; vuelve
+	ret			;6373   ; fin de abad_de_noche
 abad_de_noche_4:
 	call cerca_de_guillermo		;6374   ; Z si tiene a Guillermo delante y cerca
 	jr nz,$+5		;6377   ; si no es cierto, salta al caso siguiente
@@ -17646,9 +17646,9 @@ DATA_dato_637d:
 ; ======================================================================
 
 
-	ret			;6380   ; vuelve
+	ret			;6380   ; fin de abad_de_noche
 abad_de_noche_6:
-	ret			;6381   ; vuelve
+	ret			;6381   ; fin de abad_de_noche
 abad_dia_1:		; El primer dia: recibe a Guillermo y le ensenia la abadia
 	rst 8			;6382   ; cierto si dia == 1
 
@@ -17733,7 +17733,7 @@ DATA_dato_63a0:
 
 
 abad_dia_1_1:
-	ret			;63a2   ; vuelve
+	ret			;63a2   ; fin de abad_dia_1
 abad_dia_1_2:
 	rst 8			;63a3   ; cierto si abad.estado == 0
 
@@ -17790,7 +17790,7 @@ DATA_dato_63b6:
 ; ======================================================================
 
 
-	ret			;63b9   ; vuelve
+	ret			;63b9   ; fin de abad_dia_1
 
 ; ----------------------------------------------------------------------
 ; DATOS dato_63ba: lo que lee la llamada de antes
@@ -17817,7 +17817,7 @@ DATA_dato_63bd:
 ; ======================================================================
 
 
-	ret			;63bf   ; vuelve
+	ret			;63bf   ; fin de abad_dia_1
 abad_dia_1_4:
 	call cerca_de_guillermo		;63c0   ; Z si tiene a Guillermo delante y cerca
 	jp nz,abad_dia_1_11		;63c3   ; si no es cierto, salta al caso siguiente
@@ -18112,11 +18112,11 @@ DATA_dato_6431:
 
 
 abad_dia_1_10:
-	ret			;6432   ; vuelve
+	ret			;6432   ; fin de abad_dia_1
 abad_dia_1_11:
 	jp abad_ordena		;6433   ; os ordeno que vengais
 abad_dia_1_12:
-	ret			;6436   ; vuelve
+	ret			;6436   ; fin de abad_dia_1
 abad_segun_dia:		; Lo que cuenta el abad cada dia
 	rst 8			;6437   ; cierto si dia == 2
 
@@ -18190,7 +18190,7 @@ DATA_dato_6459:
 ; ======================================================================
 
 
-	ret			;645b   ; vuelve
+	ret			;645b   ; fin de abad_segun_dia
 abad_segun_dia_2:
 	rst 8			;645c   ; cierto si berengario.estado >= 30
 
@@ -18364,7 +18364,7 @@ DATA_dato_64a1:
 
 
 	jr nz,abad_segun_dia_8		;64a4   ; si no es cierto, salta al caso siguiente
-	ret			;64a6   ; vuelve
+	ret			;64a6   ; fin de abad_segun_dia
 abad_segun_dia_8:
 	rst 10h			;64a7   ; abad.estado = 16
 
@@ -18405,7 +18405,7 @@ DATA_dato_64af:
 ; ======================================================================
 
 
-	ret			;64b1   ; vuelve
+	ret			;64b1   ; fin de abad_segun_dia
 abad_segun_dia_9:
 	rst 8			;64b2   ; cierto si (abad.destino == 8) O (abad.estado >= 19)
 
@@ -18463,7 +18463,7 @@ DATA_dato_64cb:
 ; ======================================================================
 
 
-	ret			;64cd   ; vuelve
+	ret			;64cd   ; fin de abad_segun_dia
 abad_segun_dia_10:
 	jp abad_ordena		;64ce   ; os ordeno que vengais
 abad_segun_dia_11:
@@ -18495,7 +18495,7 @@ DATA_dato_64d8:
 
 
 abad_segun_dia_12:
-	ret			;64da   ; vuelve
+	ret			;64da   ; fin de abad_segun_dia
 
 ; ----------------------------------------------------------------------
 ; DATOS dato_64db: lo que lee la llamada de antes
@@ -18535,7 +18535,7 @@ DATA_dato_64e2:
 ; ======================================================================
 
 
-	ret			;64e4   ; vuelve
+	ret			;64e4   ; fin de abad_segun_dia
 abad_segun_dia_14:
 	rst 10h			;64e5   ; frase = 29
 
@@ -18638,7 +18638,7 @@ DATA_dato_6507:
 abad_segun_dia_17:
 	jp abad_entre_horas		;6509   ; entre horas
 abad_segun_dia_18:
-	ret			;650c   ; vuelve
+	ret			;650c   ; fin de abad_segun_dia
 abad_entre_horas:		; Entre horas
 	rst 8			;650d   ; cierto si abad.estado == 16
 
@@ -18672,7 +18672,7 @@ DATA_dato_6517:
 	jr nz,abad_entre_horas_2		;651a   ; si no es cierto, salta al caso siguiente
 	jp abad_llama		;651c   ; llama a Guillermo para contarle algo
 abad_entre_horas_2:
-	ret			;651f   ; vuelve
+	ret			;651f   ; fin de abad_entre_horas
 abad_recoge:		; El abad va a por el pergamino o a su celda
 	rst 8			;6520   ; cierto si (berengario.destino == 254) O (malaquias.destino == 254)
 
@@ -18745,7 +18745,7 @@ DATA_dato_6541:
 
 
 abad_recoge_2:
-	ret			;6543   ; vuelve
+	ret			;6543   ; fin de abad_recoge
 abad_recoge_3:
 	rst 8			;6544   ; cierto si (abad.objetos O 16) == 16
 
@@ -18802,9 +18802,9 @@ DATA_dato_6556:
 ; ======================================================================
 
 
-	ret			;655c   ; vuelve
+	ret			;655c   ; fin de abad_recoge
 abad_recoge_5:
-	ret			;655d   ; vuelve
+	ret			;655d   ; fin de abad_recoge
 abad_llama:		; Llama a Guillermo para contarle algo
 	rst 8			;655e   ; cierto si abad.estado == 14
 
@@ -18943,7 +18943,7 @@ DATA_dato_6587:
 
 
 	call dice_la_frase		;6589   ; dice la frase que haya en 0x35DE
-	ret			;658c   ; vuelve
+	ret			;658c   ; fin de abad_llama
 abad_llama_3:
 	rst 8			;658d   ; cierto si abad.estado == 15
 
@@ -18986,11 +18986,11 @@ DATA_dato_659a:
 ; ======================================================================
 
 
-	ret			;659c   ; vuelve
+	ret			;659c   ; fin de abad_llama
 abad_llama_4:
 	call cerca_de_guillermo		;659d   ; Z si tiene a Guillermo delante y cerca
 	jr nz,abad_llama_5		;65a0   ; si no es cierto, salta al caso siguiente
-	ret			;65a2   ; vuelve
+	ret			;65a2   ; fin de abad_llama
 abad_llama_5:
 	rst 10h			;65a3   ; abad.estado = 18
 
@@ -19007,7 +19007,7 @@ DATA_dato_65a4:
 
 	jp abad_ordena		;65a6   ; os ordeno que vengais
 abad_llama_6:
-	ret			;65a9   ; vuelve
+	ret			;65a9   ; fin de abad_llama
 abad_ordena:		; Os ordeno que vengais: quita 2
 	rst 8			;65aa   ; cierto si abad.estado >= 128
 
@@ -19023,7 +19023,7 @@ DATA_dato_65ab:
 
 
 	jr nz,abad_ordena_1		;65af   ; si no es cierto, salta al caso siguiente
-	ret			;65b1   ; vuelve
+	ret			;65b1   ; fin de abad_ordena
 abad_ordena_1:
 	call quita_dos		;65b2   ; quita 2 de obsequium
 	call borra_ordenes		;65b5   ; olvida el camino que llevaba
@@ -19082,7 +19082,7 @@ DATA_dato_65d7:
 ; ======================================================================
 
 
-	ret			;65df   ; vuelve
+	ret			;65df   ; fin de faltan_todos
 faltan_tres:		; Adso, Severino y Malaquias
 	rst 10h			;65e0   ; faltan = (adso.sitio Y severino.sitio) Y malaquias.sitio
 
@@ -19097,7 +19097,7 @@ DATA_dato_65e1:
 ; ======================================================================
 
 
-	ret			;65e7   ; vuelve
+	ret			;65e7   ; fin de faltan_tres
 faltan_tres_1:
 	rst 8			;65e8   ; cierto si malaquias.muerto >= 1
 
@@ -19139,7 +19139,7 @@ DATA_dato_65f3:
 ; ======================================================================
 
 
-	ret			;65f5   ; vuelve
+	ret			;65f5   ; fin de faltan_tres
 faltan_tres_2:
 	rst 10h			;65f6   ; faltan = 1
 
@@ -19154,7 +19154,7 @@ DATA_dato_65f7:
 ; ======================================================================
 
 
-	ret			;65f9   ; vuelve
+	ret			;65f9   ; fin de faltan_tres
 falta_adso:		; Solo Adso
 	rst 10h			;65fa   ; faltan = adso.sitio
 
@@ -19169,7 +19169,7 @@ DATA_dato_65fb:
 ; ======================================================================
 
 
-	ret			;65fd   ; vuelve
+	ret			;65fd   ; fin de falta_adso
 faltan_en_prima:		; Quien falta en prima, y que dice el abad
 	call segun		;65fe   ; segun el numero, va a: 660F 6615 661C 65D6 65FA 6622
 
@@ -19258,7 +19258,7 @@ DATA_dato_662b:
 ; ======================================================================
 
 
-	ret			;6637   ; vuelve
+	ret			;6637   ; fin de faltan_en_comida
 faltan_en_comida_1:
 	rst 8			;6638   ; cierto si ((berengario.sitio == 1) Y (adso.sitio == 1)) Y (severino.sitio == 1)
 
@@ -19288,7 +19288,7 @@ DATA_dato_6647:
 
 
 faltan_en_comida_2:
-	ret			;6649   ; vuelve
+	ret			;6649   ; fin de faltan_en_comida
 faltan_en_comida_3:
 	rst 8			;664a   ; cierto si (adso.sitio == 1) Y (severino.sitio == 1)
 
@@ -19318,7 +19318,7 @@ DATA_dato_6655:
 
 
 faltan_en_comida_4:
-	ret			;6657   ; vuelve
+	ret			;6657   ; fin de faltan_en_comida
 faltan_en_comida_5:
 	rst 10h			;6658   ; faltan = adso.sitio == 1
 
@@ -19333,7 +19333,7 @@ DATA_dato_6659:
 ; ======================================================================
 
 
-	ret			;665d   ; vuelve
+	ret			;665d   ; fin de faltan_en_comida
 empieza_oficio:		; Espera a que esten todos y a Guillermo, y habla
 	rst 8			;665e   ; cierto si abad.sitio == abad.destino
 
@@ -19503,7 +19503,7 @@ DATA_dato_66a1:
 
 	call quita_dos		;66a2   ; quita 2 de obsequium
 empieza_oficio_2:
-	ret			;66a5   ; vuelve
+	ret			;66a5   ; fin de empieza_oficio
 empieza_oficio_3:
 	call dice_la_frase		;66a6   ; dice la frase que haya en 0x35DE
 	rst 10h			;66a9   ; pasa_la_hora = 1
@@ -19575,7 +19575,7 @@ DATA_dato_66bf:
 
 	call quita_dos		;66c0   ; quita 2 de obsequium
 empieza_oficio_5:
-	ret			;66c3   ; vuelve
+	ret			;66c3   ; fin de empieza_oficio
 empieza_oficio_6:
 	rst 8			;66c4   ; cierto si contador >= 200
 
@@ -19617,7 +19617,7 @@ DATA_dato_66cf:
 ; ======================================================================
 
 
-	ret			;66d1   ; vuelve
+	ret			;66d1   ; fin de empieza_oficio
 empieza_oficio_7:
 	rst 10h			;66d2   ; contador = contador + 1
 
@@ -19649,7 +19649,7 @@ DATA_dato_66da:
 
 
 empieza_oficio_10:
-	ret			;66dc   ; vuelve
+	ret			;66dc   ; fin de empieza_oficio
 
 ; ----------------------------------------------------------------------
 ; DATOS huecos_1: Restos

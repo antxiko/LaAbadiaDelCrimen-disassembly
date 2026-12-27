@@ -11,17 +11,17 @@ C 0xa000 SCREEN 2
 C 0xa002 cambia de pantalla
 C 0xa005 la ranura 3-2, por si no se busca
 C 0xa007 el interprete, dentro de este mismo BIN
-C 0xa00a sin interrupciones
+C 0xa00a sin interrupciones mientras: el interprete, que se copia
 C 0xa00b el interprete, que se copia a 0xF180
 C 0xa00e a la zona alta
 C 0xa011 510 bytes
-C 0xa014 lo copia
+C 0xa014 copia el interprete, que se copia en: a la zona alta
 C 0xa016 un ret
 C 0xa018 el gancho de la interrupcion, apagado
 C 0xa01b busca RAM para las paginas 1 y 0
 C 0xa01e la pila debajo del interprete
 C 0xa021 si algo vuelve, reinicia el ordenador
-C 0xa024 lo aparta
+C 0xa024 guarda HL: se saca mas adelante, en otra parte
 C 0xa025 la lista de la carga
 C 0xa028 por donde empieza
 C 0xa02b y al interprete
@@ -39,9 +39,9 @@ C 0xa049 la instruccion jp
 C 0xa04b resto
 C 0xa04e en 0x001C
 C 0xa051 con su direccion
-C 0xa054 vuelve
+C 0xa054 fin de prepara_ranuras
 C 0xa055 16 vueltas
-C 0xa057 lo aparta
+C 0xa057 guarda BC mientras llama a la BIOS
 C 0xa058 la ranura
 C 0xa059 desde cero
 C 0xa05a las cuatro primeras son sin ampliar
@@ -53,9 +53,9 @@ C 0xa065 escribe un byte en otra ranura
 C 0xa068 la ranura que se prueba
 C 0xa06b lee un byte de otra ranura
 C 0xa06e se ha quedado?
-C 0xa070 lo recupera
+C 0xa070 BC otra vez: la ranura que se prueba
 C 0xa071 la ranura que se prueba
-C 0xa074 si es, vuelve
-C 0xa075 y asi hasta acabar
-C 0xa077 acarreo: asi avisa a quien llama
-C 0xa078 vuelve
+C 0xa074 se ha quedado escrito: ahi hay RAM
+C 0xa075 repite desde 0xA057, 16 vueltas: la ranura
+C 0xa077 acarreo: escribe_y_lee dice que no
+C 0xa078 sale con acarreo de escribe_y_lee

@@ -229,8 +229,8 @@ def con_jorge(guantes):
         g.mem[0x254E] = 0x80
     g.llama(0x3804)                                          # el libro lo tiene Jorge desde el tercer dia
     g.llama(0x2868)                                          # el espejo, abierto
-    P.pon(g, P.GUILLERMO, 0x1B, 0x66, 0x1A, 2)
-    P.pon(g, P.ADSO, 0x1D, 0x66, 0x1A, 2)
+    P.pon(g, P.GUILLERMO, 0x1B, 0x65, 0x1A, 2)
+    P.pon(g, P.ADSO, 0x1E, 0x65, 0x1A, 2)
     P.vueltas(g, 2)
     return Camara(g, 2)
 
@@ -277,6 +277,47 @@ def e_final():
         if g.un_cuadro(0x484A) == 0x484A:
             break
         c.foto()
+    return c
+
+
+def camino_de_la_huida(g):
+    """De donde se coge el libro hasta Jorge: en la pantalla 0x67 y por debajo de la altura 30, que es lo que mira 0x5DBC."""
+    from planos import Z, camino, pantalla as cual
+    return camino(2, (x(g), y(g)), lambda a, b: cual(2, a, b) == 0x67 and 0x16 + Z[2][b, a] < 30)
+
+
+def persigue(c, ruta):
+    """Sigue el camino solo con las teclas; si no avanza, aparta a Adso con la flecha abajo. Devuelve [(giro, pasos)]."""
+    g, r = c.g, []
+    for a, b in tramos(ruta):
+        d = PASO.index((np.sign(b[0] - a[0]), np.sign(b[1] - a[1])))
+        r.append(((d - g.mem[0x2578]) & 3, abs(b[0] - a[0]) + abs(b[1] - a[1])))
+        parado = 0
+        while not g.mem[0x3367]:
+            p = x(g), y(g)
+            if (p[0] - b[0]) * PASO[d][0] >= 0 and (p[1] - b[1]) * PASO[d][1] >= 0 and not g.mem[0x2577] & 1:
+                break
+            if (g.mem[0x2578] - d) & 3:
+                c.mira(d)
+                continue
+            c.vueltas(1, "arriba")
+            parado = parado + 1 if (x(g), y(g)) == p and not g.mem[0x2577] & 1 else 0
+            if parado == 3:
+                c.vueltas(1, "abajo")
+                c.vueltas(2)
+                parado = 0
+    return r
+
+
+def e_huida():
+    """La persecucion entera, del Finis Africae a donde se esconde Jorge, solo con las teclas."""
+    c = con_jorge(True)
+    a_por_el_libro(c)
+    c.vueltas(1200, hasta=lambda g: g.mem[0x33D0] == 16)
+    c.corta()
+    c.giros = persigue(c, camino_de_la_huida(c.g))
+    c.vueltas(400, hasta=lambda g: g.mem[0x3367])
+    c.vueltas(25)
     return c
 
 
@@ -379,7 +420,7 @@ def e_pantalla():
 
 TOCADO = {"pergamino": "nada", "llegada": "nada", "visita": "nada", "misa": "dia, hora y sitio de todos", "comida": "dia, hora y sitio de todos",
           "espejo": "sitio, lampara y clave", "espejo_mal": "sitio, lampara y clave", "jorge": "dia, hora, sitio, objetos y espejo abierto",
-          "veneno": "dia, hora, sitio, objetos y espejo abierto", "final": "dia, hora, sitio, objetos y espejo abierto", "pergamino_final": "lo mismo", "malaquias": "dia, hora y sitio de todos", "dormir": "dia, hora y sitio",
+          "veneno": "dia, hora, sitio, objetos y espejo abierto", "final": "dia, hora, sitio, objetos y espejo abierto", "huida": "lo mismo, menos el camino, que va con las teclas", "pergamino_final": "lo mismo", "malaquias": "dia, hora y sitio de todos", "dormir": "dia, hora y sitio",
           "celda_del_abad": "dia, hora y sitio", "biblioteca": "sitio y lampara", "a_oscuras": "sitio", "hora": "la hora", "pantalla": "sitio"}
 ESCENAS = {k: globals()["e_" + k] for k in TOCADO}
 

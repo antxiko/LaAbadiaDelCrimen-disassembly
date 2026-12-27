@@ -27,9 +27,27 @@ class Pantallas(unittest.TestCase):
             self.assertEqual(int(((i == i.max()) != (np.array(F.puntos(f.b)) == 1)).sum()), 500 if n == 0x72 else 0, hex(n))
 
     def test_se_llega_a_todas(self):
-        v = planos.recorre()[0]
-        vistas = {planos.pantalla(f, x, y) for f in range(3) for y, x in zip(*np.nonzero(v[f]))}
-        self.assertEqual(vistas, set(LLENAS))
+        """Andando desde la entrada, con las reglas del juego: escalones de frente y sitio para las cuatro casillas del cuerpo."""
+        p = planos.anda_todo()
+        self.assertEqual({planos.pantalla(*k) for k in p}, set(LLENAS))
+        self.assertIn((2, 0x18, 0x65), p)
+
+
+    def test_el_laberinto_con_las_teclas(self):
+        """La linea blanca del plano, de la escalera al Finis Africae, andada en el juego."""
+        g = P.partida()
+        P.vueltas(g, 3)
+        E.lampara(g)
+        g.llama(0x2868)
+        r = [(x, y) for f, x, y in planos.ruta(planos.anda_todo(), (2, 0x18, 0x65)) if f == 2][3:]
+        self.assertEqual(r[0], (0x5F, 0x23))
+        P.pon(g, P.GUILLERMO, *r[0], 0x16 + int(planos.Z[2][r[0][1], r[0][0]]), 2)
+        P.pon(g, P.ADSO, 0x5F, 0x24, 0x16 + int(planos.Z[2][0x24, 0x5F]), 2)
+        P.vueltas(g, 4)
+        c = E.Camara(g, 10 ** 9)
+        self.assertEqual(len(E.persigue(c, r)), 41)
+        self.assertEqual((g.mem[0x2579], g.mem[0x257A], g.mem[P.PANTALLA]), (0x18, 0x65, 0x73))
+        self.assertLess(g.mem[0x3357] | g.mem[0x3358] << 8, 768)
 
 
 class Secretos(unittest.TestCase):
@@ -86,6 +104,12 @@ class Final(unittest.TestCase):
         g = c.g
         self.assertEqual((g.mem[0x3377], g.mem[0x3367]), (0, 1))
         self.assertIn(b"100", bytes(g.mem[0x3A3E:0x3A51]))
+
+    def test_la_persecucion(self):
+        """El camino de la web, andado solo con las teclas, acaba en el cien por cien. Giro 1, izquierda; 3, derecha."""
+        c = E.e_huida()
+        self.assertEqual((c.g.mem[0x3367], c.g.mem[0x3377], c.g.mem[0x22FE]), (1, 0, 0x67))
+        self.assertEqual(c.giros, [(3, 7), (1, 4), (3, 12), (3, 2), (1, 2), (3, 8), (1, 8), (1, 10), (1, 8), (3, 4), (1, 2), (3, 4), (1, 2), (3, 46), (1, 9)])
 
     def test_sin_guantes(self):
         c = E.con_jorge(False)

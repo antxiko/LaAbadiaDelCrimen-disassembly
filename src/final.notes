@@ -107,20 +107,20 @@ C 0xa20c dibuja el pergamino en blanco y lo escribe
 C 0xa20e la musica del final
 C 0xa211 donde se toca
 C 0xa214 1024 bytes
-C 0xa217 lo copia
+C 0xa217 copia la musica del final en: la musica
 C 0xa219 el texto del final
 C 0xa21d el momento
 C 0xa21f dibuja el pergamino en blanco y lo escribe
-C 0xa256 sin interrupciones
-C 0xa257 lo aparta
-C 0xa258 el numero lo pone el programa sobre la marcha
+C 0xa256 sin interrupciones mientras: una mas
+C 0xa257 guarda A y banderas mientras llama a toca_musica
+C 0xa258 el numero se escribe aqui desde 0xA25D: una mas
 C 0xa25a una mas
-C 0xa25b el numero lo pone el programa sobre la marcha
+C 0xa25b el numero se escribe aqui desde 0xA27D
 C 0xa25d lo escribe dentro de la instruccion de 0xA258
 C 0xa260 los tres canales
-C 0xa263 lo recupera
-C 0xa264 vuelve
-C 0xa265 sin interrupciones
+C 0xa263 A y banderas otra vez, como en 0xA257
+C 0xa264 fin de musica_a_medias
+C 0xa265 sin interrupciones mientras: la instruccion jp
 C 0xa266 la instruccion jp
 C 0xa268 la rutina: la interrupcion
 C 0xa26b el gancho de la BIOS
@@ -128,41 +128,41 @@ C 0xa26e su direccion
 C 0xa271 y la interrupcion
 C 0xa274 la rutina: la interrupcion
 C 0xa277 con la suya
-C 0xa27a vuelve
-C 0xa27b lo aparta
+C 0xa27a fin de pon_interrupcion
+C 0xa27b guarda IX mientras llama a pon_interrupcion y empieza_musica
 C 0xa27d lo escribe dentro de la instruccion de 0xA25B
 C 0xa280 engancha la musica y la interrupcion
 C 0xa283 empieza la partitura de 0x8000
-C 0xa286 sin interrupciones
+C 0xa286 sin interrupciones mientras: todo del color que tapa
 C 0xa287 todo del color que tapa
 C 0xa28a dibuja la hoja y sus cuatro bordes
 C 0xa28d todo del color de la hoja
-C 0xa290 lo recupera
-C 0xa292 con interrupciones
+C 0xa290 IX otra vez: escribe el texto de IX
+C 0xa292 vuelven las interrupciones, y con ellas la musica
 C 0xa293 escribe el texto de IX
 C 0xa296 los tres canales, callados
-C 0xa299 sin interrupciones
-C 0xa29a vuelve
+C 0xa299 sin interrupciones: va a usar la pila o el VDP
+C 0xa29a fin de escribe_pergamino
 C 0xa29b la copia de la pantalla, en 0x4000
 C 0xa29e 24 vueltas
-C 0xa2a0 lo aparta
-C 0xa2a1 lo aparta
+C 0xa2a0 guarda BC: el bucle lo gasta
+C 0xa2a1 guarda HL: el bucle lo gasta
 C 0xa2a2 el principio de la fila
 C 0xa2a3 byte bajo
-C 0xa2a4 avanza el destino
+C 0xa2a4 DE al byte siguiente, para la proxima
 C 0xa2a5 blanco a un lado
 C 0xa2a7 32 bytes: cuatro letras
-C 0xa2aa lo copia
+C 0xa2aa copia la copia de la pantalla,
 C 0xa2ac en negro lo de en medio
 C 0xa2ae 192 bytes
-C 0xa2b1 lo copia
+C 0xa2b1 copia la copia de la pantalla,
 C 0xa2b3 y blanco al otro
 C 0xa2b5 31 bytes
-C 0xa2b8 lo copia
-C 0xa2ba lo recupera
+C 0xa2b8 copia la copia de la pantalla,
+C 0xa2ba HL otra vez: 256 bytes mas: la fila siguiente
 C 0xa2bb 256 bytes mas: la fila siguiente
-C 0xa2bc lo recupera
-C 0xa2bd y asi hasta acabar
+C 0xa2bc BC otra vez: columna 32, linea 0
+C 0xa2bd repite desde 0xA2A0, 24 vueltas: el principio de la fila
 C 0xa2bf columna 32, linea 0
 C 0xa2c2 de columna y linea a direccion de la pantalla del Amstrad CPC
 C 0xa2c5 el dibujo del borde de arriba
@@ -182,232 +182,232 @@ C 0xa2ec el borde de arriba o el de abajo
 C 0xa2ef la copia
 C 0xa2f2 a la VRAM
 C 0xa2f5 6144 bytes
-C 0xa2f8 lo aparta
-C 0xa2f9 sin interrupciones
+C 0xa2f8 guarda A mientras prepara el VDP
+C 0xa2f9 sin interrupciones mientras: byte bajo
 C 0xa2fa byte bajo
 C 0xa2fb al VDP
 C 0xa2fd byte alto
 C 0xa2fe 14 bits
 C 0xa300 para escribir
 C 0xa302 al VDP
-C 0xa304 espera al VDP
-C 0xa305 espera al VDP
-C 0xa306 lo lee de HL
+C 0xa304 tiempo muerto: el VDP no va mas deprisa
+C 0xa305 tiempo muerto: el VDP no va mas deprisa
+C 0xa306 lee la copia
 C 0xa307 a la VRAM
-C 0xa309 avanza en la tabla
-C 0xa30a uno menos
-C 0xa30b a cero?
-C 0xa30c a cero?
+C 0xa309 HL al byte siguiente de la copia
+C 0xa30a BC, una vuelta menos
+C 0xa30b queda algo en BC?
+C 0xa30c cero si los dos bytes de BC lo son
 C 0xa30d no: copia a la VRAM
-C 0xa30f con interrupciones
-C 0xa310 lo recupera
-C 0xa311 vuelve
-C 0xa312 sin interrupciones
-C 0xa313 lo aparta
+C 0xa30f vuelven las interrupciones, y con ellas la musica
+C 0xa310 A y banderas otra vez, como en 0xA2F8
+C 0xa311 fin de a_la_vram
+C 0xa312 sin interrupciones mientras: el dato
+C 0xa313 guarda el dato
 C 0xa314 byte bajo
 C 0xa315 al VDP
 C 0xa317 byte alto
 C 0xa318 14 bits
 C 0xa31a para escribir
 C 0xa31c al VDP
-C 0xa31e espera al VDP
-C 0xa31f espera al VDP
-C 0xa320 lo recupera
+C 0xa31e tiempo muerto: el VDP no va mas deprisa
+C 0xa31f tiempo muerto: el VDP no va mas deprisa
+C 0xa320 A y banderas otra vez: a la VRAM
 C 0xa321 a la VRAM
-C 0xa323 con interrupciones
-C 0xa324 vuelve
+C 0xa323 vuelven las interrupciones, y con ellas la musica
+C 0xa324 fin de vram_byte
 C 0xa325 48 letras
 C 0xa327 8 vueltas
-C 0xa329 lo aparta
-C 0xa32a lo lee de DE
+C 0xa329 guarda HL mientras llama a medio_byte y baja_cpc
+C 0xa32a la linea de esta letra
 C 0xa32b pinta medio byte
 C 0xa32e una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa331 avanza el destino
-C 0xa332 y asi hasta acabar
-C 0xa334 lo recupera
-C 0xa335 avanza en la tabla
+C 0xa331 DE al byte siguiente, para la proxima
+C 0xa332 repite desde 0xA32A, 8 vueltas: la linea de esta letra
+C 0xa334 HL otra vez: la letra siguiente
+C 0xa335 HL al byte siguiente, para la proxima
 C 0xa336 la letra siguiente
-C 0xa337 no: sigue en borde_horizontal
-C 0xa339 vuelve
+C 0xa337 no: atras, a 0xA327: 8 vueltas
+C 0xa339 fin de borde_horizontal
 C 0xa33a 192 vueltas
-C 0xa33c lo lee de DE
+C 0xa33c el medio byte de la izquierda
 C 0xa33d pinta medio byte
-C 0xa340 avanza en la tabla
-C 0xa341 avanza el destino
-C 0xa342 lo lee de DE
+C 0xa340 HL al byte siguiente, para la proxima
+C 0xa341 DE al byte siguiente: el medio byte de la derecha
+C 0xa342 el medio byte de la derecha
 C 0xa343 pinta medio byte
 C 0xa346 a la izquierda otra vez
-C 0xa347 avanza el destino
+C 0xa347 DE al byte siguiente, para la proxima
 C 0xa348 una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa34b y asi hasta acabar
-C 0xa34d vuelve
-C 0xa34e lo aparta
-C 0xa34f lo aparta
+C 0xa34b repite desde 0xA33C, 192 vueltas: el medio byte de la izquierda
+C 0xa34d fin de borde_vertical
+C 0xa34e guarda HL mientras llama a direccion_cpc y medio_byte
+C 0xa34f guarda BC mientras llama a direccion_cpc y medio_byte
 C 0xa350 16 bits
 C 0xa352 la columna
 C 0xa353 cuatro mas
 C 0xa355 la nueva
 C 0xa356 48
 C 0xa358 menos lo que lleva
-C 0xa359 x 4
-C 0xa35a x 4
+C 0xa359 x 4: menos lo que lleva
+C 0xa35a x 4: menos lo que lleva
 C 0xa35b cuatro bytes por letra
-C 0xa35c cambia DE por HL
-C 0xa35d x 2
+C 0xa35c HL pasa a DE: cuatro bytes por letra
+C 0xa35d x 2: cuatro bytes por letra
 C 0xa35e el borde de arriba
 C 0xa361 mas lo suyo
-C 0xa362 cambia DE por HL
+C 0xa362 HL pasa a DE: mas lo suyo
 C 0xa363 de columna y linea a direccion de la pantalla del Amstrad CPC
-C 0xa366 lo aparta
+C 0xa366 guarda HL mientras llama a medio_byte y baja_cpc
 C 0xa367 8 vueltas
-C 0xa369 lo lee de DE
+C 0xa369 el borde de arriba, por donde ha pasado la hoja
 C 0xa36a pinta medio byte
 C 0xa36d una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa370 avanza el destino
-C 0xa371 y asi hasta acabar
-C 0xa373 lo recupera
-C 0xa374 avanza en la tabla
+C 0xa370 DE al byte siguiente, para la proxima
+C 0xa371 repite desde 0xA369, 8 vueltas: el borde de arriba
+C 0xa373 HL otra vez: 8 vueltas
+C 0xa374 HL al byte siguiente, para la proxima
 C 0xa375 8 vueltas
-C 0xa377 lo lee de DE
+C 0xa377 el borde de arriba, por donde ha pasado la hoja
 C 0xa378 pinta medio byte
 C 0xa37b una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa37e avanza el destino
-C 0xa37f y asi hasta acabar
-C 0xa381 lo recupera
-C 0xa382 lo aparta
+C 0xa37e DE al byte siguiente, para la proxima
+C 0xa37f repite desde 0xA377, 8 vueltas: el borde de arriba
+C 0xa381 BC otra vez: lo que lleva
+C 0xa382 guarda BC mientras llama a direccion_cpc y medio_byte
 C 0xa383 lo que lleva
 C 0xa384 tres menos
 C 0xa385 cada vez
 C 0xa386 cada vez
-C 0xa387 x 4
-C 0xa388 x 4
+C 0xa387 x 4: cada vez
+C 0xa388 x 4: cada vez
 C 0xa389 la linea
 C 0xa38a la columna del borde derecho
 C 0xa38c donde va
 C 0xa38d 16 bits
-C 0xa38f cambia DE por HL
-C 0xa390 x 2
+C 0xa38f HL pasa a DE: 16 bits
+C 0xa390 x 2: 16 bits
 C 0xa391 el dibujo del borde derecho
 C 0xa394 mas lo suyo
-C 0xa395 cambia DE por HL
+C 0xa395 HL pasa a DE: mas lo suyo
 C 0xa396 de columna y linea a direccion de la pantalla del Amstrad CPC
 C 0xa399 8 vueltas
-C 0xa39b lo lee de DE
+C 0xa39b el borde derecho, medio izquierdo
 C 0xa39c pinta medio byte
-C 0xa39f avanza en la tabla
-C 0xa3a0 avanza el destino
-C 0xa3a1 lo lee de DE
+C 0xa39f HL al byte siguiente, para la proxima
+C 0xa3a0 DE al byte siguiente: el borde derecho, medio derecho
+C 0xa3a1 el borde derecho, medio derecho
 C 0xa3a2 pinta medio byte
 C 0xa3a5 a la izquierda otra vez
-C 0xa3a6 avanza el destino
+C 0xa3a6 DE al byte siguiente, para la proxima
 C 0xa3a7 una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa3aa y asi hasta acabar
-C 0xa3ac lo recupera
-C 0xa3ad lo recupera
-C 0xa3ae vuelve
+C 0xa3aa repite desde 0xA39B, 8 vueltas: el borde derecho, medio izquierdo
+C 0xa3ac BC otra vez, como en 0xA382
+C 0xa3ad HL otra vez, como en 0xA34E
+C 0xa3ae fin de repone_esquina
 C 0xa3af 45 vueltas
 C 0xa3b1 el lado, al principio
 C 0xa3b3 donde empieza
-C 0xa3b6 lo aparta
-C 0xa3b7 lo aparta
+C 0xa3b6 guarda BC mientras llama a doblez y espera
+C 0xa3b7 guarda HL mientras llama a doblez y espera
 C 0xa3b8 el lado
 C 0xa3b9 dibuja la hoja doblandose
 C 0xa3bc la pausa
 C 0xa3bf cuenta BC hasta cero
-C 0xa3c2 lo recupera
-C 0xa3c3 lo recupera
+C 0xa3c2 HL otra vez: repone el borde por donde ya ha pasado
+C 0xa3c3 BC otra vez: repone el borde por donde ya ha pasado
 C 0xa3c4 repone el borde por donde ya ha pasado la hoja
 C 0xa3c7 cuatro puntos
 C 0xa3c8 a la izquierda
 C 0xa3c9 cada vez
 C 0xa3ca cada vez
 C 0xa3cb uno mas
-C 0xa3cc y asi hasta acabar
+C 0xa3cc repite desde 0xA3B6, 45 vueltas: el lado
 C 0xa3ce repone el borde por donde ya ha pasado la hoja
 C 0xa3d1 46 vueltas
 C 0xa3d3 47: el lado mas largo
 C 0xa3d5 donde empieza la otra mitad
-C 0xa3d8 lo aparta
+C 0xa3d8 guarda BC mientras llama a doblez y espera
 C 0xa3d9 el lado
-C 0xa3da lo aparta
+C 0xa3da guarda HL mientras llama a doblez y espera
 C 0xa3db dibuja la hoja doblandose
 C 0xa3de la pausa
 C 0xa3e1 cuenta BC hasta cero
-C 0xa3e4 lo recupera
-C 0xa3e5 lo aparta
+C 0xa3e4 HL otra vez: la linea
+C 0xa3e5 guarda HL mientras llama a direccion_cpc y medio_byte
 C 0xa3e6 la linea
 C 0xa3e7 cuatro menos
 C 0xa3e9 la nueva
-C 0xa3ea lo aparta
+C 0xa3ea guarda A y banderas mientras llama a direccion_cpc
 C 0xa3eb de columna y linea a direccion de la pantalla del Amstrad CPC
-C 0xa3ee lo recupera
+C 0xa3ee A y banderas otra vez: lo que lleva
 C 0xa3ef lo que lleva
 C 0xa3f0 16 bits
-C 0xa3f2 cambia DE por HL
-C 0xa3f3 x 2
+C 0xa3f2 HL pasa a DE: 16 bits
+C 0xa3f3 x 2: 16 bits
 C 0xa3f4 el dibujo del borde izquierdo
 C 0xa3f7 mas lo suyo
-C 0xa3f8 cambia DE por HL
+C 0xa3f8 HL pasa a DE: mas lo suyo
 C 0xa3f9 4 vueltas
-C 0xa3fb lo lee de DE
+C 0xa3fb el borde izquierdo, medio izquierdo
 C 0xa3fc pinta medio byte
-C 0xa3ff avanza el destino
-C 0xa400 avanza en la tabla
-C 0xa401 lo lee de DE
+C 0xa3ff DE al byte siguiente, para la proxima
+C 0xa400 HL al byte siguiente, para la proxima
+C 0xa401 el borde izquierdo, medio derecho
 C 0xa402 pinta medio byte
-C 0xa405 avanza el destino
+C 0xa405 DE al byte siguiente, para la proxima
 C 0xa406 a la izquierda otra vez
 C 0xa407 una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa40a y asi hasta acabar
-C 0xa40c lo recupera
-C 0xa40d lo recupera
-C 0xa40e lo aparta
-C 0xa40f lo aparta
+C 0xa40a repite desde 0xA3FB, 4 vueltas: el borde izquierdo, medio izquierdo
+C 0xa40c HL otra vez: repone el borde de abajo
+C 0xa40d BC otra vez: repone el borde de abajo
+C 0xa40e guarda BC mientras llama a repone_abajo
+C 0xa40f guarda HL mientras llama a repone_abajo
 C 0xa410 repone el borde de abajo
-C 0xa413 lo recupera
+C 0xa413 HL otra vez: la linea
 C 0xa414 la linea
 C 0xa415 cuatro mas
 C 0xa417 la nueva
-C 0xa418 lo recupera
-C 0xa419 uno menos
-C 0xa41a y asi hasta acabar
+C 0xa418 BC otra vez: el doblez, un punto menos
+C 0xa419 el doblez, un punto menos
+C 0xa41a repite desde 0xA3D8, 46 vueltas: el lado
 C 0xa41c repone el borde de abajo
 C 0xa41f cero: el final
 C 0xa421 lo que lleva
-C 0xa422 x 4
-C 0xa423 x 4
+C 0xa422 x 4: lo que lleva
+C 0xa423 x 4: lo que lleva
 C 0xa424 cuatro por letra
 C 0xa425 16 bits
 C 0xa427 desde la columna 32
 C 0xa429 en L
 C 0xa42a linea 184
 C 0xa42c de columna y linea a direccion de la pantalla del Amstrad CPC
-C 0xa42f cambia DE por HL
-C 0xa430 x 2
+C 0xa42f HL pasa a DE: de columna y linea a direccion de la pantalla
+C 0xa430 x 2: de columna y linea a direccion de la pantalla
 C 0xa431 el dibujo del borde de abajo
 C 0xa434 mas lo suyo
-C 0xa435 cambia DE por HL
+C 0xa435 HL pasa a DE: mas lo suyo
 C 0xa436 8 vueltas
-C 0xa438 lo lee de DE
+C 0xa438 el borde de abajo
 C 0xa439 pinta medio byte
-C 0xa43c avanza el destino
+C 0xa43c DE al byte siguiente, para la proxima
 C 0xa43d una linea mas abajo en la pantalla del Amstrad CPC
-C 0xa440 y asi hasta acabar
-C 0xa442 vuelve
+C 0xa440 repite desde 0xA438, 8 vueltas: el borde de abajo
+C 0xa442 fin de repone_abajo
 C 0xa443 el margen de la izquierda
 C 0xa445 la primera linea
 C 0xa447 donde se escribe
-C 0xa44a lo aparta
+C 0xa44a guarda IX mientras llama a lee_teclado y tecla
 C 0xa44c lee el teclado
-C 0xa44f con interrupciones
+C 0xa44f vuelven las interrupciones, y con ellas la musica
 C 0xa450 el espacio
 C 0xa452 Z si la tecla A no esta pulsada
-C 0xa455 lo recupera
-C 0xa457 si no es, vuelve
+C 0xa455 IX otra vez: se ha pulsado el espacio: deja de escribir
+C 0xa457 se ha pulsado el espacio: deja de escribir
 C 0xa458 lee la letra
 C 0xa45b 0x1A: fin del texto
 C 0xa45d si: lee una letra
-C 0xa45f el siguiente
+C 0xa45f IX al byte siguiente
 C 0xa461 0x0D: linea nueva
 C 0xa463 no: el espacio
 C 0xa465 donde se escribe
@@ -430,17 +430,17 @@ C 0xa488 lo escribe dentro de la instruccion de 0xA4DE
 C 0xa48b la letra
 C 0xa48c la tabla de letras
 C 0xa48f desde el espacio
-C 0xa491 x 2
-C 0xa492 HL + A
-C 0xa495 de la tabla, byte bajo
-C 0xa496 avanza en la tabla
-C 0xa497 de la tabla, byte alto
-C 0xa498 lo aparta
-C 0xa499 lo recupera
+C 0xa491 x 2: desde el espacio
+C 0xa492 HL + A, sin tocar otros registros: donde empieza cada letra
+C 0xa495 E, byte bajo de donde empieza cada letra
+C 0xa496 HL al byte siguiente de donde empieza cada letra
+C 0xa497 D, byte alto de donde empieza cada letra
+C 0xa498 DE pasa a IY
+C 0xa499 y ya esta en IY
 C 0xa49b la velocidad de la pluma
 C 0xa49e cuenta BC hasta cero
 C 0xa4a1 lee el punto
-C 0xa4a4 el siguiente
+C 0xa4a4 IY al byte siguiente
 C 0xa4a6 en C
 C 0xa4a7 la parte alta
 C 0xa4a9 0xF0: se acabo la letra
@@ -454,42 +454,42 @@ C 0xa4b6 solo eso
 C 0xa4b8 donde se escribe
 C 0xa4bb mas la columna
 C 0xa4bc la columna del punto
-C 0xa4bd lo aparta
+C 0xa4bd guarda A y banderas mientras llama a a_direccion
 C 0xa4be lo que va hacia abajo
-C 0xa4bf los bits altos, abajo
-C 0xa4c0 los bits altos, abajo
-C 0xa4c1 los bits altos, abajo
-C 0xa4c2 los bits altos, abajo
+C 0xa4bf los bits altos, abajo: lo que va hacia abajo
+C 0xa4c0 los bits altos, abajo: lo que va hacia abajo
+C 0xa4c1 los bits altos, abajo: lo que va hacia abajo
+C 0xa4c2 los bits altos, abajo: lo que va hacia abajo
 C 0xa4c3 solo eso
 C 0xa4c5 mas la linea
 C 0xa4c6 la linea del punto
 C 0xa4c7 de columna y linea a direccion
-C 0xa4ca lo recupera
+C 0xa4ca A y banderas otra vez: la columna dentro del byte
 C 0xa4cb la columna dentro del byte
 C 0xa4cd en B
 C 0xa4ce el primer punto
 C 0xa4d0 si: pinta el punto
-C 0xa4d2 entre 2
-C 0xa4d3 y asi hasta acabar
+C 0xa4d2 un punto a la derecha
+C 0xa4d3 repite desde 0xA4D2, B vueltas: un punto a la derecha
 C 0xa4d5 el punto
-C 0xa4d6 lo lee de HL
+C 0xa4d6 lo que ya habia en ese byte
 C 0xa4d7 con lo que habia
-C 0xa4d8 lo escribe en HL
-C 0xa4d9 cambia DE por HL
+C 0xa4d8 en la copia de 0x4000
+C 0xa4d9 HL pasa a DE: en la copia
 C 0xa4da escribe A en la VRAM, en DE
-C 0xa4dd cambia DE por HL
-C 0xa4de el numero lo pone el programa sobre la marcha
+C 0xa4dd HL pasa a DE: escribe A en la VRAM, en DE
+C 0xa4de el numero se escribe aqui desde 0xA488: la instruccion rrca
 C 0xa4e0 un punto de la letra, como lo haria la pluma
 C 0xa4e2 hueco
-C 0xa4e3 uno menos
-C 0xa4e4 a cero?
-C 0xa4e5 a cero?
+C 0xa4e3 BC, una vuelta menos
+C 0xa4e4 queda algo en BC?
+C 0xa4e5 cero si los dos bytes de BC lo son
 C 0xa4e6 no: cuenta BC hasta cero
-C 0xa4e8 vuelve
+C 0xa4e8 fin de espera
 C 0xa4eb un color para todo
 C 0xa4ee llena los 6144 bytes de colores
 C 0xa4f0 el color de la hoja
-C 0xa4f3 sin interrupciones
+C 0xa4f3 sin interrupciones mientras: los colores
 C 0xa4f4 los colores
 C 0xa4f7 byte bajo
 C 0xa4f8 al VDP
@@ -497,27 +497,27 @@ C 0xa4fa byte alto
 C 0xa4fb 14 bits
 C 0xa4fd para escribir
 C 0xa4ff al VDP
-C 0xa501 espera al VDP
-C 0xa502 espera al VDP
+C 0xa501 tiempo muerto: el VDP no va mas deprisa
+C 0xa502 tiempo muerto: el VDP no va mas deprisa
 C 0xa503 el color
 C 0xa504 5120 bytes: la zona de juego
 C 0xa507 tinta y papel
 C 0xa508 a la VRAM
-C 0xa50a uno menos
-C 0xa50b a cero?
-C 0xa50c a cero?
+C 0xa50a BC, una vuelta menos
+C 0xa50b queda algo en BC?
+C 0xa50c cero si los dos bytes de BC lo son
 C 0xa50d no: uno a uno
-C 0xa50f con interrupciones
-C 0xa510 vuelve
-C 0xa511 lo aparta
+C 0xa50f vuelven las interrupciones, y con ellas la musica
+C 0xa510 fin de un_byte_de_color
+C 0xa511 guarda A y banderas mientras llama a espera
 C 0xa512 una pausa
 C 0xa515 cuenta BC hasta cero
-C 0xa518 lo recupera
+C 0xa518 A y banderas otra vez: donde se escribe
 C 0xa519 donde se escribe
 C 0xa51c mas lo que avanza
 C 0xa51d la columna nueva
 C 0xa51e lo apunta
-C 0xa521 vuelve
+C 0xa521 fin de avanza
 C 0xa522 una pausa larga
 C 0xa525 cuenta BC hasta cero
 C 0xa528 16 lineas
@@ -526,73 +526,73 @@ C 0xa52c mas la linea
 C 0xa52d la nueva
 C 0xa52e lo apunta
 C 0xa531 164: ya no caben mas
-C 0xa533 si no llega, vuelve
+C 0xa533 aun cabe otra linea en la hoja
 C 0xa534 linea 16, columna 44
 C 0xa537 lo apunta
 C 0xa53a 3 vueltas
-C 0xa53c lo aparta
+C 0xa53c guarda BC mientras llama a espera
 C 0xa53d 65536 vueltas
 C 0xa540 cuenta BC hasta cero
-C 0xa543 lo recupera
-C 0xa544 y asi hasta acabar
-C 0xa546 lo aparta
+C 0xa543 BC otra vez: la hoja se da la vuelta
+C 0xa544 repite desde 0xA53C, 3 vueltas: 65536 vueltas
+C 0xa546 guarda IX mientras llama a pasa_pagina
 C 0xa548 la hoja se da la vuelta, de una esquina a la otra
-C 0xa54b lo recupera
-C 0xa54d vuelve
-C 0xa54e lo aparta
-C 0xa54f lo aparta
-C 0xa550 lo aparta
-C 0xa551 lo aparta
+C 0xa54b IX otra vez, como en 0xA546
+C 0xa54d fin de hoja_nueva
+C 0xa54e guarda A y banderas: el bucle lo gasta
+C 0xa54f guarda HL: el bucle lo gasta
+C 0xa550 guarda BC: el bucle lo gasta
+C 0xa551 guarda DE: el bucle lo gasta
 C 0xa552 el byte del dibujo
-C 0xa553 entre 16
-C 0xa554 entre 16
-C 0xa555 entre 16
-C 0xa556 entre 16
+C 0xa553 la otra mitad del byte
+C 0xa554 la otra mitad del byte
+C 0xa555 la otra mitad del byte
+C 0xa556 la otra mitad del byte
 C 0xa557 una mitad o la otra
 C 0xa558 en C
 C 0xa559 la direccion, byte alto
-C 0xa55a entre 8
-C 0xa55b entre 8
-C 0xa55c entre 8
+C 0xa55a entre 8: la direccion, byte alto
+C 0xa55b entre 8: la direccion, byte alto
+C 0xa55c entre 8: la direccion, byte alto
 C 0xa55d la linea dentro de la letra
 C 0xa55f en D
 C 0xa560 la letra, de momento
 C 0xa562 la mitad par o impar
-C 0xa564 lo aparta
+C 0xa564 guarda A y banderas: el bucle lo gasta
 C 0xa565 la direccion, byte alto
 C 0xa566 sin la linea
 C 0xa568 8 vueltas
-C 0xa56a x 2
+C 0xa56a el bit que sigue de la direccion
 C 0xa56c divide entre 80, lo que ocupa una fila en el Amstrad
 C 0xa56d cabe?
-C 0xa56f al reves
-C 0xa570 no: sigue en medio_byte
+C 0xa56f el acarreo, del reves: ahora avisa de lo contrario
+C 0xa570 no: adelante, a 0xA575: un bit mas de la fila
 C 0xa572 menos 80
-C 0xa574 acarreo: asi avisa a quien llama
+C 0xa574 acarreo: medio_byte dice que no
 C 0xa575 un bit mas de la fila
-C 0xa577 y asi hasta acabar
+C 0xa577 repite desde 0xA56A, 8 vueltas: el bit que sigue de la direccion
 C 0xa579 la columna, ocho menos de margen
-C 0xa57b entre 2
+C 0xa57b entre 2: la columna, ocho menos de margen
 C 0xa57d son 32
-C 0xa57f x 8
-C 0xa580 x 8
-C 0xa581 x 8
+C 0xa57f x 8: son 32
+C 0xa580 x 8: son 32
+C 0xa581 x 8: son 32
 C 0xa582 con la linea
 C 0xa583 byte bajo
 C 0xa584 la fila
 C 0xa585 24 filas
 C 0xa587 en la copia de 0x4000
 C 0xa589 byte alto
-C 0xa58a sin interrupciones
+C 0xa58a sin interrupciones mientras: el byte bajo
 C 0xa58b el byte bajo
 C 0xa58c al VDP
 C 0xa58e el alto
 C 0xa58f 14 bits
 C 0xa591 para escribir
 C 0xa593 al VDP
-C 0xa595 lo recupera
+C 0xa595 A y banderas otra vez: la mitad de la izquierda
 C 0xa596 la mitad de la izquierda
-C 0xa598 si: sigue en medio_byte
+C 0xa598 si: adelante, a 0xA59C: que mitad
 C 0xa59a la de la derecha
 C 0xa59c que mitad
 C 0xa59d solo esa
@@ -601,168 +601,168 @@ C 0xa59f la otra
 C 0xa5a0 lo contrario
 C 0xa5a1 lo que habia
 C 0xa5a2 juntas
-C 0xa5a3 lo escribe en HL
+C 0xa5a3 en la copia de 0x4000
 C 0xa5a4 a la VRAM
-C 0xa5a6 lo recupera
-C 0xa5a7 lo recupera
-C 0xa5a8 lo recupera
-C 0xa5a9 lo recupera
-C 0xa5aa con interrupciones
-C 0xa5ab vuelve
+C 0xa5a6 DE otra vez, como en 0xA551
+C 0xa5a7 BC otra vez, como en 0xA550
+C 0xa5a8 HL otra vez, como en 0xA54F
+C 0xa5a9 A y banderas otra vez, como en 0xA54E
+C 0xa5aa vuelven las interrupciones, y con ellas la musica
+C 0xa5ab aqui hubo algo que quitaron
 C 0xa5ac la linea dentro de la letra
 C 0xa5ad una mas
 C 0xa5ae es la nueva
 C 0xa5af ocho por letra
-C 0xa5b1 si no es, vuelve
+C 0xa5b1 no ha salido de la letra
 C 0xa5b2 la letra de abajo
 C 0xa5b3 ocho atras
 C 0xa5b5 es la nueva
 C 0xa5b6 256 bytes mas
-C 0xa5b7 vuelve
-C 0xa5b8 entre 8
-C 0xa5ba entre 8
-C 0xa5bc entre 8
-C 0xa5be lo aparta
-C 0xa5bf x 8
-C 0xa5c1 x 8
-C 0xa5c3 x 8
+C 0xa5b7 fin de linea_de_abajo
+C 0xa5b8 la columna entre 8: la letra
+C 0xa5ba la columna entre 8: la letra
+C 0xa5bc la columna entre 8: la letra
+C 0xa5be guarda el ultimo bit
+C 0xa5bf x 8: donde empieza la letra
+C 0xa5c1 x 8: donde empieza la letra
+C 0xa5c3 x 8: donde empieza la letra
 C 0xa5c5 la linea dentro de la letra
 C 0xa5c6 son ocho
 C 0xa5c8 con la columna
 C 0xa5c9 el byte bajo
 C 0xa5ca la linea
-C 0xa5cb entre 8
-C 0xa5cc entre 8
-C 0xa5cd entre 8
+C 0xa5cb entre 8: la linea
+C 0xa5cc entre 8: la linea
+C 0xa5cd entre 8: la linea
 C 0xa5ce la fila
 C 0xa5d0 en la copia de 0x4000
 C 0xa5d2 byte alto
-C 0xa5d3 lo recupera
-C 0xa5d4 vuelve
-C 0xa625 lo aparta
-C 0xa626 lo aparta
-C 0xa627 lo aparta
-C 0xa628 lo aparta
-C 0xa629 lo aparta
-C 0xa62b lo aparta
+C 0xa5d3 A y banderas otra vez, como en 0xA5BE
+C 0xa5d4 fin de a_direccion
+C 0xa625 guarda BC mientras llama a llama_a_ranura
+C 0xa626 guarda DE mientras llama a llama_a_ranura
+C 0xa627 guarda HL mientras llama a llama_a_ranura
+C 0xa628 guarda A y banderas mientras llama a llama_a_ranura
+C 0xa629 guarda IY mientras llama a llama_a_ranura
+C 0xa62b guarda IX mientras llama a llama_a_ranura
 C 0xa62d la matriz de teclas
 C 0xa630 las recien pulsadas
 C 0xa633 diez filas
-C 0xa636 lo aparta
+C 0xa636 guarda BC mientras llama a llama_a_ranura
 C 0xa637 todas las filas
 C 0xa639 la fila
-C 0xa63a lo aparta
-C 0xa63b lo aparta
-C 0xa63c lo aparta
+C 0xa63a guarda DE mientras llama a llama_a_ranura
+C 0xa63b guarda HL mientras llama a llama_a_ranura
+C 0xa63c guarda BC mientras llama a llama_a_ranura
 C 0xa63d BIOS: lee una fila
 C 0xa641 BIOS: la ranura de la ROM
 C 0xa645 llama a una rutina de otra ranura
-C 0xa648 lo recupera
-C 0xa649 lo recupera
-C 0xa64a lo recupera
+C 0xa648 BC otra vez: lo de ahora
+C 0xa649 HL otra vez: lo de ahora
+C 0xa64a DE otra vez: lo de ahora
 C 0xa64b lo de ahora
 C 0xa64c lo que estaba suelto antes
 C 0xa64d guarda lo de ahora
-C 0xa64e al reves
+C 0xa64e al reves: unos donde estaba suelta
 C 0xa64f en B
-C 0xa650 lo lee de DE
+C 0xa650 las teclas recien pulsadas de esa fila
 C 0xa651 lo recien pulsado que siga
 C 0xa652 y lo nuevo
-C 0xa653 lo escribe en DE
-C 0xa654 avanza en la tabla
-C 0xa655 avanza el destino
-C 0xa656 lo recupera
-C 0xa657 acarreo: asi avisa a quien llama
+C 0xa653 las teclas recien pulsadas, al dia
+C 0xa654 HL al byte siguiente, para la proxima
+C 0xa655 DE al byte siguiente, para la proxima
+C 0xa656 BC otra vez: la fila siguiente
+C 0xa657 acarreo: lee_teclado dice que no
 C 0xa658 la fila siguiente
 C 0xa659 una menos
-C 0xa65a no: sigue en lee_teclado
-C 0xa65c lo recupera
-C 0xa65e lo recupera
-C 0xa660 lo recupera
-C 0xa661 lo recupera
-C 0xa662 lo recupera
-C 0xa663 lo recupera
-C 0xa664 vuelve
-C 0xa689 lo aparta
-C 0xa68a lo aparta
+C 0xa65a no: atras, a 0xA636: todas las filas
+C 0xa65c IX otra vez, como en 0xA62B
+C 0xa65e IY otra vez, como en 0xA629
+C 0xa660 A y banderas otra vez, como en 0xA628
+C 0xa661 HL otra vez, como en 0xA627
+C 0xa662 DE otra vez, como en 0xA626
+C 0xa663 BC otra vez, como en 0xA625
+C 0xa664 fin de lee_teclado
+C 0xa689 guarda HL mientras llama a mira_en_matriz
+C 0xa68a guarda DE mientras llama a mira_en_matriz
 C 0xa68b el teclado, fila por fila
 C 0xa68e la fila y el bit de la tecla
-C 0xa691 lo recupera
-C 0xa692 lo recupera
-C 0xa693 vuelve
-C 0xa694 lo aparta
+C 0xa691 DE otra vez, como en 0xA68A
+C 0xa692 HL otra vez, como en 0xA689
+C 0xa693 fin de tecla
+C 0xa694 guarda BC mientras llama a hl_mas_a
 C 0xa695 cada tecla
-C 0xa698 HL + A
-C 0xa69b lo lee de HL
-C 0xa69c entre 8
-C 0xa69d entre 8
-C 0xa69e entre 8
+C 0xa698 HL + A, sin tocar otros registros: cada tecla
+C 0xa69b lee cada tecla
+C 0xa69c entre 8: cada tecla
+C 0xa69d entre 8: cada tecla
+C 0xa69e entre 8: cada tecla
 C 0xa69f la fila
-C 0xa6a1 DE + A
-C 0xa6a2 DE + A
-C 0xa6a3 DE + A
-C 0xa6a4 DE + A
-C 0xa6a5 DE + A
-C 0xa6a6 lo lee de HL
+C 0xa6a1 DE + A, sin tocar otros registros
+C 0xa6a2 E, ya sumado
+C 0xa6a3 el acarreo pasa a D
+C 0xa6a4 sin contar E dos veces
+C 0xa6a5 D, ya sumado: DE listo
+C 0xa6a6 lee cada tecla
 C 0xa6a7 los ocho bits
 C 0xa6aa el bit
-C 0xa6ac HL + A
-C 0xa6af lo lee de DE
+C 0xa6ac HL + A, sin tocar otros registros: los ocho bits
+C 0xa6af la fila del teclado
 C 0xa6b0 esta a cero?
 C 0xa6b1 al reves: no Z si se pulsa
-C 0xa6b2 lo recupera
-C 0xa6b3 vuelve
-C 0xa77a lo aparta
-C 0xa77b entre 4
-C 0xa77d entre 4
+C 0xa6b2 BC otra vez, como en 0xA694
+C 0xa6b3 fin de mira_en_matriz
+C 0xa77a guarda DE, que lleva el dibujo
+C 0xa77b la columna entre 4: cuatro puntos por byte en el Amstrad
+C 0xa77d la columna entre 4: cuatro puntos por byte en el Amstrad
 C 0xa77f la columna
-C 0xa780 los otros A y banderas
-C 0xa781 lo aparta
+C 0xa780 guarda A en el otro juego: la columna
+C 0xa781 guarda la columna
 C 0xa782 la linea
 C 0xa783 la fila de letras
 C 0xa785 en L
 C 0xa786 la linea
 C 0xa787 16 bits
-C 0xa789 x 2
+C 0xa789 x 2: 16 bits
 C 0xa78a fila x 8 y x 2
 C 0xa78b en DE
-C 0xa78c x 4
-C 0xa78d x 4
+C 0xa78c x 4: en DE
+C 0xa78d x 4: en DE
 C 0xa78e fila x 80
 C 0xa78f la linea dentro de la letra
-C 0xa791 x 8
-C 0xa792 x 8
-C 0xa793 x 8
+C 0xa791 x 8: la linea dentro de la letra
+C 0xa792 x 8: la linea dentro de la letra
+C 0xa793 x 8: la linea dentro de la letra
 C 0xa794 con la fila
 C 0xa795 la pantalla del Amstrad: 0xC000
 C 0xa797 byte alto
-C 0xa798 lo recupera
-C 0xa799 los otros A y banderas
-C 0xa79a HL + A
-C 0xa79b HL + A
-C 0xa79c HL + A
-C 0xa79d HL + A
-C 0xa79e HL + A
+C 0xa798 A y banderas otra vez, como en 0xA781
+C 0xa799 recupera el A guardado
+C 0xa79a HL + A, sin tocar otros registros
+C 0xa79b L, ya sumado
+C 0xa79c el acarreo pasa a H
+C 0xa79d sin contar L dos veces
+C 0xa79e H, ya sumado: HL listo
 C 0xa79f ocho mas: el margen
 C 0xa7a2 la columna buena
-C 0xa7a3 lo recupera
-C 0xa7a4 vuelve
+C 0xa7a3 DE otra vez, como en 0xA77A
+C 0xa7a4 fin de direccion_cpc
 C 0xa7a5 la linea siguiente
 C 0xa7a6 2048 bytes mas
-C 0xa7a8 si: sigue en baja_cpc
+C 0xa7a8 si: adelante, a 0xA7AC: ya eran ocho: la fila siguiente
 C 0xa7aa es la nueva
-C 0xa7ab vuelve
+C 0xa7ab fin de baja_cpc
 C 0xa7ac ya eran ocho: la fila siguiente
 C 0xa7ad desde la primera linea
 C 0xa7af la nueva
 C 0xa7b0 80 bytes por fila
 C 0xa7b2 mas lo que habia
 C 0xa7b3 byte bajo
-C 0xa7b4 si pasa, vuelve
+C 0xa7b4 sin acarreo: el byte alto no cambia
 C 0xa7b5 con el acarreo
 C 0xa7b6 menos lo sumado
 C 0xa7b7 byte alto
-C 0xa7b8 vuelve
+C 0xa7b8 fin de baja_cpc
 C 0xa7b9 cuatro lineas
 C 0xa7bb por paso
 C 0xa7bd de columna y linea a direccion
@@ -772,68 +772,68 @@ C 0xa7c2 un punto
 C 0xa7c4 no: una linea del triangulo
 C 0xa7c6 o cinco, si cae a la derecha
 C 0xa7c8 blanco
-C 0xa7ca lo escribe en DE
+C 0xa7ca en la copia de 0x4000
 C 0xa7cb escribe A en la VRAM, en DE
 C 0xa7ce lo que queda
 C 0xa7cf las ultimas no llevan sombra
-C 0xa7d1 no: sigue en linea_del_doblez
-C 0xa7d3 lo aparta
+C 0xa7d1 no: adelante, a 0xA7E8: el borde del doblez
+C 0xa7d3 guarda DE mientras llama a vram_byte
 C 0xa7d4 blanco
-C 0xa7d6 lo aparta
-C 0xa7d7 lo escribe en DE
+C 0xa7d6 guarda HL mientras llama a vram_byte
+C 0xa7d7 en la copia de 0x4000
 C 0xa7d8 escribe A en la VRAM, en DE
-C 0xa7db es cero?
+C 0xa7db quita el acarreo antes de restar
 C 0xa7dc ha llegado al borde?
-C 0xa7de lo aparta
+C 0xa7de guarda si ha llegado al borde
 C 0xa7df la letra de al lado
 C 0xa7e1 en E
 C 0xa7e2 en E
-C 0xa7e3 lo recupera
-C 0xa7e4 lo recupera
-C 0xa7e5 no: sigue en linea_del_doblez
-C 0xa7e7 lo recupera
+C 0xa7e3 A y banderas otra vez: el borde del doblez
+C 0xa7e4 HL otra vez: el borde del doblez
+C 0xa7e5 no: atras, a 0xA7D6: en la copia
+C 0xa7e7 DE otra vez: el borde del doblez
 C 0xa7e8 el borde del doblez
-C 0xa7e9 cambia DE por HL
+C 0xa7e9 HL pasa a DE: el borde del doblez
 C 0xa7ea el mismo
 C 0xa7eb escribe A en la VRAM, en DE
-C 0xa7ee cambia DE por HL
+C 0xa7ee HL pasa a DE: escribe A en la VRAM, en DE
 C 0xa7ef cinco puntos o mas?
-C 0xa7f1 si: sigue en linea_del_doblez
+C 0xa7f1 si: adelante, a 0xA804: el borde se mete un punto
 C 0xa7f3 la letra de al lado
 C 0xa7f4 ocho mas
 C 0xa7f6 en L
 C 0xa7f7 lo que se sale
 C 0xa7f9 solo lo que habia
-C 0xa7fa lo escribe en HL
-C 0xa7fb cambia DE por HL
+C 0xa7fa en la copia de 0x4000
+C 0xa7fb HL pasa a DE: en la copia
 C 0xa7fc escribe A en la VRAM, en DE
-C 0xa7ff cambia DE por HL
+C 0xa7ff HL pasa a DE: escribe A en la VRAM, en DE
 C 0xa800 de vuelta
 C 0xa801 ocho menos
 C 0xa803 en L
 C 0xa804 el borde se mete un punto
-C 0xa806 no: sigue en linea_del_doblez
+C 0xa806 no: adelante, a 0xA80E: una linea mas abajo en la VRAM
 C 0xa808 0x80: empieza letra
 C 0xa80a la de al lado
 C 0xa80b ocho mas
 C 0xa80d en L
 C 0xa80e una linea mas abajo en la VRAM
-C 0xa811 cambia DE por HL
+C 0xa811 HL pasa a DE: una linea mas abajo en la VRAM
 C 0xa812 una linea mas abajo en la VRAM
-C 0xa815 cambia DE por HL
-C 0xa816 y asi hasta acabar
-C 0xa818 vuelve
+C 0xa815 HL pasa a DE: una linea mas abajo en la VRAM
+C 0xa816 repite desde 0xA7C8, B vueltas: blanco
+C 0xa818 fin de linea_del_doblez
 C 0xa884 la partitura
 C 0xa887 el canal A
-C 0xa88b sin interrupciones
+C 0xa88b sin interrupciones mientras: suena, y empieza ahora
 C 0xa88c suena, y empieza ahora
 C 0xa890 donde empieza
 C 0xa893 byte alto
 C 0xa896 una vuelta: a leer
-C 0xa89a con interrupciones
-C 0xa89b vuelve
+C 0xa89a vuelven las interrupciones, y con ellas la musica
+C 0xa89b fin de empieza_musica
 C 0xa89c el estado del canal A
-C 0xa89f lo aparta
+C 0xa89f guarda BC, que lo usa quien se interrumpio
 C 0xa8a0 en C
 C 0xa8a1 el del B
 C 0xa8a4 juntos
@@ -841,12 +841,12 @@ C 0xa8a5 en C
 C 0xa8a6 el del C
 C 0xa8a9 juntos
 C 0xa8aa suena alguno?
-C 0xa8ac no: sigue en toca_musica
-C 0xa8ae lo recupera
-C 0xa8af vuelve
-C 0xa8b0 lo aparta
-C 0xa8b1 lo aparta
-C 0xa8b2 lo aparta
+C 0xa8ac no: adelante, a 0xA8B0: la velocidad
+C 0xa8ae BC otra vez, como en 0xA89F
+C 0xa8af fin de toca_musica
+C 0xa8b0 guarda HL mientras llama a canal y al_psg
+C 0xa8b1 guarda DE mientras llama a canal y al_psg
+C 0xa8b2 guarda IX mientras llama a canal y al_psg
 C 0xa8b4 la velocidad
 C 0xa8b6 el volumen general y el ritmo
 C 0xa8b9 los tres canales, cerrados
@@ -866,24 +866,24 @@ C 0xa8e5 lleva al PSG lo que haya cambiado del canal
 C 0xa8e8 lo comun de los tres canales
 C 0xa8eb el que hay
 C 0xa8ec el que toca
-C 0xa8ed si: sigue en toca_musica
+C 0xa8ed si: adelante, a 0xA8F8
 C 0xa8ef guarda el mezclador que hay puesto
 C 0xa8f2 en C
 C 0xa8f3 el mezclador
 C 0xa8f5 escribe C en el registro A del PSG
-C 0xa8f8 lo recupera
-C 0xa8fa lo recupera
-C 0xa8fb lo recupera
-C 0xa8fc sigue en toca_musica
+C 0xa8f8 IX otra vez, como en 0xA8B2
+C 0xa8fa DE otra vez, como en 0xA8B1
+C 0xa8fb HL otra vez, como en 0xA8B0
+C 0xa8fc atras, a 0xA8AE
 C 0xa8ff estado del canal
 C 0xa902 el bit 0: el canal suena?
-C 0xa904 si es, vuelve
+C 0xa904 el canal no suena
 C 0xa905 el bit 2: callado
-C 0xa907 si no es, vuelve
+C 0xa907 el canal esta callado
 C 0xa908 el bit 7: silencio
-C 0xa90a si no es, vuelve
+C 0xa90a es un silencio
 C 0xa90b el bit 6: ha cambiado el tono
-C 0xa90d si: sigue en al_psg
+C 0xa90d si: adelante, a 0xA922: el bit 5: ha cambiado el volumen
 C 0xa90f periodo
 C 0xa912 su registro de periodo
 C 0xa915 escribe C en el registro A del PSG
@@ -892,13 +892,13 @@ C 0xa91b su registro de periodo
 C 0xa91e el registro que sigue: byte alto
 C 0xa91f escribe C en el registro A del PSG
 C 0xa922 el bit 5: ha cambiado el volumen
-C 0xa924 si: sigue en al_psg
+C 0xa924 si: adelante, a 0xA958: solo el tono
 C 0xa926 el bit 4: usa la envolvente del PSG
-C 0xa928 no: sigue en al_psg
+C 0xa928 no: adelante, a 0xA935: envolvente, byte bajo
 C 0xa92a su registro de volumen
 C 0xa92d volumen
 C 0xa930 escribe C en el registro A del PSG
-C 0xa933 sigue en al_psg
+C 0xa933 adelante, a 0xA958: solo el tono
 C 0xa935 envolvente, byte bajo
 C 0xa938 en C
 C 0xa939 el registro 11
@@ -916,10 +916,10 @@ C 0xa953 16: que mande la envolvente
 C 0xa955 escribe C en el registro A del PSG
 C 0xa958 solo el tono
 C 0xa95a el bit 1: lleva ruido
-C 0xa95c si: sigue en al_psg
+C 0xa95c si: adelante, a 0xA96F: su mascara en el mezclador
 C 0xa95e tono y ruido
 C 0xa960 el bit 3: ruido nuevo
-C 0xa962 si: sigue en al_psg
+C 0xa962 si: adelante, a 0xA96F: su mascara en el mezclador
 C 0xa964 el ruido
 C 0xa967 en C
 C 0xa968 el registro 6
@@ -930,10 +930,10 @@ C 0xa972 en C
 C 0xa973 lo comun de los tres canales
 C 0xa976 los abre
 C 0xa977 lo comun de los tres canales
-C 0xa97a vuelve
+C 0xa97a fin de al_psg
 C 0xa97b estado del canal
 C 0xa97e el bit 0: el canal suena?
-C 0xa980 si es, vuelve
+C 0xa980 el canal no suena
 C 0xa981 quita las marcas de cambio
 C 0xa983 estado del canal
 C 0xa986 lo que queda de nota
@@ -943,53 +943,53 @@ C 0xa990 por donde va la partitura
 C 0xa993 la partitura, byte alto
 C 0xa996 6 vueltas
 C 0xa998 las seis ordenes de las partituras
-C 0xa99b lo lee de DE
+C 0xa99b lo que viene en la partitura
 C 0xa99c es esta orden?
-C 0xa99d no: sigue en orden_de_musica
-C 0xa99f avanza en la tabla
-C 0xa9a0 lo lee de HL
-C 0xa9a1 avanza en la tabla
+C 0xa99d no: adelante, a 0xA9B0: 0xFF: fin de la partitura
+C 0xa99f HL al byte siguiente de las seis ordenes de las partituras
+C 0xa9a0 lee las seis ordenes de las partituras
+C 0xa9a1 HL al byte siguiente: byte alto
 C 0xa9a2 byte alto
 C 0xa9a3 en HL
 C 0xa9a4 al acabar, vuelve a leer
-C 0xa9a7 lo aparta
-C 0xa9a8 cambia DE por HL
-C 0xa9a9 avanza en la tabla
-C 0xa9aa de la tabla, byte bajo
-C 0xa9ab avanza en la tabla
-C 0xa9ac de la tabla, byte alto
-C 0xa9ad avanza en la tabla
-C 0xa9ae cambia DE por HL
+C 0xa9a7 guarda BC: se saca mas adelante, en otra parte
+C 0xa9a8 HL pasa a DE: al acabar, vuelve a leer
+C 0xa9a9 HL al byte siguiente, que es el que toca
+C 0xa9aa C, byte bajo de la direccion leida
+C 0xa9ab HL al byte siguiente, que es el que toca
+C 0xa9ac B, byte alto: a la rutina de la orden
+C 0xa9ad HL al byte siguiente, para la proxima
+C 0xa9ae HL pasa a DE, y al reves
 C 0xa9af a la rutina de la orden
-C 0xa9b0 avanza en la tabla
-C 0xa9b1 avanza en la tabla
-C 0xa9b2 avanza en la tabla
-C 0xa9b3 y asi hasta acabar
-C 0xa9b5 0xFF: se acaba la lista
+C 0xa9b0 HL al byte siguiente, para la proxima
+C 0xa9b1 HL al byte siguiente, para la proxima
+C 0xa9b2 HL al byte siguiente, para la proxima
+C 0xa9b3 repite desde 0xA99B, 6 vueltas: lo que viene en la partitura
+C 0xa9b5 0xFF: fin de la partitura
 C 0xa9b7 no: una nota
 C 0xa9b9 estado del canal
-C 0xa9bd vuelve
-C 0xa9be cambia DE por HL
+C 0xa9bd fin de orden_de_musica
+C 0xa9be HL pasa a DE, y al reves
 C 0xa9bf las envolventes, desde el principio
 C 0xa9c1 espera de la de tono
 C 0xa9c4 tramo de la de tono
 C 0xa9c7 espera de la de volumen
 C 0xa9ca tramo de la de volumen
-C 0xa9cd cero
+C 0xa9cd B a cero
 C 0xa9ce por donde va la de volumen
 C 0xa9d1 por donde va la de tono
 C 0xa9d4 tono y octava
-C 0xa9d5 avanza en la tabla
-C 0xa9d6 lo lee de HL
-C 0xa9d7 avanza en la tabla
+C 0xa9d5 HL al byte siguiente: lo que dura la nota
+C 0xa9d6 lo que dura la nota
+C 0xa9d7 HL al byte siguiente, para la proxima
 C 0xa9d8 lo que queda de nota
 C 0xa9db el bit 7: con ruido
 C 0xa9dd si: el periodo de la nota
-C 0xa9df lo lee de HL
+C 0xa9df el tono del ruido
 C 0xa9e0 guarda el ruido
 C 0xa9e3 pone el bit 1: estado del canal
 C 0xa9e7 pone el bit 3: estado del canal
-C 0xa9eb avanza en la tabla
+C 0xa9eb HL al byte siguiente, para la proxima
 C 0xa9ec volumen
 C 0xa9f0 por donde va la partitura
 C 0xa9f3 la partitura, byte alto
@@ -997,44 +997,44 @@ C 0xa9f6 pone el bit 7: estado del canal
 C 0xa9fa el tono y la octava
 C 0xa9fb el tono
 C 0xa9fd 15: silencio
-C 0xa9ff si es, vuelve
+C 0xa9ff un silencio: no hay tono que poner
 C 0xaa00 quita el bit 7: estado del canal
-C 0xaa04 x 2
+C 0xaa04 x 2: el tono
 C 0xaa05 el periodo de las doce notas
-C 0xaa08 HL + A
-C 0xaa0b de la tabla, byte bajo
-C 0xaa0c avanza en la tabla
-C 0xaa0d de la tabla, byte alto
+C 0xaa08 HL + A, sin tocar otros registros: el periodo de las doce notas
+C 0xaa0b E, byte bajo de el periodo de las doce notas
+C 0xaa0c HL al byte siguiente de el periodo de las doce notas
+C 0xaa0d D, byte alto de el periodo de las doce notas
 C 0xaa0e la octava
-C 0xaa0f entre 16
-C 0xaa10 entre 16
-C 0xaa11 entre 16
-C 0xaa12 entre 16
+C 0xaa0f entre 16: la octava
+C 0xaa10 entre 16: la octava
+C 0xaa11 entre 16: la octava
+C 0xaa12 entre 16: la octava
 C 0xaa13 solo eso
-C 0xaa15 cambia DE por HL
+C 0xaa15 HL pasa a DE: el periodo de las doce notas
 C 0xaa16 divide el periodo entre dos por cada octava
 C 0xaa19 periodo
 C 0xaa1c periodo, byte alto
 C 0xaa1f mira el bit 7: estado del canal
-C 0xaa23 si no es, vuelve
+C 0xaa23 es un silencio: sin envolventes
 C 0xaa24 mira el bit 2: estado del canal
-C 0xaa28 si no es, vuelve
+C 0xaa28 el canal esta callado: sin envolventes
 C 0xaa29 la velocidad de la musica
-C 0xaa2c lo aparta
-C 0xaa2d lo aparta
+C 0xaa2c guarda A y banderas mientras llama a envolvente_volumen
+C 0xaa2d guarda A y banderas mientras llama a envolvente_volumen
 C 0xaa2e un paso de la envolvente de volumen
-C 0xaa31 lo recupera
+C 0xaa31 A y banderas otra vez: tantas veces como el ritmo
 C 0xaa32 tantas veces como el ritmo
-C 0xaa33 no: sigue en envolventes
-C 0xaa35 lo recupera
-C 0xaa36 lo aparta
+C 0xaa33 no: atras, a 0xAA2D: un paso de la envolvente de volumen
+C 0xaa35 A y banderas otra vez: un paso de la envolvente de tono
+C 0xaa36 guarda A y banderas mientras llama a envolvente_tono
 C 0xaa37 un paso de la envolvente de tono
-C 0xaa3a lo recupera
+C 0xaa3a A y banderas otra vez: y otras tantas
 C 0xaa3b y otras tantas
-C 0xaa3c no: sigue en envolventes
-C 0xaa3e vuelve
+C 0xaa3c no: atras, a 0xAA36: un paso de la envolvente de tono
+C 0xaa3e fin de envolventes
 C 0xaa3f espera de la de tono
-C 0xaa42 si no es, vuelve
+C 0xaa42 aun no toca mover el tono
 C 0xaa43 tramo de la de tono
 C 0xaa46 el tramo siguiente de la de tono
 C 0xaa49 ritmo de la de tono
@@ -1042,7 +1042,7 @@ C 0xaa4c espera de la de tono
 C 0xaa4f cuanto cambia el periodo
 C 0xaa52 con signo
 C 0xaa54 negativo?
-C 0xaa56 si: sigue en envolvente_tono
+C 0xaa56 si: adelante, a 0xAA59: periodo
 C 0xaa58 negativo
 C 0xaa59 periodo
 C 0xaa5c periodo, byte alto
@@ -1051,143 +1051,143 @@ C 0xaa60 el periodo, mas eso
 C 0xaa61 periodo
 C 0xaa64 periodo, byte alto
 C 0xaa67 pone el bit 6: estado del canal
-C 0xaa6b vuelve
+C 0xaa6b fin de envolvente_tono
 C 0xaa6c por donde va la de tono
 C 0xaa6f envolvente de tono
 C 0xaa72 envolvente de tono, byte alto
-C 0xaa75 HL + A
-C 0xaa78 lo lee de HL
+C 0xaa75 HL + A, sin tocar otros registros
+C 0xaa78 cuantas veces, o una marca
 C 0xaa79 0x7F: se queda asi
-C 0xaa7b no: sigue en tramo_de_tono
+C 0xaa7b no: adelante, a 0xAA8D: 0x80: vuelve a empezar
 C 0xaa7d 255 vueltas
 C 0xaa7f espera de la de tono
 C 0xaa82 ritmo de la de tono
 C 0xaa85 tramo de la de tono
 C 0xaa88 cuanto cambia el periodo
-C 0xaa8c vuelve
+C 0xaa8c fin de tramo_de_tono
 C 0xaa8d 0x80: vuelve a empezar
-C 0xaa8f no: sigue en tramo_de_tono
-C 0xaa91 cero
+C 0xaa8f no: adelante, a 0xAA97: tramo de la de tono
+C 0xaa91 A a cero, para por donde va la de tono
 C 0xaa92 por donde va la de tono
 C 0xaa95 el tramo siguiente de la de tono
 C 0xaa97 tramo de la de tono
-C 0xaa9a avanza en la tabla
-C 0xaa9b lo lee de HL
+C 0xaa9a HL al byte siguiente: cuanto sube o baja el periodo
+C 0xaa9b cuanto sube o baja el periodo
 C 0xaa9c cuanto cambia el periodo
-C 0xaa9f avanza en la tabla
-C 0xaaa0 lo lee de HL
+C 0xaa9f HL al byte siguiente: cada cuantas interrupciones
+C 0xaaa0 cada cuantas interrupciones
 C 0xaaa1 ritmo de la de tono
 C 0xaaa4 espera de la de tono
 C 0xaaa7 por donde va la de tono
 C 0xaaaa tres bytes por tramo
 C 0xaaac por donde va la de tono
-C 0xaaaf vuelve
+C 0xaaaf fin de tramo_de_tono
 C 0xaab0 espera de la de volumen
-C 0xaab3 si no es, vuelve
+C 0xaab3 aun no toca mover el volumen
 C 0xaab4 tramo de la de volumen
 C 0xaab7 el tramo siguiente de la de volumen
 C 0xaaba pone el bit 5: estado del canal
 C 0xaabe ritmo de la de volumen
 C 0xaac1 espera de la de volumen
 C 0xaac4 mira el bit 4: estado del canal
-C 0xaac8 si no es, vuelve
+C 0xaac8 el volumen lo lleva la envolvente del PSG
 C 0xaac9 volumen
 C 0xaacc cuanto cambia el volumen
 C 0xaacf entre 0 y 15
 C 0xaad1 volumen
 C 0xaad4 en C
-C 0xaad5 vuelve
+C 0xaad5 fin de envolvente_volumen
 C 0xaad6 por donde va la de volumen
 C 0xaad9 envolvente de volumen
 C 0xaadc envolvente de volumen, byte alto
-C 0xaadf HL + A
-C 0xaae2 lo lee de HL
+C 0xaadf HL + A, sin tocar otros registros
+C 0xaae2 cuantas veces, o una marca
 C 0xaae3 0x7F: se queda asi
-C 0xaae5 no: sigue en tramo_de_volumen
+C 0xaae5 no: adelante, a 0xAAF7: 0x80: vuelve a empezar
 C 0xaae7 255 vueltas
 C 0xaae9 espera de la de volumen
 C 0xaaec ritmo de la de volumen
 C 0xaaef tramo de la de volumen
 C 0xaaf2 cuanto cambia el volumen
-C 0xaaf6 vuelve
+C 0xaaf6 fin de tramo_de_volumen
 C 0xaaf7 0x80: vuelve a empezar
-C 0xaaf9 no: sigue en tramo_de_volumen
-C 0xaafb cero
+C 0xaaf9 no: adelante, a 0xAB01: el bit 7: usa la envolvente del PSG
+C 0xaafb A a cero, para por donde va la de volumen
 C 0xaafc por donde va la de volumen
 C 0xaaff el tramo siguiente de la de volumen
 C 0xab01 el bit 7: usa la envolvente del PSG
-C 0xab03 si: sigue en tramo_de_volumen
+C 0xab03 si: adelante, a 0xAB28: tramo de la de volumen
 C 0xab05 la forma
 C 0xab07 guarda forma de la envolvente
-C 0xab0a avanza en la tabla
-C 0xab0b lo lee de HL
+C 0xab0a HL al byte siguiente: el periodo de la envolvente, byte bajo
+C 0xab0b el periodo de la envolvente, byte bajo
 C 0xab0c guarda envolvente, byte bajo
-C 0xab0f avanza en la tabla
-C 0xab10 lo lee de HL
+C 0xab0f HL al byte siguiente: el periodo de la envolvente, byte alto
+C 0xab10 el periodo de la envolvente, byte alto
 C 0xab11 guarda envolvente, byte alto
-C 0xab14 avanza en la tabla
-C 0xab15 lo lee de HL
+C 0xab14 HL al byte siguiente: cuanto dura
+C 0xab15 cuanto dura
 C 0xab16 espera de la de volumen
 C 0xab19 tramo de la de volumen
 C 0xab1d pone el bit 4: estado del canal
 C 0xab21 por donde va la de volumen
 C 0xab24 cuatro bytes de estos
-C 0xab26 sigue en tramo_de_volumen
+C 0xab26 adelante, a 0xAB3D: por donde va la de volumen
 C 0xab28 tramo de la de volumen
-C 0xab2b avanza en la tabla
-C 0xab2c lo lee de HL
+C 0xab2b HL al byte siguiente: cuanto sube o baja el volumen
+C 0xab2c cuanto sube o baja el volumen
 C 0xab2d cuanto cambia el volumen
-C 0xab30 avanza en la tabla
-C 0xab31 lo lee de HL
+C 0xab30 HL al byte siguiente: cada cuantas interrupciones
+C 0xab31 cada cuantas interrupciones
 C 0xab32 ritmo de la de volumen
 C 0xab35 espera de la de volumen
 C 0xab38 por donde va la de volumen
 C 0xab3b tres bytes por tramo
 C 0xab3d por donde va la de volumen
-C 0xab40 vuelve
+C 0xab40 fin de tramo_de_volumen
 C 0xab53 la partitura, byte alto
 C 0xab54 byte bajo
-C 0xab55 vuelve
+C 0xab55 fin de m_salta
 C 0xab56 donde empieza la del canal B
 C 0xab5a suena, y empieza ahora
 C 0xab5c su estado
 C 0xab5f una vuelta: a leer
 C 0xab61 lo que queda de nota
-C 0xab64 vuelve
+C 0xab64 fin de m_canal_b
 C 0xab65 donde empieza la del canal C
 C 0xab69 suena, y empieza ahora
 C 0xab6b guarda estado del canal C
 C 0xab6e una vuelta: a leer
 C 0xab70 guarda lo que queda de nota en el canal C
-C 0xab73 vuelve
+C 0xab73 fin de m_canal_c
 C 0xab74 envolvente de tono
 C 0xab77 envolvente de tono, byte alto
-C 0xab7a vuelve
+C 0xab7a fin de m_env_tono
 C 0xab7b envolvente de volumen
 C 0xab7e envolvente de volumen, byte alto
-C 0xab81 vuelve
-C 0xab82 vuelve
-C 0xab83 HL + A
-C 0xab84 HL + A
-C 0xab85 HL + A
-C 0xab86 HL + A
-C 0xab87 HL + A
-C 0xab88 vuelve
+C 0xab81 fin de m_env_volumen
+C 0xab82 esta orden no hace nada
+C 0xab83 HL + A, sin tocar otros registros
+C 0xab84 L, ya sumado
+C 0xab85 el acarreo pasa a H
+C 0xab86 sin contar L dos veces
+C 0xab87 H, ya sumado: HL listo
+C 0xab88 esta orden no hace nada
 C 0xab89 el valor
-C 0xab8a lo aparta
+C 0xab8a guarda BC, que saldra en A y banderas
 C 0xab8b elige el registro del PSG
-C 0xab8d lo recupera
+C 0xab8d A y banderas, con lo que habia en BC
 C 0xab8e su valor
-C 0xab90 vuelve
-C 0xab91 es cero?
-C 0xab92 si es, vuelve
+C 0xab90 fin de psg
+C 0xab91 mira si A es cero
+C 0xab92 octava 0: tal como viene de la tabla
 C 0xab93 la octava 1 es la de la tabla
-C 0xab94 si es, vuelve
-C 0xab95 entre 2
+C 0xab94 octava 1: tal como viene de la tabla
+C 0xab95 el periodo entre 2: una octava mas aguda
 C 0xab97 y la parte baja
 C 0xab99 una octava menos
-C 0xab9a no: sigue en baja_octavas
-C 0xab9c vuelve
+C 0xab9a no: atras, a 0xAB95: el periodo entre 2: una octava mas aguda
+C 0xab9c fin de baja_octavas
 C 0xab9d 0x84: callado
 C 0xab9f el canal A
 C 0xaba2 el B
@@ -1195,90 +1195,90 @@ C 0xaba5 el C
 C 0xaba8 los tres canales, cerrados
 C 0xabaa el mezclador
 C 0xabac escribe C en el registro A del PSG
-C 0xabaf sin interrupciones
-C 0xabb0 lo aparta
-C 0xabb1 lo aparta
-C 0xabb2 lo aparta
-C 0xabb3 lo aparta
-C 0xabb4 lo aparta
-C 0xabb6 lo aparta
-C 0xabb8 los otros A y banderas
-C 0xabb9 lo aparta
-C 0xabba los otros registros
-C 0xabbb lo aparta
-C 0xabbc lo aparta
-C 0xabbd lo aparta
+C 0xabaf sin interrupciones: va a usar la pila o el VDP
+C 0xabb0 guarda A y banderas mientras llama a llama_a_ranura
+C 0xabb1 guarda BC mientras llama a llama_a_ranura
+C 0xabb2 guarda HL mientras llama a llama_a_ranura
+C 0xabb3 guarda DE mientras llama a llama_a_ranura
+C 0xabb4 guarda IX mientras llama a llama_a_ranura
+C 0xabb6 guarda IY mientras llama a llama_a_ranura
+C 0xabb8 guarda A en el otro juego
+C 0xabb9 guarda A y banderas mientras llama a llama_a_ranura
+C 0xabba cambia al otro juego de registros: la interrupcion
+C 0xabbb guarda BC mientras llama a llama_a_ranura
+C 0xabbc guarda HL mientras llama a llama_a_ranura
+C 0xabbd guarda DE mientras llama a llama_a_ranura
 C 0xabbe la interrupcion
 C 0xabc2 BIOS: la ranura de la ROM
 C 0xabc6 llama a una rutina de otra ranura
-C 0xabc9 lo recupera
-C 0xabca lo recupera
-C 0xabcb lo recupera
-C 0xabcc los otros registros
-C 0xabcd lo recupera
-C 0xabce los otros A y banderas
-C 0xabcf lo recupera
-C 0xabd1 lo recupera
-C 0xabd3 lo recupera
-C 0xabd4 lo recupera
-C 0xabd5 lo recupera
-C 0xabd6 lo recupera
-C 0xabd7 vuelve
-C 0xabd8 los otros registros
-C 0xabd9 los otros A y banderas
-C 0xabda lo aparta
-C 0xabdc lo recupera
-C 0xabdd lo aparta
-C 0xabdf lo recupera
+C 0xabc9 DE otra vez, como en 0xABBD
+C 0xabca HL otra vez, como en 0xABBC
+C 0xabcb BC otra vez, como en 0xABBB
+C 0xabcc vuelve a los de antes
+C 0xabcd A y banderas otra vez, como en 0xABB9
+C 0xabce recupera el A guardado
+C 0xabcf IY otra vez, como en 0xABB6
+C 0xabd1 IX otra vez, como en 0xABB4
+C 0xabd3 DE otra vez, como en 0xABB3
+C 0xabd4 HL otra vez, como en 0xABB2
+C 0xabd5 BC otra vez, como en 0xABB1
+C 0xabd6 A y banderas otra vez, como en 0xABB0
+C 0xabd7 fin de interrupcion
+C 0xabd8 cambia al otro juego de registros
+C 0xabd9 guarda A en el otro juego
+C 0xabda IY pasa a A y banderas
+C 0xabdc y ya esta en A y banderas
+C 0xabdd IX pasa a HL
+C 0xabdf y ya esta en HL
 C 0xabe0 prepara las mascaras de la ranura
 C 0xabe3 salta: la ranura es ampliada
 C 0xabe6 las ranuras de las cuatro paginas
-C 0xabe8 lo aparta
+C 0xabe8 guarda A y banderas: se saca mas adelante, en otra parte
 C 0xabe9 sin esa pagina
 C 0xabea con la suya
-C 0xabeb los otros registros
+C 0xabeb vuelve a los de antes
 C 0xabec BIOS: cambia, llama y vuelve
-C 0xabef sin interrupciones
-C 0xabf0 lo aparta
+C 0xabef sin interrupciones mientras: la ranura
+C 0xabf0 guarda la ranura
 C 0xabf1 la direccion
-C 0xabf2 los bits altos, abajo
-C 0xabf3 los bits altos, abajo
+C 0xabf2 los bits altos, abajo: la direccion
+C 0xabf3 los bits altos, abajo: la direccion
 C 0xabf4 la pagina
 C 0xabf6 en E
 C 0xabf7 la mascara de la pagina
-C 0xabf9 los bits altos, abajo
-C 0xabfa los bits altos, abajo
+C 0xabf9 la mascara, a la pagina siguiente
+C 0xabfa la mascara, a la pagina siguiente
 C 0xabfb una pagina menos
-C 0xabfc salta: sigue en mascaras_de_ranura
+C 0xabfc hasta la pagina que toca
 C 0xabff la mascara
 C 0xac00 lo contrario
 C 0xac01 en C
-C 0xac02 lo recupera
-C 0xac03 lo aparta
+C 0xac02 A y banderas otra vez: la ranura
+C 0xac03 guarda A y banderas: el bucle lo gasta
 C 0xac04 la ranura
 C 0xac06 una mas
 C 0xac07 en B
 C 0xac08 para sumar de 0x55 en 0x55
 C 0xac0a la ranura, repetida en las cuatro paginas
-C 0xac0c y asi hasta acabar
+C 0xac0c repite desde 0xAC0A, B vueltas: la ranura
 C 0xac0e se guarda
 C 0xac0f solo en la suya
 C 0xac10 en B
-C 0xac11 lo recupera
-C 0xac12 es cero?
-C 0xac13 vuelve
-C 0xac14 lo aparta
+C 0xac11 A y banderas otra vez, como en 0xAC03
+C 0xac12 sale sin acarreo, y con Z si A es cero
+C 0xac13 sale con Z si A es cero, y sin acarreo de mascaras_de_ranura
+C 0xac14 guarda la ranura
 C 0xac15 es la ranura 0?
-C 0xac17 no: sigue en ranura_ampliada
+C 0xac17 no: adelante, a 0xAC1F: pone la subranura
 C 0xac19 la direccion
 C 0xac1a es la pagina 0?
 C 0xac1c si: llamada a la pagina 0 de una ranura ampliada
-C 0xac1f lo recupera
+C 0xac1f A y banderas otra vez: pone la subranura
 C 0xac20 pone la subranura
-C 0xac23 lo aparta
-C 0xac24 lo recupera
-C 0xac26 lo aparta
-C 0xac27 lo aparta
+C 0xac23 A y banderas pasa a IY
+C 0xac24 y ya esta en IY
+C 0xac26 guarda HL, que saldra en DE
+C 0xac27 guarda BC mientras llama a llama_a_ranura
 C 0xac28 la ranura
 C 0xac29 en BC
 C 0xac2b lo que habia
@@ -1286,40 +1286,40 @@ C 0xac2c sin esta pagina
 C 0xac2d con la nueva
 C 0xac2e BIOS: lo que hay en cada subranura
 C 0xac31 la de esta
-C 0xac32 lo escribe en HL
-C 0xac33 lo aparta
-C 0xac34 los otros A y banderas
-C 0xac35 los otros registros
+C 0xac32 lo guarda en BIOS: lo que hay en cada subranura
+C 0xac33 guarda HL mientras llama a llama_a_ranura
+C 0xac34 guarda A en el otro juego: llama a una rutina de otra ranura
+C 0xac35 cambia al otro juego de registros: llama a una rutina de otra ranura
 C 0xac36 llama a una rutina de otra ranura
-C 0xac39 los otros registros
-C 0xac3a los otros A y banderas
-C 0xac3b lo recupera
-C 0xac3c lo recupera
-C 0xac3d lo recupera
+C 0xac39 vuelve a los de antes
+C 0xac3a recupera el A guardado
+C 0xac3b HL otra vez: estaban puestas las interrupciones
+C 0xac3c BC otra vez: estaban puestas las interrupciones
+C 0xac3d DE, con lo que habia en HL
 C 0xac3e estaban puestas las interrupciones?
-C 0xac40 lo aparta
+C 0xac40 guarda si habia interrupciones
 C 0xac41 lo que habia de ranuras
 C 0xac42 sin la pagina 3
 C 0xac44 con la de la ampliada
-C 0xac45 sin interrupciones
+C 0xac45 sin interrupciones mientras: las ranuras de las cuatro paginas
 C 0xac46 las ranuras de las cuatro paginas
 C 0xac48 la subranura de antes
 C 0xac49 la deja como estaba
 C 0xac4c las ranuras de antes
 C 0xac4d las ranuras de las cuatro paginas
 C 0xac4f y lo apunta
-C 0xac50 lo recupera
-C 0xac51 salta: sigue en ranura_ampliada
-C 0xac54 con interrupciones
-C 0xac55 los otros A y banderas
-C 0xac56 los otros registros
-C 0xac57 vuelve
-C 0xac58 lo aparta
+C 0xac50 A y banderas otra vez: no las habia: vuelve sin ellas
+C 0xac51 no las habia: vuelve sin ellas
+C 0xac54 vuelven las interrupciones, y con ellas la musica
+C 0xac55 guarda A en el otro juego
+C 0xac56 cambia al otro juego de registros
+C 0xac57 fin de ranura_ampliada
+C 0xac58 guarda la ranura
 C 0xac59 la ranura
 C 0xac5a solo la de la pagina 3
 C 0xac5c en C
-C 0xac5d lo recupera
-C 0xac5e lo aparta
+C 0xac5d A y banderas otra vez: la ranura
+C 0xac5e guarda la ranura
 C 0xac5f la ranura entera
 C 0xac60 las ranuras de las cuatro paginas
 C 0xac62 en B
@@ -1327,18 +1327,18 @@ C 0xac63 sin la pagina 3
 C 0xac65 con esta
 C 0xac66 las ranuras de las cuatro paginas
 C 0xac68 la ranura entera
-C 0xac69 los bits bajos, arriba
-C 0xac6a los bits bajos, arriba
+C 0xac69 los bits bajos, arriba: la ranura entera
+C 0xac6a los bits bajos, arriba: la ranura entera
 C 0xac6b la subranura
 C 0xac6d en D
 C 0xac6e para sumar de 0x55 en 0x55
 C 0xac70 repetida en las cuatro paginas
 C 0xac72 una menos
-C 0xac73 salta: sigue en pon_subranura
+C 0xac73 hasta la subranura que toca
 C 0xac76 solo en la suya
 C 0xac77 en D
 C 0xac78 la mascara
-C 0xac79 al reves
+C 0xac79 la mascara, al reves: las paginas que no se tocan
 C 0xac7a en H
 C 0xac7b las subranuras que hay
 C 0xac7e se leen del reves
@@ -1348,14 +1348,14 @@ C 0xac81 con la nueva
 C 0xac82 puesta
 C 0xac85 las ranuras de antes
 C 0xac86 las ranuras de las cuatro paginas
-C 0xac88 lo recupera
+C 0xac88 A y banderas otra vez: la ranura
 C 0xac89 la ranura
-C 0xac8b vuelve
-C 0xac8c lo recupera
+C 0xac8b fin de pon_subranura
+C 0xac8c saca A y banderas, que se guardo antes de llegar aqui
 C 0xac8d la mascara de la pagina 0
 C 0xac8f la subranura
-C 0xac91 los bits bajos, arriba
-C 0xac92 los bits bajos, arriba
+C 0xac91 los bits bajos, arriba: la subranura
+C 0xac92 los bits bajos, arriba: la subranura
 C 0xac93 en H
 C 0xac94 las ranuras de las cuatro paginas
 C 0xac96 en B
@@ -1373,14 +1373,14 @@ C 0xaca7 sin la pagina 0
 C 0xaca8 las ranuras de las cuatro paginas
 C 0xacaa lo de antes
 C 0xacab BIOS: por si salta desde ahi
-C 0xacae lo aparta
-C 0xacaf los otros registros
-C 0xacb0 los otros A y banderas
+C 0xacae guarda BC mientras llama a la BIOS
+C 0xacaf cambia al otro juego de registros: BIOS: cambia, llama y vuelve
+C 0xacb0 guarda A en el otro juego: BIOS: cambia, llama y vuelve
 C 0xacb1 BIOS: cambia, llama y vuelve
-C 0xacb4 sin interrupciones
-C 0xacb5 los otros A y banderas
-C 0xacb6 los otros registros
-C 0xacb7 lo recupera
+C 0xacb4 sin interrupciones mientras: lo de antes
+C 0xacb5 recupera el A guardado: lo de antes
+C 0xacb6 vuelve a los de antes: lo de antes
+C 0xacb7 BC otra vez: lo de antes
 C 0xacb8 lo de antes
 C 0xacb9 sin la pagina 3
 C 0xacbb las ranuras de las cuatro paginas
@@ -1390,9 +1390,9 @@ C 0xacc1 las ranuras de antes
 C 0xacc2 las ranuras de las cuatro paginas
 C 0xacc4 la subranura de antes
 C 0xacc5 y apuntada
-C 0xacc8 los otros A y banderas
-C 0xacc9 los otros registros
-C 0xacca vuelve
+C 0xacc8 guarda A en el otro juego
+C 0xacc9 cambia al otro juego de registros
+C 0xacca fin de a_la_pagina_0
 L 0xa327 borde_horizontal_1
 L 0xa32a borde_horizontal_2
 L 0xa33c borde_vertical_1

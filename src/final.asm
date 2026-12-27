@@ -623,7 +623,7 @@ texto_final:		; La musica del final y su texto
 	ld hl,08400h		;a20e   ; la musica del final
 	ld de,08000h		;a211   ; donde se toca
 	ld bc,00400h		;a214   ; 1024 bytes
-	ldir		;a217   ; lo copia
+	ldir		;a217   ; copia la musica del final en: la musica
 	ld ix,09000h		;a219   ; el texto del final
 	ld a,001h		;a21d   ; el momento
 	jr $+92		;a21f   ; dibuja el pergamino en blanco y lo escribe
@@ -643,17 +643,17 @@ DATA_huecos_1:
 
 
 musica_a_medias:		; La interrupcion: toca la musica una vez si y otra no
-	di			;a256   ; sin interrupciones
-	push af			;a257   ; lo aparta
-	ld a,000h		;a258   ; el numero lo pone el programa sobre la marcha
+	di			;a256   ; sin interrupciones mientras: una mas
+	push af			;a257   ; guarda A y banderas mientras llama a toca_musica
+	ld a,000h		;a258   ; el numero se escribe aqui desde 0xA25D: una mas
 	inc a			;a25a   ; una mas
-	and 001h		;a25b   ; el numero lo pone el programa sobre la marcha
+	and 001h		;a25b   ; el numero se escribe aqui desde 0xA27D
 	ld (0a259h),a		;a25d   ; lo escribe dentro de la instruccion de 0xA258
 	call z,toca_musica		;a260   ; los tres canales
-	pop af			;a263   ; lo recupera
-	ret			;a264   ; vuelve
+	pop af			;a263   ; A y banderas otra vez, como en 0xA257
+	ret			;a264   ; fin de musica_a_medias
 pon_interrupcion:		; Engancha la musica y la interrupcion
-	di			;a265   ; sin interrupciones
+	di			;a265   ; sin interrupciones mientras: la instruccion jp
 	ld a,0c3h		;a266   ; la instruccion jp
 	ld hl,musica_a_medias		;a268   ; la rutina: la interrupcion
 	ld (0fd9fh),a		;a26b   ; el gancho de la BIOS
@@ -661,44 +661,44 @@ pon_interrupcion:		; Engancha la musica y la interrupcion
 	ld (00038h),a		;a271   ; y la interrupcion
 	ld hl,0abafh		;a274   ; la rutina: la interrupcion
 	ld (00039h),hl		;a277   ; con la suya
-	ret			;a27a   ; vuelve
+	ret			;a27a   ; fin de pon_interrupcion
 escribe_pergamino:		; Dibuja el pergamino en blanco y lo escribe
-	push ix		;a27b   ; lo aparta
+	push ix		;a27b   ; guarda IX mientras llama a pon_interrupcion y empieza_musica
 	ld (0a25ch),a		;a27d   ; lo escribe dentro de la instruccion de 0xA25B
 	call pon_interrupcion		;a280   ; engancha la musica y la interrupcion
 	call empieza_musica		;a283   ; empieza la partitura de 0x8000
-	di			;a286   ; sin interrupciones
+	di			;a286   ; sin interrupciones mientras: todo del color que tapa
 	call color_en_blanco		;a287   ; todo del color que tapa
 	call dibuja_pergamino		;a28a   ; dibuja la hoja y sus cuatro bordes
 	call color_de_hoja		;a28d   ; todo del color de la hoja
-	pop ix		;a290   ; lo recupera
-	ei			;a292   ; con interrupciones
+	pop ix		;a290   ; IX otra vez: escribe el texto de IX
+	ei			;a292   ; vuelven las interrupciones, y con ellas la musica
 	call escribe_texto		;a293   ; escribe el texto de IX
 	call calla		;a296   ; los tres canales, callados
-	di			;a299   ; sin interrupciones
-	ret			;a29a   ; vuelve
+	di			;a299   ; sin interrupciones: va a usar la pila o el VDP
+	ret			;a29a   ; fin de escribe_pergamino
 dibuja_pergamino:		; Dibuja la hoja y sus cuatro bordes
 	ld hl,04000h		;a29b   ; la copia de la pantalla, en 0x4000
 	ld b,018h		;a29e   ; 24 vueltas
 fila_de_hoja:		; Una fila de la hoja
-	push bc			;a2a0   ; lo aparta
-	push hl			;a2a1   ; lo aparta
+	push bc			;a2a0   ; guarda BC: el bucle lo gasta
+	push hl			;a2a1   ; guarda HL: el bucle lo gasta
 	ld d,h			;a2a2   ; el principio de la fila
 	ld e,l			;a2a3   ; byte bajo
-	inc de			;a2a4   ; avanza el destino
+	inc de			;a2a4   ; DE al byte siguiente, para la proxima
 	ld (hl),0ffh		;a2a5   ; blanco a un lado
 	ld bc,00020h		;a2a7   ; 32 bytes: cuatro letras
-	ldir		;a2aa   ; lo copia
+	ldir		;a2aa   ; copia la copia de la pantalla,
 	ld (hl),000h		;a2ac   ; en negro lo de en medio
 	ld bc,000c0h		;a2ae   ; 192 bytes
-	ldir		;a2b1   ; lo copia
+	ldir		;a2b1   ; copia la copia de la pantalla,
 	ld (hl),0ffh		;a2b3   ; y blanco al otro
 	ld bc,0001fh		;a2b5   ; 31 bytes
-	ldir		;a2b8   ; lo copia
-	pop hl			;a2ba   ; lo recupera
+	ldir		;a2b8   ; copia la copia de la pantalla,
+	pop hl			;a2ba   ; HL otra vez: 256 bytes mas: la fila siguiente
 	inc h			;a2bb   ; 256 bytes mas: la fila siguiente
-	pop bc			;a2bc   ; lo recupera
-	djnz fila_de_hoja		;a2bd   ; y asi hasta acabar
+	pop bc			;a2bc   ; BC otra vez: columna 32, linea 0
+	djnz fila_de_hoja		;a2bd   ; repite desde 0xA2A0, 24 vueltas: el principio de la fila
 	ld hl,00020h		;a2bf   ; columna 32, linea 0
 	call direccion_cpc		;a2c2   ; de columna y linea a direccion de la pantalla del Amstrad CPC
 	ld de,09c00h		;a2c5   ; el dibujo del borde de arriba
@@ -718,251 +718,251 @@ fila_de_hoja:		; Una fila de la hoja
 	ld hl,04000h		;a2ef   ; la copia
 	ld de,00000h		;a2f2   ; a la VRAM
 	ld bc,01800h		;a2f5   ; 6144 bytes
-	push af			;a2f8   ; lo aparta
-	di			;a2f9   ; sin interrupciones
+	push af			;a2f8   ; guarda A mientras prepara el VDP
+	di			;a2f9   ; sin interrupciones mientras: byte bajo
 	ld a,e			;a2fa   ; byte bajo
 	out (099h),a		;a2fb   ; al VDP
 	ld a,d			;a2fd   ; byte alto
 	and 03fh		;a2fe   ; 14 bits
 	or 040h		;a300   ; para escribir
 	out (099h),a		;a302   ; al VDP
-	ex (sp),hl			;a304   ; espera al VDP
-	ex (sp),hl			;a305   ; espera al VDP
+	ex (sp),hl			;a304   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;a305   ; tiempo muerto: el VDP no va mas deprisa
 a_la_vram:		; Copia a la VRAM
-	ld a,(hl)			;a306   ; lo lee de HL
+	ld a,(hl)			;a306   ; lee la copia
 	out (098h),a		;a307   ; a la VRAM
-	inc hl			;a309   ; avanza en la tabla
-	dec bc			;a30a   ; uno menos
-	ld a,b			;a30b   ; a cero?
-	or c			;a30c   ; a cero?
+	inc hl			;a309   ; HL al byte siguiente de la copia
+	dec bc			;a30a   ; BC, una vuelta menos
+	ld a,b			;a30b   ; queda algo en BC?
+	or c			;a30c   ; cero si los dos bytes de BC lo son
 	jr nz,a_la_vram		;a30d   ; no: copia a la VRAM
-	ei			;a30f   ; con interrupciones
-	pop af			;a310   ; lo recupera
-	ret			;a311   ; vuelve
+	ei			;a30f   ; vuelven las interrupciones, y con ellas la musica
+	pop af			;a310   ; A y banderas otra vez, como en 0xA2F8
+	ret			;a311   ; fin de a_la_vram
 vram_byte:		; Escribe A en la VRAM, en DE
-	di			;a312   ; sin interrupciones
-	push af			;a313   ; lo aparta
+	di			;a312   ; sin interrupciones mientras: el dato
+	push af			;a313   ; guarda el dato
 	ld a,e			;a314   ; byte bajo
 	out (099h),a		;a315   ; al VDP
 	ld a,d			;a317   ; byte alto
 	and 03fh		;a318   ; 14 bits
 	or 040h		;a31a   ; para escribir
 	out (099h),a		;a31c   ; al VDP
-	ex (sp),hl			;a31e   ; espera al VDP
-	ex (sp),hl			;a31f   ; espera al VDP
-	pop af			;a320   ; lo recupera
+	ex (sp),hl			;a31e   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;a31f   ; tiempo muerto: el VDP no va mas deprisa
+	pop af			;a320   ; A y banderas otra vez: a la VRAM
 	out (098h),a		;a321   ; a la VRAM
-	ei			;a323   ; con interrupciones
-	ret			;a324   ; vuelve
+	ei			;a323   ; vuelven las interrupciones, y con ellas la musica
+	ret			;a324   ; fin de vram_byte
 borde_horizontal:		; El borde de arriba o el de abajo: 48 letras
 	ld c,030h		;a325   ; 48 letras
 borde_horizontal_1:
 	ld b,008h		;a327   ; 8 vueltas
-	push hl			;a329   ; lo aparta
+	push hl			;a329   ; guarda HL mientras llama a medio_byte y baja_cpc
 borde_horizontal_2:
-	ld a,(de)			;a32a   ; lo lee de DE
+	ld a,(de)			;a32a   ; la linea de esta letra
 	call medio_byte		;a32b   ; pinta medio byte
 	call baja_cpc		;a32e   ; una linea mas abajo en la pantalla del Amstrad CPC
-	inc de			;a331   ; avanza el destino
-	djnz borde_horizontal_2		;a332   ; y asi hasta acabar
-	pop hl			;a334   ; lo recupera
-	inc hl			;a335   ; avanza en la tabla
+	inc de			;a331   ; DE al byte siguiente, para la proxima
+	djnz borde_horizontal_2		;a332   ; repite desde 0xA32A, 8 vueltas: la linea de esta letra
+	pop hl			;a334   ; HL otra vez: la letra siguiente
+	inc hl			;a335   ; HL al byte siguiente, para la proxima
 	dec c			;a336   ; la letra siguiente
-	jr nz,borde_horizontal_1		;a337   ; no: sigue en borde_horizontal
-	ret			;a339   ; vuelve
+	jr nz,borde_horizontal_1		;a337   ; no: atras, a 0xA327: 8 vueltas
+	ret			;a339   ; fin de borde_horizontal
 borde_vertical:		; Un borde de los lados: 192 lineas
 	ld b,0c0h		;a33a   ; 192 vueltas
 borde_vertical_1:
-	ld a,(de)			;a33c   ; lo lee de DE
+	ld a,(de)			;a33c   ; el medio byte de la izquierda
 	call medio_byte		;a33d   ; pinta medio byte
-	inc hl			;a340   ; avanza en la tabla
-	inc de			;a341   ; avanza el destino
-	ld a,(de)			;a342   ; lo lee de DE
+	inc hl			;a340   ; HL al byte siguiente, para la proxima
+	inc de			;a341   ; DE al byte siguiente: el medio byte de la derecha
+	ld a,(de)			;a342   ; el medio byte de la derecha
 	call medio_byte		;a343   ; pinta medio byte
 	dec hl			;a346   ; a la izquierda otra vez
-	inc de			;a347   ; avanza el destino
+	inc de			;a347   ; DE al byte siguiente, para la proxima
 	call baja_cpc		;a348   ; una linea mas abajo en la pantalla del Amstrad CPC
-	djnz borde_vertical_1		;a34b   ; y asi hasta acabar
-	ret			;a34d   ; vuelve
+	djnz borde_vertical_1		;a34b   ; repite desde 0xA33C, 192 vueltas: el medio byte de la izquierda
+	ret			;a34d   ; fin de borde_vertical
 repone_esquina:		; Repone el borde por donde ya ha pasado la hoja
-	push hl			;a34e   ; lo aparta
-	push bc			;a34f   ; lo aparta
+	push hl			;a34e   ; guarda HL mientras llama a direccion_cpc y medio_byte
+	push bc			;a34f   ; guarda BC mientras llama a direccion_cpc y medio_byte
 	ld d,000h		;a350   ; 16 bits
 	ld a,l			;a352   ; la columna
 	add a,004h		;a353   ; cuatro mas
 	ld l,a			;a355   ; la nueva
 	ld a,030h		;a356   ; 48
 	sub c			;a358   ; menos lo que lleva
-	add a,a			;a359   ; x 4
-	add a,a			;a35a   ; x 4
+	add a,a			;a359   ; x 4: menos lo que lleva
+	add a,a			;a35a   ; x 4: menos lo que lleva
 	ld e,a			;a35b   ; cuatro bytes por letra
-	ex de,hl			;a35c   ; cambia DE por HL
-	add hl,hl			;a35d   ; x 2
+	ex de,hl			;a35c   ; HL pasa a DE: cuatro bytes por letra
+	add hl,hl			;a35d   ; x 2: cuatro bytes por letra
 	ld bc,09c00h		;a35e   ; el borde de arriba
 	add hl,bc			;a361   ; mas lo suyo
-	ex de,hl			;a362   ; cambia DE por HL
+	ex de,hl			;a362   ; HL pasa a DE: mas lo suyo
 	call direccion_cpc		;a363   ; de columna y linea a direccion de la pantalla del Amstrad CPC
-	push hl			;a366   ; lo aparta
+	push hl			;a366   ; guarda HL mientras llama a medio_byte y baja_cpc
 	ld b,008h		;a367   ; 8 vueltas
 repone_esquina_1:
-	ld a,(de)			;a369   ; lo lee de DE
+	ld a,(de)			;a369   ; el borde de arriba, por donde ha pasado la hoja
 	call medio_byte		;a36a   ; pinta medio byte
 	call baja_cpc		;a36d   ; una linea mas abajo en la pantalla del Amstrad CPC
-	inc de			;a370   ; avanza el destino
-	djnz repone_esquina_1		;a371   ; y asi hasta acabar
-	pop hl			;a373   ; lo recupera
-	inc hl			;a374   ; avanza en la tabla
+	inc de			;a370   ; DE al byte siguiente, para la proxima
+	djnz repone_esquina_1		;a371   ; repite desde 0xA369, 8 vueltas: el borde de arriba
+	pop hl			;a373   ; HL otra vez: 8 vueltas
+	inc hl			;a374   ; HL al byte siguiente, para la proxima
 	ld b,008h		;a375   ; 8 vueltas
 repone_esquina_2:
-	ld a,(de)			;a377   ; lo lee de DE
+	ld a,(de)			;a377   ; el borde de arriba, por donde ha pasado la hoja
 	call medio_byte		;a378   ; pinta medio byte
 	call baja_cpc		;a37b   ; una linea mas abajo en la pantalla del Amstrad CPC
-	inc de			;a37e   ; avanza el destino
-	djnz repone_esquina_2		;a37f   ; y asi hasta acabar
-	pop bc			;a381   ; lo recupera
-	push bc			;a382   ; lo aparta
+	inc de			;a37e   ; DE al byte siguiente, para la proxima
+	djnz repone_esquina_2		;a37f   ; repite desde 0xA377, 8 vueltas: el borde de arriba
+	pop bc			;a381   ; BC otra vez: lo que lleva
+	push bc			;a382   ; guarda BC mientras llama a direccion_cpc y medio_byte
 	ld a,c			;a383   ; lo que lleva
 	dec a			;a384   ; tres menos
 	dec a			;a385   ; cada vez
 	dec a			;a386   ; cada vez
-	add a,a			;a387   ; x 4
-	add a,a			;a388   ; x 4
+	add a,a			;a387   ; x 4: cada vez
+	add a,a			;a388   ; x 4: cada vez
 	ld h,a			;a389   ; la linea
 	ld l,0dah		;a38a   ; la columna del borde derecho
 	ld e,a			;a38c   ; donde va
 	ld d,000h		;a38d   ; 16 bits
-	ex de,hl			;a38f   ; cambia DE por HL
-	add hl,hl			;a390   ; x 2
+	ex de,hl			;a38f   ; HL pasa a DE: 16 bits
+	add hl,hl			;a390   ; x 2: 16 bits
 	ld bc,09d80h		;a391   ; el dibujo del borde derecho
 	add hl,bc			;a394   ; mas lo suyo
-	ex de,hl			;a395   ; cambia DE por HL
+	ex de,hl			;a395   ; HL pasa a DE: mas lo suyo
 	call direccion_cpc		;a396   ; de columna y linea a direccion de la pantalla del Amstrad CPC
 	ld b,008h		;a399   ; 8 vueltas
 repone_esquina_3:
-	ld a,(de)			;a39b   ; lo lee de DE
+	ld a,(de)			;a39b   ; el borde derecho, medio izquierdo
 	call medio_byte		;a39c   ; pinta medio byte
-	inc hl			;a39f   ; avanza en la tabla
-	inc de			;a3a0   ; avanza el destino
-	ld a,(de)			;a3a1   ; lo lee de DE
+	inc hl			;a39f   ; HL al byte siguiente, para la proxima
+	inc de			;a3a0   ; DE al byte siguiente: el borde derecho, medio derecho
+	ld a,(de)			;a3a1   ; el borde derecho, medio derecho
 	call medio_byte		;a3a2   ; pinta medio byte
 	dec hl			;a3a5   ; a la izquierda otra vez
-	inc de			;a3a6   ; avanza el destino
+	inc de			;a3a6   ; DE al byte siguiente, para la proxima
 	call baja_cpc		;a3a7   ; una linea mas abajo en la pantalla del Amstrad CPC
-	djnz repone_esquina_3		;a3aa   ; y asi hasta acabar
-	pop bc			;a3ac   ; lo recupera
-	pop hl			;a3ad   ; lo recupera
-	ret			;a3ae   ; vuelve
+	djnz repone_esquina_3		;a3aa   ; repite desde 0xA39B, 8 vueltas: el borde derecho, medio izquierdo
+	pop bc			;a3ac   ; BC otra vez, como en 0xA382
+	pop hl			;a3ad   ; HL otra vez, como en 0xA34E
+	ret			;a3ae   ; fin de repone_esquina
 pasa_pagina:		; La hoja se da la vuelta, de una esquina a la otra
 	ld b,02dh		;a3af   ; 45 vueltas
 	ld c,003h		;a3b1   ; el lado, al principio
 	ld hl,000d3h		;a3b3   ; donde empieza
 pasa_primera:		; Mientras crece el doblez
-	push bc			;a3b6   ; lo aparta
-	push hl			;a3b7   ; lo aparta
+	push bc			;a3b6   ; guarda BC mientras llama a doblez y espera
+	push hl			;a3b7   ; guarda HL mientras llama a doblez y espera
 	ld b,c			;a3b8   ; el lado
 	call doblez		;a3b9   ; dibuja la hoja doblandose
 	ld bc,000c8h		;a3bc   ; la pausa
 	call espera		;a3bf   ; cuenta BC hasta cero
-	pop hl			;a3c2   ; lo recupera
-	pop bc			;a3c3   ; lo recupera
+	pop hl			;a3c2   ; HL otra vez: repone el borde por donde ya ha pasado
+	pop bc			;a3c3   ; BC otra vez: repone el borde por donde ya ha pasado
 	call repone_esquina		;a3c4   ; repone el borde por donde ya ha pasado la hoja
 	dec l			;a3c7   ; cuatro puntos
 	dec l			;a3c8   ; a la izquierda
 	dec l			;a3c9   ; cada vez
 	dec l			;a3ca   ; cada vez
 	inc c			;a3cb   ; uno mas
-	djnz pasa_primera		;a3cc   ; y asi hasta acabar
+	djnz pasa_primera		;a3cc   ; repite desde 0xA3B6, 45 vueltas: el lado
 	call repone_esquina		;a3ce   ; repone el borde por donde ya ha pasado la hoja
 	ld b,02eh		;a3d1   ; 46 vueltas
 	ld c,02fh		;a3d3   ; 47: el lado mas largo
 	ld hl,00420h		;a3d5   ; donde empieza la otra mitad
 pasa_segunda:		; Mientras se acaba
-	push bc			;a3d8   ; lo aparta
+	push bc			;a3d8   ; guarda BC mientras llama a doblez y espera
 	ld b,c			;a3d9   ; el lado
-	push hl			;a3da   ; lo aparta
+	push hl			;a3da   ; guarda HL mientras llama a doblez y espera
 	call doblez		;a3db   ; dibuja la hoja doblandose
 	ld bc,000c8h		;a3de   ; la pausa
 	call espera		;a3e1   ; cuenta BC hasta cero
-	pop hl			;a3e4   ; lo recupera
-	push hl			;a3e5   ; lo aparta
+	pop hl			;a3e4   ; HL otra vez: la linea
+	push hl			;a3e5   ; guarda HL mientras llama a direccion_cpc y medio_byte
 	ld a,h			;a3e6   ; la linea
 	sub 004h		;a3e7   ; cuatro menos
 	ld h,a			;a3e9   ; la nueva
-	push af			;a3ea   ; lo aparta
+	push af			;a3ea   ; guarda A y banderas mientras llama a direccion_cpc
 	call direccion_cpc		;a3eb   ; de columna y linea a direccion de la pantalla del Amstrad CPC
-	pop af			;a3ee   ; lo recupera
+	pop af			;a3ee   ; A y banderas otra vez: lo que lleva
 	ld e,a			;a3ef   ; lo que lleva
 	ld d,000h		;a3f0   ; 16 bits
-	ex de,hl			;a3f2   ; cambia DE por HL
-	add hl,hl			;a3f3   ; x 2
+	ex de,hl			;a3f2   ; HL pasa a DE: 16 bits
+	add hl,hl			;a3f3   ; x 2: 16 bits
 	ld bc,09f00h		;a3f4   ; el dibujo del borde izquierdo
 	add hl,bc			;a3f7   ; mas lo suyo
-	ex de,hl			;a3f8   ; cambia DE por HL
+	ex de,hl			;a3f8   ; HL pasa a DE: mas lo suyo
 	ld b,004h		;a3f9   ; 4 vueltas
 pasa_segunda_1:
-	ld a,(de)			;a3fb   ; lo lee de DE
+	ld a,(de)			;a3fb   ; el borde izquierdo, medio izquierdo
 	call medio_byte		;a3fc   ; pinta medio byte
-	inc de			;a3ff   ; avanza el destino
-	inc hl			;a400   ; avanza en la tabla
-	ld a,(de)			;a401   ; lo lee de DE
+	inc de			;a3ff   ; DE al byte siguiente, para la proxima
+	inc hl			;a400   ; HL al byte siguiente, para la proxima
+	ld a,(de)			;a401   ; el borde izquierdo, medio derecho
 	call medio_byte		;a402   ; pinta medio byte
-	inc de			;a405   ; avanza el destino
+	inc de			;a405   ; DE al byte siguiente, para la proxima
 	dec hl			;a406   ; a la izquierda otra vez
 	call baja_cpc		;a407   ; una linea mas abajo en la pantalla del Amstrad CPC
-	djnz pasa_segunda_1		;a40a   ; y asi hasta acabar
-	pop hl			;a40c   ; lo recupera
-	pop bc			;a40d   ; lo recupera
-	push bc			;a40e   ; lo aparta
-	push hl			;a40f   ; lo aparta
+	djnz pasa_segunda_1		;a40a   ; repite desde 0xA3FB, 4 vueltas: el borde izquierdo, medio izquierdo
+	pop hl			;a40c   ; HL otra vez: repone el borde de abajo
+	pop bc			;a40d   ; BC otra vez: repone el borde de abajo
+	push bc			;a40e   ; guarda BC mientras llama a repone_abajo
+	push hl			;a40f   ; guarda HL mientras llama a repone_abajo
 	call repone_abajo		;a410   ; repone el borde de abajo
-	pop hl			;a413   ; lo recupera
+	pop hl			;a413   ; HL otra vez: la linea
 	ld a,h			;a414   ; la linea
 	add a,004h		;a415   ; cuatro mas
 	ld h,a			;a417   ; la nueva
-	pop bc			;a418   ; lo recupera
-	dec c			;a419   ; uno menos
-	djnz pasa_segunda		;a41a   ; y asi hasta acabar
+	pop bc			;a418   ; BC otra vez: el doblez, un punto menos
+	dec c			;a419   ; el doblez, un punto menos
+	djnz pasa_segunda		;a41a   ; repite desde 0xA3D8, 46 vueltas: el lado
 	call repone_abajo		;a41c   ; repone el borde de abajo
 	ld c,000h		;a41f   ; cero: el final
 repone_abajo:		; Repone el borde de abajo
 	ld a,c			;a421   ; lo que lleva
-	add a,a			;a422   ; x 4
-	add a,a			;a423   ; x 4
+	add a,a			;a422   ; x 4: lo que lleva
+	add a,a			;a423   ; x 4: lo que lleva
 	ld e,a			;a424   ; cuatro por letra
 	ld d,000h		;a425   ; 16 bits
 	add a,020h		;a427   ; desde la columna 32
 	ld l,a			;a429   ; en L
 	ld h,0b8h		;a42a   ; linea 184
 	call direccion_cpc		;a42c   ; de columna y linea a direccion de la pantalla del Amstrad CPC
-	ex de,hl			;a42f   ; cambia DE por HL
-	add hl,hl			;a430   ; x 2
+	ex de,hl			;a42f   ; HL pasa a DE: de columna y linea a direccion de la pantalla
+	add hl,hl			;a430   ; x 2: de columna y linea a direccion de la pantalla
 	ld bc,0a080h		;a431   ; el dibujo del borde de abajo
 	add hl,bc			;a434   ; mas lo suyo
-	ex de,hl			;a435   ; cambia DE por HL
+	ex de,hl			;a435   ; HL pasa a DE: mas lo suyo
 	ld b,008h		;a436   ; 8 vueltas
 repone_abajo_1:
-	ld a,(de)			;a438   ; lo lee de DE
+	ld a,(de)			;a438   ; el borde de abajo
 	call medio_byte		;a439   ; pinta medio byte
-	inc de			;a43c   ; avanza el destino
+	inc de			;a43c   ; DE al byte siguiente, para la proxima
 	call baja_cpc		;a43d   ; una linea mas abajo en la pantalla del Amstrad CPC
-	djnz repone_abajo_1		;a440   ; y asi hasta acabar
-	ret			;a442   ; vuelve
+	djnz repone_abajo_1		;a440   ; repite desde 0xA438, 8 vueltas: el borde de abajo
+	ret			;a442   ; fin de repone_abajo
 escribe_texto:		; Escribe el texto de IX
 	ld l,02ch		;a443   ; el margen de la izquierda
 	ld h,010h		;a445   ; la primera linea
 	ld (0a6bdh),hl		;a447   ; donde se escribe
 letra_siguiente:		; Lee una letra; el espacio lo corta
-	push ix		;a44a   ; lo aparta
+	push ix		;a44a   ; guarda IX mientras llama a lee_teclado y tecla
 	call lee_teclado		;a44c   ; lee el teclado
-	ei			;a44f   ; con interrupciones
+	ei			;a44f   ; vuelven las interrupciones, y con ellas la musica
 	ld a,02fh		;a450   ; el espacio
 	call tecla		;a452   ; Z si la tecla A no esta pulsada
-	pop ix		;a455   ; lo recupera
-	ret nz			;a457   ; si no es, vuelve
+	pop ix		;a455   ; IX otra vez: se ha pulsado el espacio: deja de escribir
+	ret nz			;a457   ; se ha pulsado el espacio: deja de escribir
 	ld a,(ix+000h)		;a458   ; lee la letra
 	cp 01ah		;a45b   ; 0x1A: fin del texto
 	jr z,letra_siguiente		;a45d   ; si: lee una letra
-	inc ix		;a45f   ; el siguiente
+	inc ix		;a45f   ; IX al byte siguiente
 	cp 00dh		;a461   ; 0x0D: linea nueva
 	jr nz,espacio		;a463   ; no: el espacio
 	ld hl,(0a6bdh)		;a465   ; donde se escribe
@@ -988,18 +988,18 @@ dibuja_letra:		; Una letra: rojo si es mayuscula
 	ld a,c			;a48b   ; la letra
 	ld hl,0a6bfh		;a48c   ; la tabla de letras
 	sub 020h		;a48f   ; desde el espacio
-	add a,a			;a491   ; x 2
-	call hl_mas_a		;a492   ; HL + A
-	ld e,(hl)			;a495   ; de la tabla, byte bajo
-	inc hl			;a496   ; avanza en la tabla
-	ld d,(hl)			;a497   ; de la tabla, byte alto
-	push de			;a498   ; lo aparta
-	pop iy		;a499   ; lo recupera
+	add a,a			;a491   ; x 2: desde el espacio
+	call hl_mas_a		;a492   ; HL + A, sin tocar otros registros: donde empieza cada letra
+	ld e,(hl)			;a495   ; E, byte bajo de donde empieza cada letra
+	inc hl			;a496   ; HL al byte siguiente de donde empieza cada letra
+	ld d,(hl)			;a497   ; D, byte alto de donde empieza cada letra
+	push de			;a498   ; DE pasa a IY
+	pop iy		;a499   ; y ya esta en IY
 trazo:		; Un punto de la letra, como lo haria la pluma
 	ld bc,00258h		;a49b   ; la velocidad de la pluma
 	call espera		;a49e   ; cuenta BC hasta cero
 	ld a,(iy+000h)		;a4a1   ; lee el punto
-	inc iy		;a4a4   ; el siguiente
+	inc iy		;a4a4   ; IY al byte siguiente
 	ld c,a			;a4a6   ; en C
 	and 0f0h		;a4a7   ; la parte alta
 	cp 0f0h		;a4a9   ; 0xF0: se acabo la letra
@@ -1014,41 +1014,41 @@ pon_punto:		; Pone el punto en su sitio
 	ld hl,(0a6bdh)		;a4b8   ; donde se escribe
 	add a,l			;a4bb   ; mas la columna
 	ld l,a			;a4bc   ; la columna del punto
-	push af			;a4bd   ; lo aparta
+	push af			;a4bd   ; guarda A y banderas mientras llama a a_direccion
 	ld a,c			;a4be   ; lo que va hacia abajo
-	rlca			;a4bf   ; los bits altos, abajo
-	rlca			;a4c0   ; los bits altos, abajo
-	rlca			;a4c1   ; los bits altos, abajo
-	rlca			;a4c2   ; los bits altos, abajo
+	rlca			;a4bf   ; los bits altos, abajo: lo que va hacia abajo
+	rlca			;a4c0   ; los bits altos, abajo: lo que va hacia abajo
+	rlca			;a4c1   ; los bits altos, abajo: lo que va hacia abajo
+	rlca			;a4c2   ; los bits altos, abajo: lo que va hacia abajo
 	and 00fh		;a4c3   ; solo eso
 	add a,h			;a4c5   ; mas la linea
 	ld h,a			;a4c6   ; la linea del punto
 	call a_direccion		;a4c7   ; de columna y linea a direccion
-	pop af			;a4ca   ; lo recupera
+	pop af			;a4ca   ; A y banderas otra vez: la columna dentro del byte
 	and 007h		;a4cb   ; la columna dentro del byte
 	ld b,a			;a4cd   ; en B
 	ld a,080h		;a4ce   ; el primer punto
 	jr z,pinta_punto		;a4d0   ; si: pinta el punto
 mascara_punto:		; El punto dentro del byte
-	rrca			;a4d2   ; entre 2
-	djnz mascara_punto		;a4d3   ; y asi hasta acabar
+	rrca			;a4d2   ; un punto a la derecha
+	djnz mascara_punto		;a4d3   ; repite desde 0xA4D2, B vueltas: un punto a la derecha
 pinta_punto:		; Pinta el punto
 	ld c,a			;a4d5   ; el punto
-	ld a,(hl)			;a4d6   ; lo lee de HL
+	ld a,(hl)			;a4d6   ; lo que ya habia en ese byte
 	or c			;a4d7   ; con lo que habia
-	ld (hl),a			;a4d8   ; lo escribe en HL
-	ex de,hl			;a4d9   ; cambia DE por HL
+	ld (hl),a			;a4d8   ; en la copia de 0x4000
+	ex de,hl			;a4d9   ; HL pasa a DE: en la copia
 	call vram_byte		;a4da   ; escribe A en la VRAM, en DE
-	ex de,hl			;a4dd   ; cambia DE por HL
-	ld a,000h		;a4de   ; el numero lo pone el programa sobre la marcha
+	ex de,hl			;a4dd   ; HL pasa a DE: escribe A en la VRAM, en DE
+	ld a,000h		;a4de   ; el numero se escribe aqui desde 0xA488: la instruccion rrca
 	jr trazo		;a4e0   ; un punto de la letra, como lo haria la pluma
 espera:		; Cuenta BC hasta cero
 	nop			;a4e2   ; hueco
-	dec bc			;a4e3   ; uno menos
-	ld a,b			;a4e4   ; a cero?
-	or c			;a4e5   ; a cero?
+	dec bc			;a4e3   ; BC, una vuelta menos
+	ld a,b			;a4e4   ; queda algo en BC?
+	or c			;a4e5   ; cero si los dos bytes de BC lo son
 	jr nz,espera		;a4e6   ; no: cuenta BC hasta cero
-	ret			;a4e8   ; vuelve
+	ret			;a4e8   ; fin de espera
 
 ; ----------------------------------------------------------------------
 ; DATOS colores: El color que tapa y el de la hoja
@@ -1067,7 +1067,7 @@ color_en_blanco:		; Todo del color que tapa
 color_de_hoja:		; Todo del color de la hoja
 	ld hl,0a4eah		;a4f0   ; el color de la hoja
 llena_colores:		; Llena los 6144 bytes de colores
-	di			;a4f3   ; sin interrupciones
+	di			;a4f3   ; sin interrupciones mientras: los colores
 	ld de,02000h		;a4f4   ; los colores
 	ld a,e			;a4f7   ; byte bajo
 	out (099h),a		;a4f8   ; al VDP
@@ -1075,29 +1075,29 @@ llena_colores:		; Llena los 6144 bytes de colores
 	and 03fh		;a4fb   ; 14 bits
 	or 040h		;a4fd   ; para escribir
 	out (099h),a		;a4ff   ; al VDP
-	ex (sp),hl			;a501   ; espera al VDP
-	ex (sp),hl			;a502   ; espera al VDP
+	ex (sp),hl			;a501   ; tiempo muerto: el VDP no va mas deprisa
+	ex (sp),hl			;a502   ; tiempo muerto: el VDP no va mas deprisa
 	ld e,(hl)			;a503   ; el color
 	ld bc,01800h		;a504   ; 5120 bytes: la zona de juego
 un_byte_de_color:		; Uno a uno
 	ld a,e			;a507   ; tinta y papel
 	out (098h),a		;a508   ; a la VRAM
-	dec bc			;a50a   ; uno menos
-	ld a,b			;a50b   ; a cero?
-	or c			;a50c   ; a cero?
+	dec bc			;a50a   ; BC, una vuelta menos
+	ld a,b			;a50b   ; queda algo en BC?
+	or c			;a50c   ; cero si los dos bytes de BC lo son
 	jr nz,un_byte_de_color		;a50d   ; no: uno a uno
-	ei			;a50f   ; con interrupciones
-	ret			;a510   ; vuelve
+	ei			;a50f   ; vuelven las interrupciones, y con ellas la musica
+	ret			;a510   ; fin de un_byte_de_color
 avanza:		; Avanza A puntos, con su espera
-	push af			;a511   ; lo aparta
+	push af			;a511   ; guarda A y banderas mientras llama a espera
 	ld bc,00bb8h		;a512   ; una pausa
 	call espera		;a515   ; cuenta BC hasta cero
-	pop af			;a518   ; lo recupera
+	pop af			;a518   ; A y banderas otra vez: donde se escribe
 	ld hl,(0a6bdh)		;a519   ; donde se escribe
 	add a,l			;a51c   ; mas lo que avanza
 	ld l,a			;a51d   ; la columna nueva
 	ld (0a6bdh),hl		;a51e   ; lo apunta
-	ret			;a521   ; vuelve
+	ret			;a521   ; fin de avanza
 linea_nueva:		; Baja una linea, y pasa la hoja si no caben mas
 	ld bc,0ea60h		;a522   ; una pausa larga
 	call espera		;a525   ; cuenta BC hasta cero
@@ -1107,78 +1107,78 @@ linea_nueva:		; Baja una linea, y pasa la hoja si no caben mas
 	ld h,a			;a52d   ; la nueva
 	ld (0a6bdh),hl		;a52e   ; lo apunta
 	cp 0a4h		;a531   ; 164: ya no caben mas
-	ret c			;a533   ; si no llega, vuelve
+	ret c			;a533   ; aun cabe otra linea en la hoja
 hoja_nueva:		; Espera, pasa la hoja y vuelve arriba
 	ld hl,0102ch		;a534   ; linea 16, columna 44
 	ld (0a6bdh),hl		;a537   ; lo apunta
 	ld b,003h		;a53a   ; 3 vueltas
 hoja_nueva_1:
-	push bc			;a53c   ; lo aparta
+	push bc			;a53c   ; guarda BC mientras llama a espera
 	ld bc,00000h		;a53d   ; 65536 vueltas
 	call espera		;a540   ; cuenta BC hasta cero
-	pop bc			;a543   ; lo recupera
-	djnz hoja_nueva_1		;a544   ; y asi hasta acabar
-	push ix		;a546   ; lo aparta
+	pop bc			;a543   ; BC otra vez: la hoja se da la vuelta
+	djnz hoja_nueva_1		;a544   ; repite desde 0xA53C, 3 vueltas: 65536 vueltas
+	push ix		;a546   ; guarda IX mientras llama a pasa_pagina
 	call pasa_pagina		;a548   ; la hoja se da la vuelta, de una esquina a la otra
-	pop ix		;a54b   ; lo recupera
-	ret			;a54d   ; vuelve
+	pop ix		;a54b   ; IX otra vez, como en 0xA546
+	ret			;a54d   ; fin de hoja_nueva
 medio_byte:		; Pinta medio byte: de una direccion de la pantalla del Amstrad CPC a la del MSX
-	push af			;a54e   ; lo aparta
-	push hl			;a54f   ; lo aparta
-	push bc			;a550   ; lo aparta
-	push de			;a551   ; lo aparta
+	push af			;a54e   ; guarda A y banderas: el bucle lo gasta
+	push hl			;a54f   ; guarda HL: el bucle lo gasta
+	push bc			;a550   ; guarda BC: el bucle lo gasta
+	push de			;a551   ; guarda DE: el bucle lo gasta
 	ld c,a			;a552   ; el byte del dibujo
-	rrca			;a553   ; entre 16
-	rrca			;a554   ; entre 16
-	rrca			;a555   ; entre 16
-	rrca			;a556   ; entre 16
+	rrca			;a553   ; la otra mitad del byte
+	rrca			;a554   ; la otra mitad del byte
+	rrca			;a555   ; la otra mitad del byte
+	rrca			;a556   ; la otra mitad del byte
 	or c			;a557   ; una mitad o la otra
 	ld c,a			;a558   ; en C
 	ld a,h			;a559   ; la direccion, byte alto
-	rrca			;a55a   ; entre 8
-	rrca			;a55b   ; entre 8
-	rrca			;a55c   ; entre 8
+	rrca			;a55a   ; entre 8: la direccion, byte alto
+	rrca			;a55b   ; entre 8: la direccion, byte alto
+	rrca			;a55c   ; entre 8: la direccion, byte alto
 	and 007h		;a55d   ; la linea dentro de la letra
 	ld d,a			;a55f   ; en D
 	ld e,000h		;a560   ; la letra, de momento
 	bit 0,l		;a562   ; la mitad par o impar
-	push af			;a564   ; lo aparta
+	push af			;a564   ; guarda A y banderas: el bucle lo gasta
 	ld a,h			;a565   ; la direccion, byte alto
 	and 007h		;a566   ; sin la linea
 	ld b,008h		;a568   ; 8 vueltas
 medio_byte_1:
-	sla l		;a56a   ; x 2
+	sla l		;a56a   ; el bit que sigue de la direccion
 	adc a,a			;a56c   ; divide entre 80, lo que ocupa una fila en el Amstrad
 	cp 050h		;a56d   ; cabe?
-	ccf			;a56f   ; al reves
-	jr nc,medio_byte_2		;a570   ; no: sigue en medio_byte
+	ccf			;a56f   ; el acarreo, del reves: ahora avisa de lo contrario
+	jr nc,medio_byte_2		;a570   ; no: adelante, a 0xA575: un bit mas de la fila
 	sub 050h		;a572   ; menos 80
-	scf			;a574   ; acarreo: asi avisa a quien llama
+	scf			;a574   ; acarreo: medio_byte dice que no
 medio_byte_2:
 	rl e		;a575   ; un bit mas de la fila
-	djnz medio_byte_1		;a577   ; y asi hasta acabar
+	djnz medio_byte_1		;a577   ; repite desde 0xA56A, 8 vueltas: el bit que sigue de la direccion
 	sub 008h		;a579   ; la columna, ocho menos de margen
-	srl a		;a57b   ; entre 2
+	srl a		;a57b   ; entre 2: la columna, ocho menos de margen
 	and 01fh		;a57d   ; son 32
-	add a,a			;a57f   ; x 8
-	add a,a			;a580   ; x 8
-	add a,a			;a581   ; x 8
+	add a,a			;a57f   ; x 8: son 32
+	add a,a			;a580   ; x 8: son 32
+	add a,a			;a581   ; x 8: son 32
 	or d			;a582   ; con la linea
 	ld l,a			;a583   ; byte bajo
 	ld a,e			;a584   ; la fila
 	and 01fh		;a585   ; 24 filas
 	or 040h		;a587   ; en la copia de 0x4000
 	ld h,a			;a589   ; byte alto
-	di			;a58a   ; sin interrupciones
+	di			;a58a   ; sin interrupciones mientras: el byte bajo
 	ld a,l			;a58b   ; el byte bajo
 	out (099h),a		;a58c   ; al VDP
 	ld a,h			;a58e   ; el alto
 	and 03fh		;a58f   ; 14 bits
 	or 040h		;a591   ; para escribir
 	out (099h),a		;a593   ; al VDP
-	pop af			;a595   ; lo recupera
+	pop af			;a595   ; A y banderas otra vez: la mitad de la izquierda
 	ld b,0f0h		;a596   ; la mitad de la izquierda
-	jr z,medio_byte_3		;a598   ; si: sigue en medio_byte
+	jr z,medio_byte_3		;a598   ; si: adelante, a 0xA59C: que mitad
 	ld b,00fh		;a59a   ; la de la derecha
 medio_byte_3:
 	ld a,b			;a59c   ; que mitad
@@ -1188,46 +1188,46 @@ medio_byte_3:
 	cpl			;a5a0   ; lo contrario
 	and (hl)			;a5a1   ; lo que habia
 	or c			;a5a2   ; juntas
-	ld (hl),a			;a5a3   ; lo escribe en HL
+	ld (hl),a			;a5a3   ; en la copia de 0x4000
 	out (098h),a		;a5a4   ; a la VRAM
-	pop de			;a5a6   ; lo recupera
-	pop bc			;a5a7   ; lo recupera
-	pop hl			;a5a8   ; lo recupera
-	pop af			;a5a9   ; lo recupera
-	ei			;a5aa   ; con interrupciones
-	ret			;a5ab   ; vuelve
+	pop de			;a5a6   ; DE otra vez, como en 0xA551
+	pop bc			;a5a7   ; BC otra vez, como en 0xA550
+	pop hl			;a5a8   ; HL otra vez, como en 0xA54F
+	pop af			;a5a9   ; A y banderas otra vez, como en 0xA54E
+	ei			;a5aa   ; vuelven las interrupciones, y con ellas la musica
+	ret			;a5ab   ; aqui hubo algo que quitaron
 linea_de_abajo:		; Una linea mas abajo en la VRAM
 	ld a,l			;a5ac   ; la linea dentro de la letra
 	inc a			;a5ad   ; una mas
 	ld l,a			;a5ae   ; es la nueva
 	and 007h		;a5af   ; ocho por letra
-	ret nz			;a5b1   ; si no es, vuelve
+	ret nz			;a5b1   ; no ha salido de la letra
 	ld a,l			;a5b2   ; la letra de abajo
 	sub 008h		;a5b3   ; ocho atras
 	ld l,a			;a5b5   ; es la nueva
 	inc h			;a5b6   ; 256 bytes mas
-	ret			;a5b7   ; vuelve
+	ret			;a5b7   ; fin de linea_de_abajo
 a_direccion:		; De columna y linea a direccion
-	srl l		;a5b8   ; entre 8
-	srl l		;a5ba   ; entre 8
-	srl l		;a5bc   ; entre 8
-	push af			;a5be   ; lo aparta
-	sla l		;a5bf   ; x 8
-	sla l		;a5c1   ; x 8
-	sla l		;a5c3   ; x 8
+	srl l		;a5b8   ; la columna entre 8: la letra
+	srl l		;a5ba   ; la columna entre 8: la letra
+	srl l		;a5bc   ; la columna entre 8: la letra
+	push af			;a5be   ; guarda el ultimo bit
+	sla l		;a5bf   ; x 8: donde empieza la letra
+	sla l		;a5c1   ; x 8: donde empieza la letra
+	sla l		;a5c3   ; x 8: donde empieza la letra
 	ld a,h			;a5c5   ; la linea dentro de la letra
 	and 007h		;a5c6   ; son ocho
 	or l			;a5c8   ; con la columna
 	ld l,a			;a5c9   ; el byte bajo
 	ld a,h			;a5ca   ; la linea
-	rrca			;a5cb   ; entre 8
-	rrca			;a5cc   ; entre 8
-	rrca			;a5cd   ; entre 8
+	rrca			;a5cb   ; entre 8: la linea
+	rrca			;a5cc   ; entre 8: la linea
+	rrca			;a5cd   ; entre 8: la linea
 	and 01fh		;a5ce   ; la fila
 	or 040h		;a5d0   ; en la copia de 0x4000
 	ld h,a			;a5d2   ; byte alto
-	pop af			;a5d3   ; lo recupera
-	ret			;a5d4   ; vuelve
+	pop af			;a5d3   ; A y banderas otra vez, como en 0xA5BE
+	ret			;a5d4   ; fin de a_direccion
 
 ; ----------------------------------------------------------------------
 ; DATOS teclas: Cada tecla: fila y bit
@@ -1245,51 +1245,51 @@ DATA_teclas:
 
 
 lee_teclado:		; Lee el teclado
-	push bc			;a625   ; lo aparta
-	push de			;a626   ; lo aparta
-	push hl			;a627   ; lo aparta
-	push af			;a628   ; lo aparta
-	push iy		;a629   ; lo aparta
-	push ix		;a62b   ; lo aparta
+	push bc			;a625   ; guarda BC mientras llama a llama_a_ranura
+	push de			;a626   ; guarda DE mientras llama a llama_a_ranura
+	push hl			;a627   ; guarda HL mientras llama a llama_a_ranura
+	push af			;a628   ; guarda A y banderas mientras llama a llama_a_ranura
+	push iy		;a629   ; guarda IY mientras llama a llama_a_ranura
+	push ix		;a62b   ; guarda IX mientras llama a llama_a_ranura
 	ld hl,0a665h		;a62d   ; la matriz de teclas
 	ld de,0a66fh		;a630   ; las recien pulsadas
 	ld bc,0000ah		;a633   ; diez filas
 lee_teclado_1:
-	push bc			;a636   ; lo aparta
+	push bc			;a636   ; guarda BC mientras llama a llama_a_ranura
 	ld c,0feh		;a637   ; todas las filas
 	ld a,b			;a639   ; la fila
-	push de			;a63a   ; lo aparta
-	push hl			;a63b   ; lo aparta
-	push bc			;a63c   ; lo aparta
+	push de			;a63a   ; guarda DE mientras llama a llama_a_ranura
+	push hl			;a63b   ; guarda HL mientras llama a llama_a_ranura
+	push bc			;a63c   ; guarda BC mientras llama a llama_a_ranura
 	ld ix,00141h		;a63d   ; BIOS: lee una fila
 	ld iy,(0fcc0h)		;a641   ; BIOS: la ranura de la ROM
 	call llama_a_ranura		;a645   ; llama a una rutina de otra ranura
-	pop bc			;a648   ; lo recupera
-	pop hl			;a649   ; lo recupera
-	pop de			;a64a   ; lo recupera
+	pop bc			;a648   ; BC otra vez: lo de ahora
+	pop hl			;a649   ; HL otra vez: lo de ahora
+	pop de			;a64a   ; DE otra vez: lo de ahora
 	ld b,a			;a64b   ; lo de ahora
 	or (hl)			;a64c   ; lo que estaba suelto antes
 	ld (hl),b			;a64d   ; guarda lo de ahora
-	cpl			;a64e   ; al reves
+	cpl			;a64e   ; al reves: unos donde estaba suelta
 	ld b,a			;a64f   ; en B
-	ld a,(de)			;a650   ; lo lee de DE
+	ld a,(de)			;a650   ; las teclas recien pulsadas de esa fila
 	and b			;a651   ; lo recien pulsado que siga
 	or (hl)			;a652   ; y lo nuevo
-	ld (de),a			;a653   ; lo escribe en DE
-	inc hl			;a654   ; avanza en la tabla
-	inc de			;a655   ; avanza el destino
-	pop bc			;a656   ; lo recupera
-	scf			;a657   ; acarreo: asi avisa a quien llama
+	ld (de),a			;a653   ; las teclas recien pulsadas, al dia
+	inc hl			;a654   ; HL al byte siguiente, para la proxima
+	inc de			;a655   ; DE al byte siguiente, para la proxima
+	pop bc			;a656   ; BC otra vez: la fila siguiente
+	scf			;a657   ; acarreo: lee_teclado dice que no
 	inc b			;a658   ; la fila siguiente
 	dec c			;a659   ; una menos
-	jr nz,lee_teclado_1		;a65a   ; no: sigue en lee_teclado
-	pop ix		;a65c   ; lo recupera
-	pop iy		;a65e   ; lo recupera
-	pop af			;a660   ; lo recupera
-	pop hl			;a661   ; lo recupera
-	pop de			;a662   ; lo recupera
-	pop bc			;a663   ; lo recupera
-	ret			;a664   ; vuelve
+	jr nz,lee_teclado_1		;a65a   ; no: atras, a 0xA636: todas las filas
+	pop ix		;a65c   ; IX otra vez, como en 0xA62B
+	pop iy		;a65e   ; IY otra vez, como en 0xA629
+	pop af			;a660   ; A y banderas otra vez, como en 0xA628
+	pop hl			;a661   ; HL otra vez, como en 0xA627
+	pop de			;a662   ; DE otra vez, como en 0xA626
+	pop bc			;a663   ; BC otra vez, como en 0xA625
+	ret			;a664   ; fin de lee_teclado
 
 ; ----------------------------------------------------------------------
 ; DATOS teclado: El teclado, fila por fila
@@ -1310,36 +1310,36 @@ DATA_teclas_nuevas:
 
 
 tecla:		; Z si la tecla A no esta pulsada
-	push hl			;a689   ; lo aparta
-	push de			;a68a   ; lo aparta
+	push hl			;a689   ; guarda HL mientras llama a mira_en_matriz
+	push de			;a68a   ; guarda DE mientras llama a mira_en_matriz
 	ld de,0a665h		;a68b   ; el teclado, fila por fila
 	call mira_en_matriz		;a68e   ; la fila y el bit de la tecla
-	pop de			;a691   ; lo recupera
-	pop hl			;a692   ; lo recupera
-	ret			;a693   ; vuelve
+	pop de			;a691   ; DE otra vez, como en 0xA68A
+	pop hl			;a692   ; HL otra vez, como en 0xA689
+	ret			;a693   ; fin de tecla
 mira_en_matriz:		; La fila y el bit de la tecla
-	push bc			;a694   ; lo aparta
+	push bc			;a694   ; guarda BC mientras llama a hl_mas_a
 	ld hl,0a5d5h		;a695   ; cada tecla
-	call hl_mas_a		;a698   ; HL + A
-	ld a,(hl)			;a69b   ; lo lee de HL
-	rrca			;a69c   ; entre 8
-	rrca			;a69d   ; entre 8
-	rrca			;a69e   ; entre 8
+	call hl_mas_a		;a698   ; HL + A, sin tocar otros registros: cada tecla
+	ld a,(hl)			;a69b   ; lee cada tecla
+	rrca			;a69c   ; entre 8: cada tecla
+	rrca			;a69d   ; entre 8: cada tecla
+	rrca			;a69e   ; entre 8: cada tecla
 	and 00fh		;a69f   ; la fila
-	add a,e			;a6a1   ; DE + A
-	ld e,a			;a6a2   ; DE + A
-	adc a,d			;a6a3   ; DE + A
-	sub e			;a6a4   ; DE + A
-	ld d,a			;a6a5   ; DE + A
-	ld a,(hl)			;a6a6   ; lo lee de HL
+	add a,e			;a6a1   ; DE + A, sin tocar otros registros
+	ld e,a			;a6a2   ; E, ya sumado
+	adc a,d			;a6a3   ; el acarreo pasa a D
+	sub e			;a6a4   ; sin contar E dos veces
+	ld d,a			;a6a5   ; D, ya sumado: DE listo
+	ld a,(hl)			;a6a6   ; lee cada tecla
 	ld hl,0a6b4h		;a6a7   ; los ocho bits
 	and 007h		;a6aa   ; el bit
-	call hl_mas_a		;a6ac   ; HL + A
-	ld a,(de)			;a6af   ; lo lee de DE
+	call hl_mas_a		;a6ac   ; HL + A, sin tocar otros registros: los ocho bits
+	ld a,(de)			;a6af   ; la fila del teclado
 	and (hl)			;a6b0   ; esta a cero?
 	xor (hl)			;a6b1   ; al reves: no Z si se pulsa
-	pop bc			;a6b2   ; lo recupera
-	ret			;a6b3   ; vuelve
+	pop bc			;a6b2   ; BC otra vez, como en 0xA694
+	ret			;a6b3   ; fin de mira_en_matriz
 
 ; ----------------------------------------------------------------------
 ; DATOS bits: Los ocho bits
@@ -1377,47 +1377,47 @@ DATA_tabla_de_letras:
 
 
 direccion_cpc:		; De columna y linea a direccion de la pantalla del Amstrad CPC
-	push de			;a77a   ; lo aparta
-	srl l		;a77b   ; entre 4
-	srl l		;a77d   ; entre 4
+	push de			;a77a   ; guarda DE, que lleva el dibujo
+	srl l		;a77b   ; la columna entre 4: cuatro puntos por byte en el Amstrad
+	srl l		;a77d   ; la columna entre 4: cuatro puntos por byte en el Amstrad
 	ld a,l			;a77f   ; la columna
-	ex af,af'			;a780   ; los otros A y banderas
-	push af			;a781   ; lo aparta
+	ex af,af'			;a780   ; guarda A en el otro juego: la columna
+	push af			;a781   ; guarda la columna
 	ld a,h			;a782   ; la linea
 	and 0f8h		;a783   ; la fila de letras
 	ld l,a			;a785   ; en L
 	ld a,h			;a786   ; la linea
 	ld h,000h		;a787   ; 16 bits
-	add hl,hl			;a789   ; x 2
+	add hl,hl			;a789   ; x 2: 16 bits
 	ld d,h			;a78a   ; fila x 8 y x 2
 	ld e,l			;a78b   ; en DE
-	add hl,hl			;a78c   ; x 4
-	add hl,hl			;a78d   ; x 4
+	add hl,hl			;a78c   ; x 4: en DE
+	add hl,hl			;a78d   ; x 4: en DE
 	add hl,de			;a78e   ; fila x 80
 	and 007h		;a78f   ; la linea dentro de la letra
-	add a,a			;a791   ; x 8
-	add a,a			;a792   ; x 8
-	add a,a			;a793   ; x 8
+	add a,a			;a791   ; x 8: la linea dentro de la letra
+	add a,a			;a792   ; x 8: la linea dentro de la letra
+	add a,a			;a793   ; x 8: la linea dentro de la letra
 	or h			;a794   ; con la fila
 	or 0c0h		;a795   ; la pantalla del Amstrad: 0xC000
 	ld h,a			;a797   ; byte alto
-	pop af			;a798   ; lo recupera
-	ex af,af'			;a799   ; los otros A y banderas
-	add a,l			;a79a   ; HL + A
-	ld l,a			;a79b   ; HL + A
-	adc a,h			;a79c   ; HL + A
-	sub l			;a79d   ; HL + A
-	ld h,a			;a79e   ; HL + A
+	pop af			;a798   ; A y banderas otra vez, como en 0xA781
+	ex af,af'			;a799   ; recupera el A guardado
+	add a,l			;a79a   ; HL + A, sin tocar otros registros
+	ld l,a			;a79b   ; L, ya sumado
+	adc a,h			;a79c   ; el acarreo pasa a H
+	sub l			;a79d   ; sin contar L dos veces
+	ld h,a			;a79e   ; H, ya sumado: HL listo
 	ld de,00008h		;a79f   ; ocho mas: el margen
 	add hl,de			;a7a2   ; la columna buena
-	pop de			;a7a3   ; lo recupera
-	ret			;a7a4   ; vuelve
+	pop de			;a7a3   ; DE otra vez, como en 0xA77A
+	ret			;a7a4   ; fin de direccion_cpc
 baja_cpc:		; Una linea mas abajo en la pantalla del Amstrad CPC
 	ld a,h			;a7a5   ; la linea siguiente
 	add a,008h		;a7a6   ; 2048 bytes mas
-	jr c,baja_cpc_1		;a7a8   ; si: sigue en baja_cpc
+	jr c,baja_cpc_1		;a7a8   ; si: adelante, a 0xA7AC: ya eran ocho: la fila siguiente
 	ld h,a			;a7aa   ; es la nueva
-	ret			;a7ab   ; vuelve
+	ret			;a7ab   ; fin de baja_cpc
 baja_cpc_1:
 	ld a,h			;a7ac   ; ya eran ocho: la fila siguiente
 	and 0c7h		;a7ad   ; desde la primera linea
@@ -1425,11 +1425,11 @@ baja_cpc_1:
 	ld a,050h		;a7b0   ; 80 bytes por fila
 	add a,l			;a7b2   ; mas lo que habia
 	ld l,a			;a7b3   ; byte bajo
-	ret nc			;a7b4   ; si pasa, vuelve
+	ret nc			;a7b4   ; sin acarreo: el byte alto no cambia
 	adc a,h			;a7b5   ; con el acarreo
 	sub l			;a7b6   ; menos lo sumado
 	ld h,a			;a7b7   ; byte alto
-	ret			;a7b8   ; vuelve
+	ret			;a7b8   ; fin de baja_cpc
 doblez:		; Dibuja la hoja doblandose: un triangulo de lado B
 	sla b		;a7b9   ; cuatro lineas
 	sla b		;a7bb   ; por paso
@@ -1441,61 +1441,61 @@ doblez:		; Dibuja la hoja doblandose: un triangulo de lado B
 	ld c,0f8h		;a7c6   ; o cinco, si cae a la derecha
 linea_del_doblez:		; Una linea del triangulo
 	ld a,0ffh		;a7c8   ; blanco
-	ld (de),a			;a7ca   ; lo escribe en DE
+	ld (de),a			;a7ca   ; en la copia de 0x4000
 	call vram_byte		;a7cb   ; escribe A en la VRAM, en DE
 	ld a,b			;a7ce   ; lo que queda
 	cp 009h		;a7cf   ; las ultimas no llevan sombra
-	jr nc,linea_del_doblez_2		;a7d1   ; no: sigue en linea_del_doblez
-	push de			;a7d3   ; lo aparta
+	jr nc,linea_del_doblez_2		;a7d1   ; no: adelante, a 0xA7E8: el borde del doblez
+	push de			;a7d3   ; guarda DE mientras llama a vram_byte
 	ld a,0ffh		;a7d4   ; blanco
 linea_del_doblez_1:
-	push hl			;a7d6   ; lo aparta
-	ld (de),a			;a7d7   ; lo escribe en DE
+	push hl			;a7d6   ; guarda HL mientras llama a vram_byte
+	ld (de),a			;a7d7   ; en la copia de 0x4000
 	call vram_byte		;a7d8   ; escribe A en la VRAM, en DE
-	and a			;a7db   ; es cero?
+	and a			;a7db   ; quita el acarreo antes de restar
 	sbc hl,de		;a7dc   ; ha llegado al borde?
-	push af			;a7de   ; lo aparta
+	push af			;a7de   ; guarda si ha llegado al borde
 	ld a,008h		;a7df   ; la letra de al lado
 	add a,e			;a7e1   ; en E
 	ld e,a			;a7e2   ; en E
-	pop af			;a7e3   ; lo recupera
-	pop hl			;a7e4   ; lo recupera
-	jr nz,linea_del_doblez_1		;a7e5   ; no: sigue en linea_del_doblez
-	pop de			;a7e7   ; lo recupera
+	pop af			;a7e3   ; A y banderas otra vez: el borde del doblez
+	pop hl			;a7e4   ; HL otra vez: el borde del doblez
+	jr nz,linea_del_doblez_1		;a7e5   ; no: atras, a 0xA7D6: en la copia
+	pop de			;a7e7   ; DE otra vez: el borde del doblez
 linea_del_doblez_2:
 	ld (hl),c			;a7e8   ; el borde del doblez
-	ex de,hl			;a7e9   ; cambia DE por HL
+	ex de,hl			;a7e9   ; HL pasa a DE: el borde del doblez
 	ld a,c			;a7ea   ; el mismo
 	call vram_byte		;a7eb   ; escribe A en la VRAM, en DE
-	ex de,hl			;a7ee   ; cambia DE por HL
+	ex de,hl			;a7ee   ; HL pasa a DE: escribe A en la VRAM, en DE
 	cp 0f1h		;a7ef   ; cinco puntos o mas?
-	jr c,linea_del_doblez_3		;a7f1   ; si: sigue en linea_del_doblez
+	jr c,linea_del_doblez_3		;a7f1   ; si: adelante, a 0xA804: el borde se mete un punto
 	ld a,l			;a7f3   ; la letra de al lado
 	add a,008h		;a7f4   ; ocho mas
 	ld l,a			;a7f6   ; en L
 	ld a,00fh		;a7f7   ; lo que se sale
 	and (hl)			;a7f9   ; solo lo que habia
-	ld (hl),a			;a7fa   ; lo escribe en HL
-	ex de,hl			;a7fb   ; cambia DE por HL
+	ld (hl),a			;a7fa   ; en la copia de 0x4000
+	ex de,hl			;a7fb   ; HL pasa a DE: en la copia
 	call vram_byte		;a7fc   ; escribe A en la VRAM, en DE
-	ex de,hl			;a7ff   ; cambia DE por HL
+	ex de,hl			;a7ff   ; HL pasa a DE: escribe A en la VRAM, en DE
 	ld a,l			;a800   ; de vuelta
 	sub 008h		;a801   ; ocho menos
 	ld l,a			;a803   ; en L
 linea_del_doblez_3:
 	sra c		;a804   ; el borde se mete un punto
-	jr nc,linea_del_doblez_4		;a806   ; no: sigue en linea_del_doblez
+	jr nc,linea_del_doblez_4		;a806   ; no: adelante, a 0xA80E: una linea mas abajo en la VRAM
 	ld c,080h		;a808   ; 0x80: empieza letra
 	ld a,l			;a80a   ; la de al lado
 	add a,008h		;a80b   ; ocho mas
 	ld l,a			;a80d   ; en L
 linea_del_doblez_4:
 	call linea_de_abajo		;a80e   ; una linea mas abajo en la VRAM
-	ex de,hl			;a811   ; cambia DE por HL
+	ex de,hl			;a811   ; HL pasa a DE: una linea mas abajo en la VRAM
 	call linea_de_abajo		;a812   ; una linea mas abajo en la VRAM
-	ex de,hl			;a815   ; cambia DE por HL
-	djnz linea_del_doblez		;a816   ; y asi hasta acabar
-	ret			;a818   ; vuelve
+	ex de,hl			;a815   ; HL pasa a DE: una linea mas abajo en la VRAM
+	djnz linea_del_doblez		;a816   ; repite desde 0xA7C8, B vueltas: blanco
+	ret			;a818   ; fin de linea_del_doblez
 
 ; ----------------------------------------------------------------------
 ; DATOS huecos_2: Restos
@@ -1534,16 +1534,16 @@ DATA_notas:
 empieza_musica:		; Empieza la partitura de 0x8000
 	ld hl,08000h		;a884   ; la partitura
 	ld ix,0a827h		;a887   ; el canal A
-	di			;a88b   ; sin interrupciones
+	di			;a88b   ; sin interrupciones mientras: suena, y empieza ahora
 	ld (ix+00eh),005h		;a88c   ; suena, y empieza ahora
 	ld (ix+000h),l		;a890   ; donde empieza
 	ld (ix+001h),h		;a893   ; byte alto
 	ld (ix+002h),001h		;a896   ; una vuelta: a leer
-	ei			;a89a   ; con interrupciones
-	ret			;a89b   ; vuelve
+	ei			;a89a   ; vuelven las interrupciones, y con ellas la musica
+	ret			;a89b   ; fin de empieza_musica
 toca_musica:		; Los tres canales
 	ld a,(0a835h)		;a89c   ; el estado del canal A
-	push bc			;a89f   ; lo aparta
+	push bc			;a89f   ; guarda BC, que lo usa quien se interrumpio
 	ld c,a			;a8a0   ; en C
 	ld a,(0a84dh)		;a8a1   ; el del B
 	or c			;a8a4   ; juntos
@@ -1551,14 +1551,14 @@ toca_musica:		; Los tres canales
 	ld a,(0a865h)		;a8a6   ; el del C
 	or c			;a8a9   ; juntos
 	and 001h		;a8aa   ; suena alguno?
-	jr nz,toca_musica_2		;a8ac   ; no: sigue en toca_musica
+	jr nz,toca_musica_2		;a8ac   ; no: adelante, a 0xA8B0: la velocidad
 toca_musica_1:
-	pop bc			;a8ae   ; lo recupera
-	ret			;a8af   ; vuelve
+	pop bc			;a8ae   ; BC otra vez, como en 0xA89F
+	ret			;a8af   ; fin de toca_musica
 toca_musica_2:
-	push hl			;a8b0   ; lo aparta
-	push de			;a8b1   ; lo aparta
-	push ix		;a8b2   ; lo aparta
+	push hl			;a8b0   ; guarda HL mientras llama a canal y al_psg
+	push de			;a8b1   ; guarda DE mientras llama a canal y al_psg
+	push ix		;a8b2   ; guarda IX mientras llama a canal y al_psg
 	ld a,006h		;a8b4   ; la velocidad
 	ld (0a81fh),a		;a8b6   ; el volumen general y el ritmo
 	ld a,03fh		;a8b9   ; los tres canales, cerrados
@@ -1578,26 +1578,26 @@ toca_musica_2:
 	ld hl,(0a81dh)		;a8e8   ; lo comun de los tres canales
 	ld a,l			;a8eb   ; el que hay
 	cp h			;a8ec   ; el que toca
-	jr z,toca_musica_3		;a8ed   ; si: sigue en toca_musica
+	jr z,toca_musica_3		;a8ed   ; si: adelante, a 0xA8F8
 	ld (0a81eh),a		;a8ef   ; guarda el mezclador que hay puesto
 	ld c,a			;a8f2   ; en C
 	ld a,007h		;a8f3   ; el mezclador
 	call psg		;a8f5   ; escribe C en el registro A del PSG
 toca_musica_3:
-	pop ix		;a8f8   ; lo recupera
-	pop de			;a8fa   ; lo recupera
-	pop hl			;a8fb   ; lo recupera
-	jp toca_musica_1		;a8fc   ; sigue en toca_musica
+	pop ix		;a8f8   ; IX otra vez, como en 0xA8B2
+	pop de			;a8fa   ; DE otra vez, como en 0xA8B1
+	pop hl			;a8fb   ; HL otra vez, como en 0xA8B0
+	jp toca_musica_1		;a8fc   ; atras, a 0xA8AE
 al_psg:		; Lleva al PSG lo que haya cambiado del canal
 	ld l,(ix+00eh)		;a8ff   ; estado del canal
 	bit 0,l		;a902   ; el bit 0: el canal suena?
-	ret z			;a904   ; si es, vuelve
+	ret z			;a904   ; el canal no suena
 	bit 2,l		;a905   ; el bit 2: callado
-	ret nz			;a907   ; si no es, vuelve
+	ret nz			;a907   ; el canal esta callado
 	bit 7,l		;a908   ; el bit 7: silencio
-	ret nz			;a90a   ; si no es, vuelve
+	ret nz			;a90a   ; es un silencio
 	bit 6,l		;a90b   ; el bit 6: ha cambiado el tono
-	jr z,al_psg_1		;a90d   ; si: sigue en al_psg
+	jr z,al_psg_1		;a90d   ; si: adelante, a 0xA922: el bit 5: ha cambiado el volumen
 	ld c,(ix+003h)		;a90f   ; periodo
 	ld a,(ix-003h)		;a912   ; su registro de periodo
 	call psg		;a915   ; escribe C en el registro A del PSG
@@ -1607,13 +1607,13 @@ al_psg:		; Lleva al PSG lo que haya cambiado del canal
 	call psg		;a91f   ; escribe C en el registro A del PSG
 al_psg_1:
 	bit 5,l		;a922   ; el bit 5: ha cambiado el volumen
-	jr z,al_psg_3		;a924   ; si: sigue en al_psg
+	jr z,al_psg_3		;a924   ; si: adelante, a 0xA958: solo el tono
 	bit 4,l		;a926   ; el bit 4: usa la envolvente del PSG
-	jr nz,al_psg_2		;a928   ; no: sigue en al_psg
+	jr nz,al_psg_2		;a928   ; no: adelante, a 0xA935: envolvente, byte bajo
 	ld a,(ix-002h)		;a92a   ; su registro de volumen
 	ld c,(ix+007h)		;a92d   ; volumen
 	call psg		;a930   ; escribe C en el registro A del PSG
-	jr al_psg_3		;a933   ; sigue en al_psg
+	jr al_psg_3		;a933   ; adelante, a 0xA958: solo el tono
 al_psg_2:
 	ld a,(0a820h)		;a935   ; envolvente, byte bajo
 	ld c,a			;a938   ; en C
@@ -1633,10 +1633,10 @@ al_psg_2:
 al_psg_3:
 	ld a,007h		;a958   ; solo el tono
 	bit 1,l		;a95a   ; el bit 1: lleva ruido
-	jr z,al_psg_4		;a95c   ; si: sigue en al_psg
+	jr z,al_psg_4		;a95c   ; si: adelante, a 0xA96F: su mascara en el mezclador
 	ld a,03fh		;a95e   ; tono y ruido
 	bit 3,l		;a960   ; el bit 3: ruido nuevo
-	jr z,al_psg_4		;a962   ; si: sigue en al_psg
+	jr z,al_psg_4		;a962   ; si: adelante, a 0xA96F: su mascara en el mezclador
 	ld a,(0a823h)		;a964   ; el ruido
 	ld c,a			;a967   ; en C
 	ld a,006h		;a968   ; el registro 6
@@ -1648,11 +1648,11 @@ al_psg_4:
 	ld a,(0a81dh)		;a973   ; lo comun de los tres canales
 	xor c			;a976   ; los abre
 	ld (0a81dh),a		;a977   ; lo comun de los tres canales
-	ret			;a97a   ; vuelve
+	ret			;a97a   ; fin de al_psg
 canal:		; Un paso del canal: nota nueva o envolventes
 	ld a,(ix+00eh)		;a97b   ; estado del canal
 	bit 0,a		;a97e   ; el bit 0: el canal suena?
-	ret z			;a980   ; si es, vuelve
+	ret z			;a980   ; el canal no suena
 	and 087h		;a981   ; quita las marcas de cambio
 	ld (ix+00eh),a		;a983   ; estado del canal
 	dec (ix+002h)		;a986   ; lo que queda de nota
@@ -1664,55 +1664,55 @@ orden_de_musica:		; Mira si lo que viene es una orden
 	ld b,006h		;a996   ; 6 vueltas
 	ld hl,0ab41h		;a998   ; las seis ordenes de las partituras
 orden_de_musica_1:
-	ld a,(de)			;a99b   ; lo lee de DE
+	ld a,(de)			;a99b   ; lo que viene en la partitura
 	cp (hl)			;a99c   ; es esta orden?
-	jr nz,orden_de_musica_2		;a99d   ; no: sigue en orden_de_musica
-	inc hl			;a99f   ; avanza en la tabla
-	ld a,(hl)			;a9a0   ; lo lee de HL
-	inc hl			;a9a1   ; avanza en la tabla
+	jr nz,orden_de_musica_2		;a99d   ; no: adelante, a 0xA9B0: 0xFF: fin de la partitura
+	inc hl			;a99f   ; HL al byte siguiente de las seis ordenes de las partituras
+	ld a,(hl)			;a9a0   ; lee las seis ordenes de las partituras
+	inc hl			;a9a1   ; HL al byte siguiente: byte alto
 	ld h,(hl)			;a9a2   ; byte alto
 	ld l,a			;a9a3   ; en HL
 	ld bc,orden_de_musica		;a9a4   ; al acabar, vuelve a leer
-	push bc			;a9a7   ; lo aparta
-	ex de,hl			;a9a8   ; cambia DE por HL
-	inc hl			;a9a9   ; avanza en la tabla
-	ld c,(hl)			;a9aa   ; de la tabla, byte bajo
-	inc hl			;a9ab   ; avanza en la tabla
-	ld b,(hl)			;a9ac   ; de la tabla, byte alto
-	inc hl			;a9ad   ; avanza en la tabla
-	ex de,hl			;a9ae   ; cambia DE por HL
+	push bc			;a9a7   ; guarda BC: se saca mas adelante, en otra parte
+	ex de,hl			;a9a8   ; HL pasa a DE: al acabar, vuelve a leer
+	inc hl			;a9a9   ; HL al byte siguiente, que es el que toca
+	ld c,(hl)			;a9aa   ; C, byte bajo de la direccion leida
+	inc hl			;a9ab   ; HL al byte siguiente, que es el que toca
+	ld b,(hl)			;a9ac   ; B, byte alto: a la rutina de la orden
+	inc hl			;a9ad   ; HL al byte siguiente, para la proxima
+	ex de,hl			;a9ae   ; HL pasa a DE, y al reves
 	jp (hl)			;a9af   ; a la rutina de la orden
 orden_de_musica_2:
-	inc hl			;a9b0   ; avanza en la tabla
-	inc hl			;a9b1   ; avanza en la tabla
-	inc hl			;a9b2   ; avanza en la tabla
-	djnz orden_de_musica_1		;a9b3   ; y asi hasta acabar
-	cp 0ffh		;a9b5   ; 0xFF: se acaba la lista
+	inc hl			;a9b0   ; HL al byte siguiente, para la proxima
+	inc hl			;a9b1   ; HL al byte siguiente, para la proxima
+	inc hl			;a9b2   ; HL al byte siguiente, para la proxima
+	djnz orden_de_musica_1		;a9b3   ; repite desde 0xA99B, 6 vueltas: lo que viene en la partitura
+	cp 0ffh		;a9b5   ; 0xFF: fin de la partitura
 	jr nz,nota		;a9b7   ; no: una nota
 	ld (ix+00eh),000h		;a9b9   ; estado del canal
-	ret			;a9bd   ; vuelve
+	ret			;a9bd   ; fin de orden_de_musica
 nota:		; Una nota: tono, octava y lo que dura
-	ex de,hl			;a9be   ; cambia DE por HL
+	ex de,hl			;a9be   ; HL pasa a DE, y al reves
 	ld b,001h		;a9bf   ; las envolventes, desde el principio
 	ld (ix+011h),b		;a9c1   ; espera de la de tono
 	ld (ix+008h),b		;a9c4   ; tramo de la de tono
 	ld (ix+012h),b		;a9c7   ; espera de la de volumen
 	ld (ix+00dh),b		;a9ca   ; tramo de la de volumen
-	dec b			;a9cd   ; cero
+	dec b			;a9cd   ; B a cero
 	ld (ix+00ch),b		;a9ce   ; por donde va la de volumen
 	ld (ix+009h),b		;a9d1   ; por donde va la de tono
 	ld c,(hl)			;a9d4   ; tono y octava
-	inc hl			;a9d5   ; avanza en la tabla
-	ld a,(hl)			;a9d6   ; lo lee de HL
-	inc hl			;a9d7   ; avanza en la tabla
+	inc hl			;a9d5   ; HL al byte siguiente: lo que dura la nota
+	ld a,(hl)			;a9d6   ; lo que dura la nota
+	inc hl			;a9d7   ; HL al byte siguiente, para la proxima
 	ld (ix+002h),a		;a9d8   ; lo que queda de nota
 	bit 7,c		;a9db   ; el bit 7: con ruido
 	jr z,pon_tono		;a9dd   ; si: el periodo de la nota
-	ld a,(hl)			;a9df   ; lo lee de HL
+	ld a,(hl)			;a9df   ; el tono del ruido
 	ld (0a823h),a		;a9e0   ; guarda el ruido
 	set 1,(ix+00eh)		;a9e3   ; pone el bit 1: estado del canal
 	set 3,(ix+00eh)		;a9e7   ; pone el bit 3: estado del canal
-	inc hl			;a9eb   ; avanza en la tabla
+	inc hl			;a9eb   ; HL al byte siguiente, para la proxima
 pon_tono:		; El periodo de la nota
 	ld (ix+007h),000h		;a9ec   ; volumen
 	ld (ix+000h),l		;a9f0   ; por donde va la partitura
@@ -1721,48 +1721,48 @@ pon_tono:		; El periodo de la nota
 	ld a,c			;a9fa   ; el tono y la octava
 	and 00fh		;a9fb   ; el tono
 	cp 00fh		;a9fd   ; 15: silencio
-	ret z			;a9ff   ; si es, vuelve
+	ret z			;a9ff   ; un silencio: no hay tono que poner
 	res 7,(ix+00eh)		;aa00   ; quita el bit 7: estado del canal
-	add a,a			;aa04   ; x 2
+	add a,a			;aa04   ; x 2: el tono
 	ld hl,0a86ch		;aa05   ; el periodo de las doce notas
-	call hl_mas_a		;aa08   ; HL + A
-	ld e,(hl)			;aa0b   ; de la tabla, byte bajo
-	inc hl			;aa0c   ; avanza en la tabla
-	ld d,(hl)			;aa0d   ; de la tabla, byte alto
+	call hl_mas_a		;aa08   ; HL + A, sin tocar otros registros: el periodo de las doce notas
+	ld e,(hl)			;aa0b   ; E, byte bajo de el periodo de las doce notas
+	inc hl			;aa0c   ; HL al byte siguiente de el periodo de las doce notas
+	ld d,(hl)			;aa0d   ; D, byte alto de el periodo de las doce notas
 	ld a,c			;aa0e   ; la octava
-	rrca			;aa0f   ; entre 16
-	rrca			;aa10   ; entre 16
-	rrca			;aa11   ; entre 16
-	rrca			;aa12   ; entre 16
+	rrca			;aa0f   ; entre 16: la octava
+	rrca			;aa10   ; entre 16: la octava
+	rrca			;aa11   ; entre 16: la octava
+	rrca			;aa12   ; entre 16: la octava
 	and 007h		;aa13   ; solo eso
-	ex de,hl			;aa15   ; cambia DE por HL
+	ex de,hl			;aa15   ; HL pasa a DE: el periodo de las doce notas
 	call baja_octavas		;aa16   ; divide el periodo entre dos por cada octava
 	ld (ix+003h),l		;aa19   ; periodo
 	ld (ix+004h),h		;aa1c   ; periodo, byte alto
 envolventes:		; Las dos envolventes
 	bit 7,(ix+00eh)		;aa1f   ; mira el bit 7: estado del canal
-	ret nz			;aa23   ; si no es, vuelve
+	ret nz			;aa23   ; es un silencio: sin envolventes
 	bit 2,(ix+00eh)		;aa24   ; mira el bit 2: estado del canal
-	ret nz			;aa28   ; si no es, vuelve
+	ret nz			;aa28   ; el canal esta callado: sin envolventes
 	ld a,(0a8b5h)		;aa29   ; la velocidad de la musica
-	push af			;aa2c   ; lo aparta
+	push af			;aa2c   ; guarda A y banderas mientras llama a envolvente_volumen
 envolventes_1:
-	push af			;aa2d   ; lo aparta
+	push af			;aa2d   ; guarda A y banderas mientras llama a envolvente_volumen
 	call envolvente_volumen		;aa2e   ; un paso de la envolvente de volumen
-	pop af			;aa31   ; lo recupera
+	pop af			;aa31   ; A y banderas otra vez: tantas veces como el ritmo
 	dec a			;aa32   ; tantas veces como el ritmo
-	jr nz,envolventes_1		;aa33   ; no: sigue en envolventes
-	pop af			;aa35   ; lo recupera
+	jr nz,envolventes_1		;aa33   ; no: atras, a 0xAA2D: un paso de la envolvente de volumen
+	pop af			;aa35   ; A y banderas otra vez: un paso de la envolvente de tono
 envolventes_2:
-	push af			;aa36   ; lo aparta
+	push af			;aa36   ; guarda A y banderas mientras llama a envolvente_tono
 	call envolvente_tono		;aa37   ; un paso de la envolvente de tono
-	pop af			;aa3a   ; lo recupera
+	pop af			;aa3a   ; A y banderas otra vez: y otras tantas
 	dec a			;aa3b   ; y otras tantas
-	jr nz,envolventes_2		;aa3c   ; no: sigue en envolventes
-	ret			;aa3e   ; vuelve
+	jr nz,envolventes_2		;aa3c   ; no: atras, a 0xAA36: un paso de la envolvente de tono
+	ret			;aa3e   ; fin de envolventes
 envolvente_tono:		; Un paso de la envolvente de tono
 	dec (ix+011h)		;aa3f   ; espera de la de tono
-	ret nz			;aa42   ; si no es, vuelve
+	ret nz			;aa42   ; aun no toca mover el tono
 	dec (ix+008h)		;aa43   ; tramo de la de tono
 	call z,tramo_de_tono		;aa46   ; el tramo siguiente de la de tono
 	ld a,(ix+00fh)		;aa49   ; ritmo de la de tono
@@ -1770,7 +1770,7 @@ envolvente_tono:		; Un paso de la envolvente de tono
 	ld a,(ix+013h)		;aa4f   ; cuanto cambia el periodo
 	ld d,000h		;aa52   ; con signo
 	bit 7,a		;aa54   ; negativo?
-	jr z,envolvente_tono_1		;aa56   ; si: sigue en envolvente_tono
+	jr z,envolvente_tono_1		;aa56   ; si: adelante, a 0xAA59: periodo
 	dec d			;aa58   ; negativo
 envolvente_tono_1:
 	ld l,(ix+003h)		;aa59   ; periodo
@@ -1780,109 +1780,109 @@ envolvente_tono_1:
 	ld (ix+003h),l		;aa61   ; periodo
 	ld (ix+004h),h		;aa64   ; periodo, byte alto
 	set 6,(ix+00eh)		;aa67   ; pone el bit 6: estado del canal
-	ret			;aa6b   ; vuelve
+	ret			;aa6b   ; fin de envolvente_tono
 tramo_de_tono:		; El tramo siguiente de la de tono
 	ld a,(ix+009h)		;aa6c   ; por donde va la de tono
 	ld l,(ix+005h)		;aa6f   ; envolvente de tono
 	ld h,(ix+006h)		;aa72   ; envolvente de tono, byte alto
-	call hl_mas_a		;aa75   ; HL + A
-	ld a,(hl)			;aa78   ; lo lee de HL
+	call hl_mas_a		;aa75   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;aa78   ; cuantas veces, o una marca
 	cp 07fh		;aa79   ; 0x7F: se queda asi
-	jr nz,tramo_de_tono_1		;aa7b   ; no: sigue en tramo_de_tono
+	jr nz,tramo_de_tono_1		;aa7b   ; no: adelante, a 0xAA8D: 0x80: vuelve a empezar
 	ld a,0ffh		;aa7d   ; 255 vueltas
 	ld (ix+011h),a		;aa7f   ; espera de la de tono
 	ld (ix+00fh),a		;aa82   ; ritmo de la de tono
 	ld (ix+008h),a		;aa85   ; tramo de la de tono
 	ld (ix+013h),000h		;aa88   ; cuanto cambia el periodo
-	ret			;aa8c   ; vuelve
+	ret			;aa8c   ; fin de tramo_de_tono
 tramo_de_tono_1:
 	cp 080h		;aa8d   ; 0x80: vuelve a empezar
-	jr nz,tramo_de_tono_2		;aa8f   ; no: sigue en tramo_de_tono
-	xor a			;aa91   ; cero
+	jr nz,tramo_de_tono_2		;aa8f   ; no: adelante, a 0xAA97: tramo de la de tono
+	xor a			;aa91   ; A a cero, para por donde va la de tono
 	ld (ix+009h),a		;aa92   ; por donde va la de tono
 	jr tramo_de_tono		;aa95   ; el tramo siguiente de la de tono
 tramo_de_tono_2:
 	ld (ix+008h),a		;aa97   ; tramo de la de tono
-	inc hl			;aa9a   ; avanza en la tabla
-	ld a,(hl)			;aa9b   ; lo lee de HL
+	inc hl			;aa9a   ; HL al byte siguiente: cuanto sube o baja el periodo
+	ld a,(hl)			;aa9b   ; cuanto sube o baja el periodo
 	ld (ix+013h),a		;aa9c   ; cuanto cambia el periodo
-	inc hl			;aa9f   ; avanza en la tabla
-	ld a,(hl)			;aaa0   ; lo lee de HL
+	inc hl			;aa9f   ; HL al byte siguiente: cada cuantas interrupciones
+	ld a,(hl)			;aaa0   ; cada cuantas interrupciones
 	ld (ix+00fh),a		;aaa1   ; ritmo de la de tono
 	ld (ix+011h),a		;aaa4   ; espera de la de tono
 	ld a,(ix+009h)		;aaa7   ; por donde va la de tono
 	add a,003h		;aaaa   ; tres bytes por tramo
 	ld (ix+009h),a		;aaac   ; por donde va la de tono
-	ret			;aaaf   ; vuelve
+	ret			;aaaf   ; fin de tramo_de_tono
 envolvente_volumen:		; Un paso de la envolvente de volumen
 	dec (ix+012h)		;aab0   ; espera de la de volumen
-	ret nz			;aab3   ; si no es, vuelve
+	ret nz			;aab3   ; aun no toca mover el volumen
 	dec (ix+00dh)		;aab4   ; tramo de la de volumen
 	call z,tramo_de_volumen		;aab7   ; el tramo siguiente de la de volumen
 	set 5,(ix+00eh)		;aaba   ; pone el bit 5: estado del canal
 	ld a,(ix+010h)		;aabe   ; ritmo de la de volumen
 	ld (ix+012h),a		;aac1   ; espera de la de volumen
 	bit 4,(ix+00eh)		;aac4   ; mira el bit 4: estado del canal
-	ret nz			;aac8   ; si no es, vuelve
+	ret nz			;aac8   ; el volumen lo lleva la envolvente del PSG
 	ld a,(ix+007h)		;aac9   ; volumen
 	add a,(ix+014h)		;aacc   ; cuanto cambia el volumen
 	and 00fh		;aacf   ; entre 0 y 15
 	ld (ix+007h),a		;aad1   ; volumen
 	ld c,a			;aad4   ; en C
-	ret			;aad5   ; vuelve
+	ret			;aad5   ; fin de envolvente_volumen
 tramo_de_volumen:		; El tramo siguiente de la de volumen
 	ld a,(ix+00ch)		;aad6   ; por donde va la de volumen
 	ld l,(ix+00ah)		;aad9   ; envolvente de volumen
 	ld h,(ix+00bh)		;aadc   ; envolvente de volumen, byte alto
-	call hl_mas_a		;aadf   ; HL + A
-	ld a,(hl)			;aae2   ; lo lee de HL
+	call hl_mas_a		;aadf   ; HL + A, sin tocar otros registros
+	ld a,(hl)			;aae2   ; cuantas veces, o una marca
 	cp 07fh		;aae3   ; 0x7F: se queda asi
-	jr nz,tramo_de_volumen_1		;aae5   ; no: sigue en tramo_de_volumen
+	jr nz,tramo_de_volumen_1		;aae5   ; no: adelante, a 0xAAF7: 0x80: vuelve a empezar
 	ld a,0ffh		;aae7   ; 255 vueltas
 	ld (ix+012h),a		;aae9   ; espera de la de volumen
 	ld (ix+010h),a		;aaec   ; ritmo de la de volumen
 	ld (ix+00dh),a		;aaef   ; tramo de la de volumen
 	ld (ix+014h),000h		;aaf2   ; cuanto cambia el volumen
-	ret			;aaf6   ; vuelve
+	ret			;aaf6   ; fin de tramo_de_volumen
 tramo_de_volumen_1:
 	cp 080h		;aaf7   ; 0x80: vuelve a empezar
-	jr nz,tramo_de_volumen_2		;aaf9   ; no: sigue en tramo_de_volumen
-	xor a			;aafb   ; cero
+	jr nz,tramo_de_volumen_2		;aaf9   ; no: adelante, a 0xAB01: el bit 7: usa la envolvente del PSG
+	xor a			;aafb   ; A a cero, para por donde va la de volumen
 	ld (ix+00ch),a		;aafc   ; por donde va la de volumen
 	jr tramo_de_volumen		;aaff   ; el tramo siguiente de la de volumen
 tramo_de_volumen_2:
 	bit 7,a		;ab01   ; el bit 7: usa la envolvente del PSG
-	jr z,tramo_de_volumen_3		;ab03   ; si: sigue en tramo_de_volumen
+	jr z,tramo_de_volumen_3		;ab03   ; si: adelante, a 0xAB28: tramo de la de volumen
 	and 00fh		;ab05   ; la forma
 	ld (0a822h),a		;ab07   ; guarda forma de la envolvente
-	inc hl			;ab0a   ; avanza en la tabla
-	ld a,(hl)			;ab0b   ; lo lee de HL
+	inc hl			;ab0a   ; HL al byte siguiente: el periodo de la envolvente, byte bajo
+	ld a,(hl)			;ab0b   ; el periodo de la envolvente, byte bajo
 	ld (0a820h),a		;ab0c   ; guarda envolvente, byte bajo
-	inc hl			;ab0f   ; avanza en la tabla
-	ld a,(hl)			;ab10   ; lo lee de HL
+	inc hl			;ab0f   ; HL al byte siguiente: el periodo de la envolvente, byte alto
+	ld a,(hl)			;ab10   ; el periodo de la envolvente, byte alto
 	ld (0a821h),a		;ab11   ; guarda envolvente, byte alto
-	inc hl			;ab14   ; avanza en la tabla
-	ld a,(hl)			;ab15   ; lo lee de HL
+	inc hl			;ab14   ; HL al byte siguiente: cuanto dura
+	ld a,(hl)			;ab15   ; cuanto dura
 	ld (ix+012h),a		;ab16   ; espera de la de volumen
 	ld (ix+00dh),001h		;ab19   ; tramo de la de volumen
 	set 4,(ix+00eh)		;ab1d   ; pone el bit 4: estado del canal
 	ld a,(ix+00ch)		;ab21   ; por donde va la de volumen
 	add a,004h		;ab24   ; cuatro bytes de estos
-	jr tramo_de_volumen_4		;ab26   ; sigue en tramo_de_volumen
+	jr tramo_de_volumen_4		;ab26   ; adelante, a 0xAB3D: por donde va la de volumen
 tramo_de_volumen_3:
 	ld (ix+00dh),a		;ab28   ; tramo de la de volumen
-	inc hl			;ab2b   ; avanza en la tabla
-	ld a,(hl)			;ab2c   ; lo lee de HL
+	inc hl			;ab2b   ; HL al byte siguiente: cuanto sube o baja el volumen
+	ld a,(hl)			;ab2c   ; cuanto sube o baja el volumen
 	ld (ix+014h),a		;ab2d   ; cuanto cambia el volumen
-	inc hl			;ab30   ; avanza en la tabla
-	ld a,(hl)			;ab31   ; lo lee de HL
+	inc hl			;ab30   ; HL al byte siguiente: cada cuantas interrupciones
+	ld a,(hl)			;ab31   ; cada cuantas interrupciones
 	ld (ix+010h),a		;ab32   ; ritmo de la de volumen
 	ld (ix+012h),a		;ab35   ; espera de la de volumen
 	ld a,(ix+00ch)		;ab38   ; por donde va la de volumen
 	add a,003h		;ab3b   ; tres bytes por tramo
 tramo_de_volumen_4:
 	ld (ix+00ch),a		;ab3d   ; por donde va la de volumen
-	ret			;ab40   ; vuelve
+	ret			;ab40   ; fin de tramo_de_volumen
 
 ; ----------------------------------------------------------------------
 ; DATOS ordenes_de_musica: Las seis ordenes de las partituras
@@ -1899,56 +1899,56 @@ DATA_ordenes_de_musica:
 m_salta:		; Orden 0xF9: la partitura sigue en otro sitio
 	ld d,b			;ab53   ; la partitura, byte alto
 	ld e,c			;ab54   ; byte bajo
-	ret			;ab55   ; vuelve
+	ret			;ab55   ; fin de m_salta
 m_canal_b:		; Orden 0xFE: empieza otra partitura en el canal B
 	ld (0a83fh),bc		;ab56   ; donde empieza la del canal B
 	ld a,005h		;ab5a   ; suena, y empieza ahora
 	ld (0a84dh),a		;ab5c   ; su estado
 	ld a,001h		;ab5f   ; una vuelta: a leer
 	ld (0a841h),a		;ab61   ; lo que queda de nota
-	ret			;ab64   ; vuelve
+	ret			;ab64   ; fin de m_canal_b
 m_canal_c:		; Orden 0xFD: empieza otra partitura en el canal C
 	ld (0a857h),bc		;ab65   ; donde empieza la del canal C
 	ld a,005h		;ab69   ; suena, y empieza ahora
 	ld (0a865h),a		;ab6b   ; guarda estado del canal C
 	ld a,001h		;ab6e   ; una vuelta: a leer
 	ld (0a859h),a		;ab70   ; guarda lo que queda de nota en el canal C
-	ret			;ab73   ; vuelve
+	ret			;ab73   ; fin de m_canal_c
 m_env_tono:		; Orden 0xFB: cambia la envolvente de tono
 	ld (ix+005h),c		;ab74   ; envolvente de tono
 	ld (ix+006h),b		;ab77   ; envolvente de tono, byte alto
-	ret			;ab7a   ; vuelve
+	ret			;ab7a   ; fin de m_env_tono
 m_env_volumen:		; Orden 0xFA: cambia la envolvente de volumen
 	ld (ix+00ah),c		;ab7b   ; envolvente de volumen
 	ld (ix+00bh),b		;ab7e   ; envolvente de volumen, byte alto
-	ret			;ab81   ; vuelve
+	ret			;ab81   ; fin de m_env_volumen
 m_nada:		; Orden 0xFC: nada
-	ret			;ab82   ; vuelve
+	ret			;ab82   ; esta orden no hace nada
 hl_mas_a:		; HL + A
-	add a,l			;ab83   ; HL + A
-	ld l,a			;ab84   ; HL + A
-	adc a,h			;ab85   ; HL + A
-	sub l			;ab86   ; HL + A
-	ld h,a			;ab87   ; HL + A
-	ret			;ab88   ; vuelve
+	add a,l			;ab83   ; HL + A, sin tocar otros registros
+	ld l,a			;ab84   ; L, ya sumado
+	adc a,h			;ab85   ; el acarreo pasa a H
+	sub l			;ab86   ; sin contar L dos veces
+	ld h,a			;ab87   ; H, ya sumado: HL listo
+	ret			;ab88   ; esta orden no hace nada
 psg:		; Escribe C en el registro A del PSG
 	ld b,c			;ab89   ; el valor
-	push bc			;ab8a   ; lo aparta
+	push bc			;ab8a   ; guarda BC, que saldra en A y banderas
 	out (0a0h),a		;ab8b   ; elige el registro del PSG
-	pop af			;ab8d   ; lo recupera
+	pop af			;ab8d   ; A y banderas, con lo que habia en BC
 	out (0a1h),a		;ab8e   ; su valor
-	ret			;ab90   ; vuelve
+	ret			;ab90   ; fin de psg
 baja_octavas:		; Divide el periodo entre dos por cada octava
-	and a			;ab91   ; es cero?
-	ret z			;ab92   ; si es, vuelve
+	and a			;ab91   ; mira si A es cero
+	ret z			;ab92   ; octava 0: tal como viene de la tabla
 	dec a			;ab93   ; la octava 1 es la de la tabla
-	ret z			;ab94   ; si es, vuelve
+	ret z			;ab94   ; octava 1: tal como viene de la tabla
 baja_octavas_1:
-	srl h		;ab95   ; entre 2
+	srl h		;ab95   ; el periodo entre 2: una octava mas aguda
 	rr l		;ab97   ; y la parte baja
 	dec a			;ab99   ; una octava menos
-	jr nz,baja_octavas_1		;ab9a   ; no: sigue en baja_octavas
-	ret			;ab9c   ; vuelve
+	jr nz,baja_octavas_1		;ab9a   ; no: atras, a 0xAB95: el periodo entre 2: una octava mas aguda
+	ret			;ab9c   ; fin de baja_octavas
 calla:		; Los tres canales, callados
 	ld a,084h		;ab9d   ; 0x84: callado
 	ld (0a835h),a		;ab9f   ; el canal A
@@ -1958,96 +1958,96 @@ calla:		; Los tres canales, callados
 	ld a,007h		;abaa   ; el mezclador
 	jp psg		;abac   ; escribe C en el registro A del PSG
 interrupcion:		; La interrupcion: llama a la de la BIOS
-	di			;abaf   ; sin interrupciones
-	push af			;abb0   ; lo aparta
-	push bc			;abb1   ; lo aparta
-	push hl			;abb2   ; lo aparta
-	push de			;abb3   ; lo aparta
-	push ix		;abb4   ; lo aparta
-	push iy		;abb6   ; lo aparta
-	ex af,af'			;abb8   ; los otros A y banderas
-	push af			;abb9   ; lo aparta
-	exx			;abba   ; los otros registros
-	push bc			;abbb   ; lo aparta
-	push hl			;abbc   ; lo aparta
-	push de			;abbd   ; lo aparta
+	di			;abaf   ; sin interrupciones: va a usar la pila o el VDP
+	push af			;abb0   ; guarda A y banderas mientras llama a llama_a_ranura
+	push bc			;abb1   ; guarda BC mientras llama a llama_a_ranura
+	push hl			;abb2   ; guarda HL mientras llama a llama_a_ranura
+	push de			;abb3   ; guarda DE mientras llama a llama_a_ranura
+	push ix		;abb4   ; guarda IX mientras llama a llama_a_ranura
+	push iy		;abb6   ; guarda IY mientras llama a llama_a_ranura
+	ex af,af'			;abb8   ; guarda A en el otro juego
+	push af			;abb9   ; guarda A y banderas mientras llama a llama_a_ranura
+	exx			;abba   ; cambia al otro juego de registros: la interrupcion
+	push bc			;abbb   ; guarda BC mientras llama a llama_a_ranura
+	push hl			;abbc   ; guarda HL mientras llama a llama_a_ranura
+	push de			;abbd   ; guarda DE mientras llama a llama_a_ranura
 	ld ix,00038h		;abbe   ; la interrupcion
 	ld iy,(0fcc0h)		;abc2   ; BIOS: la ranura de la ROM
 	call llama_a_ranura		;abc6   ; llama a una rutina de otra ranura
-	pop de			;abc9   ; lo recupera
-	pop hl			;abca   ; lo recupera
-	pop bc			;abcb   ; lo recupera
-	exx			;abcc   ; los otros registros
-	pop af			;abcd   ; lo recupera
-	ex af,af'			;abce   ; los otros A y banderas
-	pop iy		;abcf   ; lo recupera
-	pop ix		;abd1   ; lo recupera
-	pop de			;abd3   ; lo recupera
-	pop hl			;abd4   ; lo recupera
-	pop bc			;abd5   ; lo recupera
-	pop af			;abd6   ; lo recupera
-	ret			;abd7   ; vuelve
+	pop de			;abc9   ; DE otra vez, como en 0xABBD
+	pop hl			;abca   ; HL otra vez, como en 0xABBC
+	pop bc			;abcb   ; BC otra vez, como en 0xABBB
+	exx			;abcc   ; vuelve a los de antes
+	pop af			;abcd   ; A y banderas otra vez, como en 0xABB9
+	ex af,af'			;abce   ; recupera el A guardado
+	pop iy		;abcf   ; IY otra vez, como en 0xABB6
+	pop ix		;abd1   ; IX otra vez, como en 0xABB4
+	pop de			;abd3   ; DE otra vez, como en 0xABB3
+	pop hl			;abd4   ; HL otra vez, como en 0xABB2
+	pop bc			;abd5   ; BC otra vez, como en 0xABB1
+	pop af			;abd6   ; A y banderas otra vez, como en 0xABB0
+	ret			;abd7   ; fin de interrupcion
 llama_a_ranura:		; Llama a una rutina de otra ranura
-	exx			;abd8   ; los otros registros
-	ex af,af'			;abd9   ; los otros A y banderas
-	push iy		;abda   ; lo aparta
-	pop af			;abdc   ; lo recupera
-	push ix		;abdd   ; lo aparta
-	pop hl			;abdf   ; lo recupera
+	exx			;abd8   ; cambia al otro juego de registros
+	ex af,af'			;abd9   ; guarda A en el otro juego
+	push iy		;abda   ; IY pasa a A y banderas
+	pop af			;abdc   ; y ya esta en A y banderas
+	push ix		;abdd   ; IX pasa a HL
+	pop hl			;abdf   ; y ya esta en HL
 	call mascaras_de_ranura		;abe0   ; prepara las mascaras de la ranura
 	jp m,ranura_ampliada		;abe3   ; salta: la ranura es ampliada
 	in a,(0a8h)		;abe6   ; las ranuras de las cuatro paginas
-	push af			;abe8   ; lo aparta
+	push af			;abe8   ; guarda A y banderas: se saca mas adelante, en otra parte
 	and c			;abe9   ; sin esa pagina
 	or b			;abea   ; con la suya
-	exx			;abeb   ; los otros registros
+	exx			;abeb   ; vuelve a los de antes
 	jp 0f38ch		;abec   ; BIOS CLPRIM - Routine that calls a routine in a primary slot | BIOS: cambia, llama y vuelve
 mascaras_de_ranura:		; Prepara las mascaras de la ranura
-	di			;abef   ; sin interrupciones
-	push af			;abf0   ; lo aparta
+	di			;abef   ; sin interrupciones mientras: la ranura
+	push af			;abf0   ; guarda la ranura
 	ld a,h			;abf1   ; la direccion
-	rlca			;abf2   ; los bits altos, abajo
-	rlca			;abf3   ; los bits altos, abajo
+	rlca			;abf2   ; los bits altos, abajo: la direccion
+	rlca			;abf3   ; los bits altos, abajo: la direccion
 	and 003h		;abf4   ; la pagina
 	ld e,a			;abf6   ; en E
 	ld a,0c0h		;abf7   ; la mascara de la pagina
 mascaras_de_ranura_1:
-	rlca			;abf9   ; los bits altos, abajo
-	rlca			;abfa   ; los bits altos, abajo
+	rlca			;abf9   ; la mascara, a la pagina siguiente
+	rlca			;abfa   ; la mascara, a la pagina siguiente
 	dec e			;abfb   ; una pagina menos
-	jp p,mascaras_de_ranura_1		;abfc   ; salta: sigue en mascaras_de_ranura
+	jp p,mascaras_de_ranura_1		;abfc   ; hasta la pagina que toca
 	ld e,a			;abff   ; la mascara
 	cpl			;ac00   ; lo contrario
 	ld c,a			;ac01   ; en C
-	pop af			;ac02   ; lo recupera
-	push af			;ac03   ; lo aparta
+	pop af			;ac02   ; A y banderas otra vez: la ranura
+	push af			;ac03   ; guarda A y banderas: el bucle lo gasta
 	and 003h		;ac04   ; la ranura
 	inc a			;ac06   ; una mas
 	ld b,a			;ac07   ; en B
 	ld a,0abh		;ac08   ; para sumar de 0x55 en 0x55
 mascaras_de_ranura_2:
 	add a,055h		;ac0a   ; la ranura, repetida en las cuatro paginas
-	djnz mascaras_de_ranura_2		;ac0c   ; y asi hasta acabar
+	djnz mascaras_de_ranura_2		;ac0c   ; repite desde 0xAC0A, B vueltas: la ranura
 	ld d,a			;ac0e   ; se guarda
 	and e			;ac0f   ; solo en la suya
 	ld b,a			;ac10   ; en B
-	pop af			;ac11   ; lo recupera
-	and a			;ac12   ; es cero?
-	ret			;ac13   ; vuelve
+	pop af			;ac11   ; A y banderas otra vez, como en 0xAC03
+	and a			;ac12   ; sale sin acarreo, y con Z si A es cero
+	ret			;ac13   ; sale con Z si A es cero, y sin acarreo de mascaras_de_ranura
 ranura_ampliada:		; La ranura es ampliada
-	push af			;ac14   ; lo aparta
+	push af			;ac14   ; guarda la ranura
 	and 003h		;ac15   ; es la ranura 0?
-	jr nz,ranura_ampliada_1		;ac17   ; no: sigue en ranura_ampliada
+	jr nz,ranura_ampliada_1		;ac17   ; no: adelante, a 0xAC1F: pone la subranura
 	ld a,h			;ac19   ; la direccion
 	and 0c0h		;ac1a   ; es la pagina 0?
 	jp z,a_la_pagina_0		;ac1c   ; si: llamada a la pagina 0 de una ranura ampliada
 ranura_ampliada_1:
-	pop af			;ac1f   ; lo recupera
+	pop af			;ac1f   ; A y banderas otra vez: pone la subranura
 	call pon_subranura		;ac20   ; pone la subranura
-	push af			;ac23   ; lo aparta
-	pop iy		;ac24   ; lo recupera
-	push hl			;ac26   ; lo aparta
-	push bc			;ac27   ; lo aparta
+	push af			;ac23   ; A y banderas pasa a IY
+	pop iy		;ac24   ; y ya esta en IY
+	push hl			;ac26   ; guarda HL, que saldra en DE
+	push bc			;ac27   ; guarda BC mientras llama a llama_a_ranura
 	ld c,a			;ac28   ; la ranura
 	ld b,000h		;ac29   ; en BC
 	ld a,l			;ac2b   ; lo que habia
@@ -2055,42 +2055,42 @@ ranura_ampliada_1:
 	or d			;ac2d   ; con la nueva
 	ld hl,0fcc5h		;ac2e   ; BIOS: lo que hay en cada subranura
 	add hl,bc			;ac31   ; la de esta
-	ld (hl),a			;ac32   ; lo escribe en HL
-	push hl			;ac33   ; lo aparta
-	ex af,af'			;ac34   ; los otros A y banderas
-	exx			;ac35   ; los otros registros
+	ld (hl),a			;ac32   ; lo guarda en BIOS: lo que hay en cada subranura
+	push hl			;ac33   ; guarda HL mientras llama a llama_a_ranura
+	ex af,af'			;ac34   ; guarda A en el otro juego: llama a una rutina de otra ranura
+	exx			;ac35   ; cambia al otro juego de registros: llama a una rutina de otra ranura
 	call llama_a_ranura		;ac36   ; llama a una rutina de otra ranura
-	exx			;ac39   ; los otros registros
-	ex af,af'			;ac3a   ; los otros A y banderas
-	pop hl			;ac3b   ; lo recupera
-	pop bc			;ac3c   ; lo recupera
-	pop de			;ac3d   ; lo recupera
+	exx			;ac39   ; vuelve a los de antes
+	ex af,af'			;ac3a   ; recupera el A guardado
+	pop hl			;ac3b   ; HL otra vez: estaban puestas las interrupciones
+	pop bc			;ac3c   ; BC otra vez: estaban puestas las interrupciones
+	pop de			;ac3d   ; DE, con lo que habia en HL
 	ld a,i		;ac3e   ; estaban puestas las interrupciones?
-	push af			;ac40   ; lo aparta
+	push af			;ac40   ; guarda si habia interrupciones
 	ld a,b			;ac41   ; lo que habia de ranuras
 	and 03fh		;ac42   ; sin la pagina 3
 	or c			;ac44   ; con la de la ampliada
-	di			;ac45   ; sin interrupciones
+	di			;ac45   ; sin interrupciones mientras: las ranuras de las cuatro paginas
 	out (0a8h),a		;ac46   ; las ranuras de las cuatro paginas
 	ld a,e			;ac48   ; la subranura de antes
 	ld (0ffffh),a		;ac49   ; la deja como estaba
 	ld a,b			;ac4c   ; las ranuras de antes
 	out (0a8h),a		;ac4d   ; las ranuras de las cuatro paginas
 	ld (hl),e			;ac4f   ; y lo apunta
-	pop af			;ac50   ; lo recupera
-	jp po,ranura_ampliada_2		;ac51   ; salta: sigue en ranura_ampliada
-	ei			;ac54   ; con interrupciones
+	pop af			;ac50   ; A y banderas otra vez: no las habia: vuelve sin ellas
+	jp po,ranura_ampliada_2		;ac51   ; no las habia: vuelve sin ellas
+	ei			;ac54   ; vuelven las interrupciones, y con ellas la musica
 ranura_ampliada_2:
-	ex af,af'			;ac55   ; los otros A y banderas
-	exx			;ac56   ; los otros registros
-	ret			;ac57   ; vuelve
+	ex af,af'			;ac55   ; guarda A en el otro juego
+	exx			;ac56   ; cambia al otro juego de registros
+	ret			;ac57   ; fin de ranura_ampliada
 pon_subranura:		; Pone la subranura
-	push af			;ac58   ; lo aparta
+	push af			;ac58   ; guarda la ranura
 	ld a,d			;ac59   ; la ranura
 	and 0c0h		;ac5a   ; solo la de la pagina 3
 	ld c,a			;ac5c   ; en C
-	pop af			;ac5d   ; lo recupera
-	push af			;ac5e   ; lo aparta
+	pop af			;ac5d   ; A y banderas otra vez: la ranura
+	push af			;ac5e   ; guarda la ranura
 	ld d,a			;ac5f   ; la ranura entera
 	in a,(0a8h)		;ac60   ; las ranuras de las cuatro paginas
 	ld b,a			;ac62   ; en B
@@ -2098,19 +2098,19 @@ pon_subranura:		; Pone la subranura
 	or c			;ac65   ; con esta
 	out (0a8h),a		;ac66   ; las ranuras de las cuatro paginas
 	ld a,d			;ac68   ; la ranura entera
-	rrca			;ac69   ; los bits bajos, arriba
-	rrca			;ac6a   ; los bits bajos, arriba
+	rrca			;ac69   ; los bits bajos, arriba: la ranura entera
+	rrca			;ac6a   ; los bits bajos, arriba: la ranura entera
 	and 003h		;ac6b   ; la subranura
 	ld d,a			;ac6d   ; en D
 	ld a,0abh		;ac6e   ; para sumar de 0x55 en 0x55
 pon_subranura_1:
 	add a,055h		;ac70   ; repetida en las cuatro paginas
 	dec d			;ac72   ; una menos
-	jp p,pon_subranura_1		;ac73   ; salta: sigue en pon_subranura
+	jp p,pon_subranura_1		;ac73   ; hasta la subranura que toca
 	and e			;ac76   ; solo en la suya
 	ld d,a			;ac77   ; en D
 	ld a,e			;ac78   ; la mascara
-	cpl			;ac79   ; al reves
+	cpl			;ac79   ; la mascara, al reves: las paginas que no se tocan
 	ld h,a			;ac7a   ; en H
 	ld a,(0ffffh)		;ac7b   ; las subranuras que hay
 	cpl			;ac7e   ; se leen del reves
@@ -2120,15 +2120,15 @@ pon_subranura_1:
 	ld (0ffffh),a		;ac82   ; puesta
 	ld a,b			;ac85   ; las ranuras de antes
 	out (0a8h),a		;ac86   ; las ranuras de las cuatro paginas
-	pop af			;ac88   ; lo recupera
+	pop af			;ac88   ; A y banderas otra vez: la ranura
 	and 003h		;ac89   ; la ranura
-	ret			;ac8b   ; vuelve
+	ret			;ac8b   ; fin de pon_subranura
 a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
-	pop af			;ac8c   ; lo recupera
+	pop af			;ac8c   ; saca A y banderas, que se guardo antes de llegar aqui
 	ld d,0fch		;ac8d   ; la mascara de la pagina 0
 	and 00ch		;ac8f   ; la subranura
-	rrca			;ac91   ; los bits bajos, arriba
-	rrca			;ac92   ; los bits bajos, arriba
+	rrca			;ac91   ; los bits bajos, arriba: la subranura
+	rrca			;ac92   ; los bits bajos, arriba: la subranura
 	ld h,a			;ac93   ; en H
 	in a,(0a8h)		;ac94   ; las ranuras de las cuatro paginas
 	ld b,a			;ac96   ; en B
@@ -2146,14 +2146,14 @@ a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
 	out (0a8h),a		;aca8   ; las ranuras de las cuatro paginas
 	ld a,b			;acaa   ; lo de antes
 	ld (0ffc5h),a		;acab   ; BIOS: por si salta desde ahi
-	push bc			;acae   ; lo aparta
-	exx			;acaf   ; los otros registros
-	ex af,af'			;acb0   ; los otros A y banderas
+	push bc			;acae   ; guarda BC mientras llama a la BIOS
+	exx			;acaf   ; cambia al otro juego de registros: BIOS: cambia, llama y vuelve
+	ex af,af'			;acb0   ; guarda A en el otro juego: BIOS: cambia, llama y vuelve
 	call 0f398h		;acb1   ; BIOS: cambia, llama y vuelve
-	di			;acb4   ; sin interrupciones
-	ex af,af'			;acb5   ; los otros A y banderas
-	exx			;acb6   ; los otros registros
-	pop bc			;acb7   ; lo recupera
+	di			;acb4   ; sin interrupciones mientras: lo de antes
+	ex af,af'			;acb5   ; recupera el A guardado: lo de antes
+	exx			;acb6   ; vuelve a los de antes: lo de antes
+	pop bc			;acb7   ; BC otra vez: lo de antes
 	ld a,b			;acb8   ; lo de antes
 	and 03fh		;acb9   ; sin la pagina 3
 	out (0a8h),a		;acbb   ; las ranuras de las cuatro paginas
@@ -2163,9 +2163,9 @@ a_la_pagina_0:		; Llamada a la pagina 0 de una ranura ampliada
 	out (0a8h),a		;acc2   ; las ranuras de las cuatro paginas
 	ld a,c			;acc4   ; la subranura de antes
 	ld (0fcc5h),a		;acc5   ; y apuntada
-	ex af,af'			;acc8   ; los otros A y banderas
-	exx			;acc9   ; los otros registros
-	ret			;acca   ; vuelve
+	ex af,af'			;acc8   ; guarda A en el otro juego
+	exx			;acc9   ; cambia al otro juego de registros
+	ret			;acca   ; fin de a_la_pagina_0
 
 ; ----------------------------------------------------------------------
 ; DATOS trazos: Los trazos de las letras: cada byte, un punto; 0xF0 a 0xFF,

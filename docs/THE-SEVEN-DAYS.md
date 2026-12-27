@@ -55,7 +55,30 @@ The first and seventh letters of *quatuor* are **Q** and **R**. They must be hel
 
 *Without gloves, it does.*
 
-Jorge puts out the lamp and runs away with the book. **You have to catch him in the dark** in screen 67:
+## The chase in the dark
+
+Suddenly everything goes black: Jorge takes the book from you and runs. **He hides in screen 67**, and you have to get down to his level, right at the bottom.
+
+From where you picked up the book, facing the desk. Turn the way it says and walk that many steps:
+
+| | |
+|---|---|
+| The secret room | right 7, left 4, right 12 |
+| The mirror room | right 2, left 2, right 8, left 8, left 10, left 8, right 4, left 2, right 4 |
+| **In the dark** | **left 2, right 46, left 9** |
+
+![the plan of the chase](imagenes/plano_huida_en.png)
+
+*The way, on the plan of the library.*
+
+- **Listen to your footsteps.** They sound only when you move forward, once per step. If you press and hear nothing, there is a wall in front of you, or Adso: the down arrow clears the way.
+- The secret room, the mirror room and screen 67 **can be seen even without light**. The truly dark part is the stretch in between.
+- The circle of light goes with Adso, not with you.
+- The lamp lasts 1,536 turns of the game inside the library. The way uses 169: **come with a nearly spent lamp and it runs out**, and you lose.
+
+![the chase](imagenes/huida.gif)
+
+*The whole way, walked with nothing but the keys: 64 seconds until "he is eating the book, master".*
 
 ![the ending](imagenes/final.gif)
 
