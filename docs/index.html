@@ -1,0 +1,99 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Abad&iacute;a del Crimen - commented disassembly</title>
+<style>
+:root{--tinta:#cfd0d4;--suave:#83868f;--fondo:#000;--panel:#0c0e13;--linea:#23262e;
+  --rojo:#ff897d;--cyan:#65dbef;--verde:#3eb849;--oro:#ded087}
+@media (prefers-color-scheme:light){:root{--tinta:#191a1e;--suave:#5a5d66;--fondo:#e9e7e1;
+  --panel:#f7f6f2;--linea:#d0cdc5;--rojo:#b23f34;--cyan:#1c6b7c;--verde:#2b7734;--oro:#8a7420}}
+:root[data-theme="dark"]{--tinta:#cfd0d4;--suave:#83868f;--fondo:#000;--panel:#0c0e13;
+  --linea:#23262e;--rojo:#ff897d;--cyan:#65dbef;--verde:#3eb849;--oro:#ded087}
+:root[data-theme="light"]{--tinta:#191a1e;--suave:#5a5d66;--fondo:#e9e7e1;--panel:#f7f6f2;
+  --linea:#d0cdc5;--rojo:#b23f34;--cyan:#1c6b7c;--verde:#2b7734;--oro:#8a7420}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);padding:0 1.25rem 6rem;
+  font:15px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.w{max-width:1120px;margin:0 auto}
+.n{max-width:68ch}
+h1,h2,h3,h4{font-weight:400;text-wrap:balance}
+a{color:var(--cyan)}
+img{image-rendering:pixelated;max-width:100%;height:auto;display:block}
+header.top{display:flex;flex-direction:column;align-items:center;gap:1.5rem;
+  padding:4rem 0 2rem;text-align:center}
+header.top img{width:min(100%,642px)}
+.claim{max-width:60ch;color:var(--suave);font-size:1.05rem}
+.claim b{color:var(--tinta);font-weight:400}
+.ficha{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.5rem;width:100%;
+  font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);
+  border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);padding:.85rem 0}
+.ficha b{color:var(--rojo);font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:1.25rem;justify-content:center;padding:1.25rem 0;
+  font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+nav a{color:var(--suave);text-decoration:none;border-bottom:1px solid transparent}
+nav a:hover,nav a:focus{color:var(--tinta);border-bottom-color:var(--rojo)}
+nav.docs{border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);
+  margin-bottom:1rem}
+section{margin-top:4.5rem;scroll-margin-top:1rem}
+section>h2{font-size:1rem;letter-spacing:.1em;text-transform:uppercase;
+  border-left:3px solid var(--rojo);padding-left:.9rem;margin:0 0 1.5rem}
+.cifras{display:grid;gap:1px;background:var(--linea);border:1px solid var(--linea);
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.cifra{background:var(--panel);padding:1.1rem}
+.cifra b{display:block;font-size:1.7rem;color:var(--oro);font-weight:400;
+  font-variant-numeric:tabular-nums;line-height:1.2}
+.cifra span{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--suave)}
+.hall{border-top:1px solid var(--linea);padding-top:1.75rem;margin-top:2.5rem}
+.hall:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.hall h3{margin:0 0 .75rem;font-size:1.15rem;color:var(--rojo)}
+.hall h4{color:var(--oro);margin:1.5rem 0 .5rem;font-size:.95rem}
+.hall p{margin:0 0 1rem}
+pre.asm{background:var(--panel);border-left:2px solid var(--verde);margin:1.25rem 0;
+  padding:1rem 1.1rem;overflow-x:auto;font-size:13px;line-height:1.6;color:var(--tinta)}
+.par{display:grid;gap:1.25rem;grid-template-columns:1fr}
+@media(min-width:820px){.par{grid-template-columns:1fr 1fr}}
+.par figure{margin:0}
+table{border-collapse:collapse;width:100%;margin:1.25rem 0;font-size:13px;display:block;
+  overflow-x:auto}
+th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--linea)}
+th{color:var(--suave);font-weight:400;font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+td.num{font-variant-numeric:tabular-nums;color:var(--oro)}
+.nivel{margin-top:2rem}
+.nivel h3{margin:0 0 .9rem;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase}
+.nivel em{color:var(--cyan);font-style:normal}
+.sep{color:var(--suave);margin:0 .6rem}
+.rejilla{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.rejilla figure{margin:0;background:var(--panel);box-shadow:0 0 0 1px var(--linea)}
+.rejilla figcaption{display:flex;justify-content:space-between;padding:.45rem .65rem;
+  font-size:11px;color:var(--suave);border-top:1px solid var(--linea)}
+.dir{font-variant-numeric:tabular-nums;color:var(--verde)}
+footer{margin-top:5rem;padding-top:1.5rem;border-top:1px solid var(--linea);
+  color:var(--suave);font-size:12px}
+
+/* Aviso de trabajo en curso: tiene que verse antes que las cifras, porque un
+   100% mal leido hace mas dano que no ponerlo. */
+.aviso{background:#3a2a10;border-left:3px solid var(--oro);margin:1.5rem auto;
+  padding:1rem 1.2rem;max-width:900px;border-radius:4px}
+.aviso p{margin:0;color:var(--tinta);font-size:15px;line-height:1.65}
+.galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:1.5rem;margin:1.5rem 0}
+.galeria figure{margin:0}
+.galeria img{width:100%;height:auto;image-rendering:pixelated;
+  border:1px solid var(--linea);border-radius:3px}
+.galeria figcaption{color:var(--suave);font-size:13px;margin-top:.5rem}
+td audio{min-width:270px}
+audio{display:block;width:100%;max-width:640px;margin:.75rem 0 1.5rem}
+</style>
+<header class="top">
+  <img src="data:image/png;base64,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" alt="La Abadía del Crimen">
+  <p class="claim">Seven days, five dead and a book nobody must read. Here is <b>the whole abbey on a plan, with the way through the labyrinth</b>, and <b>what every monk does at every hour</b>. And what the tape was hiding: <b>a piece of the original source code, the keys used to test the game and why the music sounds higher than it was written</b>.</p>
+  <p class="ficha">Opera Soft - <b>1987</b> - Author: <b>Paco Men&eacute;ndez</b>; graphics: <b>Juan Delc&aacute;n</b> - <b>92</b> screens and <b>3</b> floors - <b>tape</b> - <b>MSX</b>, 64 KB - Dump <b>2742f340...</b></p>
+</header>
+<p class="ficha" style="border:1px solid var(--oro);padding:.8em 1em;margin:1.5em 0">
+<b>There are no screenshots from another emulator here.</b> Every picture comes from <b>the tape's own data</b> or from <b>running it</b> on an emulator of ours. Many scenes are reached by writing the day, the hour and everyone's position into memory.</p>
+<nav><a href="THE-GAME.html">The game</a><a href="THE-MAP.html">The map</a><a href="THE-SCREENS.html">The screens</a><a href="THE-MONKS.html">The monks</a><a href="THE-SEVEN-DAYS.html">The seven days</a><a href="THE-PHRASES.html">The phrases</a><a href="THE-SOUND.html">The sound</a><span style="opacity:.35">|</span><a href="SECRETS-AND-BUGS.html">Secrets and bugs</a><span style="opacity:.35">|</span><a href="THE-SCENERY.html">The scenery language</a><a href="THE-COMPRESSION.html">The compression</a><a href="UNDER-THE-HOOD.html">Under the hood</a><a href="es/" style="margin-left:auto;color:var(--oro)">En castellano</a></nav>
+<section id="numbers">
+  <h2>The tape in numbers</h2>
+  <div class="cifras"><div class="cifra"><b>100%</b><span>of the binary explained</span></div><div class="cifra"><b>1,933</b><span>routines and labels</span></div><div class="cifra"><b>100.0%</b><span>of the listing commented</span></div><div class="cifra"><b>22,401</b><span>bytes of code</span></div><div class="cifra"><b>72,453</b><span>bytes of data</span></div><div class="cifra"><b>0</b><span>bytes unidentified</span></div></div>
+</section>
+<section id="pages"><h2>What is inside</h2><div class="hall"><h3>The game</h3><ul><li><a href="THE-GAME.html">The game</a>: the keys, the obsequium, the hours and saving.</li><li><a href="THE-MAP.html">The map</a>: the three floors, the doors and the way through the labyrinth.</li><li><a href="THE-SCREENS.html">The screens</a>: all 92, one by one.</li><li><a href="THE-MONKS.html">The monks</a>: where each one goes and what makes them angry.</li><li><a href="THE-SEVEN-DAYS.html">The seven days</a>: the crimes, the objects, the mirror and the ending.</li><li><a href="THE-PHRASES.html">The phrases</a>: the 56 lines and the two parchments.</li><li><a href="THE-SOUND.html">The sound</a>: the music and eleven sounds in MP3.</li></ul></div><div class="hall"><h3>Curiosities</h3><ul><li><a href="SECRETS-AND-BUGS.html">Secrets and bugs</a>: the lost source code, the programmers' keys and the wrong notes.</li></ul></div><div class="hall"><h3>Under the hood</h3><ul><li><a href="THE-SCENERY.html">The scenery language</a>: 28 orders and 82 materials to draw an abbey.</li><li><a href="THE-COMPRESSION.html">The compression</a>: how a whole abbey fits in 64 KB.</li><li><a href="UNDER-THE-HOOD.html">Under the hood</a>: the tape, the monks' language and how they find their way.</li></ul></div></section>
+<footer><p>This is documentation and preservation work: the code and artwork still belong to their authors and to Opera Soft, and the tape image is not distributed.</p></footer>

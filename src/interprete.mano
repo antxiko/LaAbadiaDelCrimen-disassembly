@@ -1,0 +1,66 @@
+# screen, subrut, ldiram, ldivr, cicatr, nobr, ayde, tabsal, keix y nobrit son los nombres del codigo fuente original: quedo un trozo en 0xB9F8 del pergamino
+B 0xF180 =====  El interprete de la carga. Los nombres screen, subrut, ldiram, ldivr, cicatr, nobr, ayde, tabsal, keix y nobrit son los del fuente original  =====
+L 0xF180 orden Lee la orden que toca de la lista y salta a su rutina
+L 0xF1E5 screen Orden 7: cambia de pantalla
+L 0xF1ED subrut Orden 6: salta a lo que se ha cargado
+L 0xF1F6 ldiram Orden 4: copia un trozo de memoria
+L 0xF21A ldivr Orden 5: pinta la pantalla de carga
+L 0xF231 cicatr El color de una letra
+L 0xF23D nobr Pasa los colores del Spectrum a los del MSX
+L 0xF258 ocho_lineas El mismo color en las ocho lineas
+L 0xF26E un_tercio Un tercio de la pantalla
+L 0xF271 una_fila Una fila de letras
+L 0xF274 una_letra Una letra: ocho lineas, de 256 en 256 bytes
+L 0xF277 una_linea Una linea de la letra
+L 0xF28E ayde DE + A
+L 0xF294 cargar Orden 3: lee de la cinta un bloque: direccion, largo y numero
+L 0xF2B1 lee_bloque Busca el bloque con ese numero y lo lee
+L 0xF2B3 borde_del_numero El borde, del color del numero que se busca
+L 0xF2BC busca_cabecera Espera a la cabecera y mira el numero
+L 0xF2D7 lee_bytes Lee los bytes del bloque
+L 0xF2EA color_borde El color del borde
+L 0xF2F0 ponram Orden 1: la RAM en la pagina 0
+L 0xF2FA ponrom Orden 2: la BIOS en la pagina 0
+L 0xF301 pon_ranura Pone la ranura A en la pagina de H
+L 0xF30E con_subranura La ranura es ampliada
+L 0xF321 mascaras_de_ranura Prepara las mascaras de la ranura
+L 0xF346 pon_subranura Pone la subranura
+D 0xF1A3 0xF1D1 lista_de_la_carga La lista de ordenes de la carga
+D 0xF1D1 0xF1E1 tabsal Las ocho rutinas
+D 0xF1E1 0xF1E5 keix Por donde va la lista, y dos bytes
+D 0xF20A 0xF21A nobrit Los ocho colores del Spectrum en el MSX, normales y brillantes
+D 0xF37A 0xF37E relleno Restos
+C 0xf181 un ret
+C 0xf183 el gancho de la interrupcion, apagado
+C 0xf1f5 salta a lo cargado
+C 0xf223 6144 bytes: detras van los colores
+C 0xf226 estan ahi
+C 0xf22a 0x2000, para escribir
+C 0xf22e 768 letras
+C 0xf236 el bit 7: brillante?
+C 0xf23a los brillantes
+C 0xf23d en C
+C 0xf23e la tinta
+C 0xf249 en B
+C 0xf24b otra vez
+C 0xf24f el papel
+C 0xf255 los dos juntos
+C 0xf264 0x0000, para escribir
+C 0xf268 la parte alta
+C 0xf26c tres tercios
+C 0xf272 32 letras
+C 0xf27a la linea siguiente, como en el Spectrum
+C 0xf27f una letra menos
+C 0xf286 2048 bytes mas
+C 0xf289 el tercio siguiente
+C 0xf28a uno menos
+C 0xf294 motor en marcha
+C 0xf2b4 siete colores
+C 0xf2c5 es el que se busca?
+C 0xf2c6 el que se busca
+C 0xf2c9 borde blanco
+C 0xf2ea BIOS: el color del borde
+C 0xf2f1 la pagina 0
+C 0xf2f4 la ranura de la RAM
+C 0xf2fb la pagina 0
+C 0xf2fe BIOS: la ranura de la ROM

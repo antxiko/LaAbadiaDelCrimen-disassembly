@@ -1,0 +1,71 @@
+0x0100  # orden 6 de la lista de la carga (0xF1CE)
+0x34A1  # 0x1ABC: lo que hay en rst 8, calcula la expresion que va detras
+0x347F  # 0x1AC2: lo que hay en rst 0x10, y la guarda en la variable del primer byte
+0x490F  # 0x1A71: lo que hay en 0x001C, llama a la BIOS
+0x48EA  # 0x1A7A: la interrupcion
+!skip 0x0008 e  # la expresion
+!skip 0x0010 1e  # variable y expresion
+!skip 0x169E 1
+!skip 0x35E0 w0
+!skip 0x3858 7
+!skip 0x37BA 7
+!skip 0x38DB 1
+!skip 0x4A76 0f
+!skip 0x4A9F 1
+!skip 0x4AAA 1
+!skip 0x50AA 1
+0x15D4  # orden 0xFF del lenguaje de los decorados (tabla 0x1582)
+0x1633  # orden 0xFE del lenguaje de los decorados (tabla 0x1582)
+0x1640  # orden 0xFD del lenguaje de los decorados (tabla 0x1582)
+0x1671  # orden 0xFC del lenguaje de los decorados (tabla 0x1582)
+0x1675  # orden 0xFB del lenguaje de los decorados (tabla 0x1582)
+0x1679  # orden 0xFA del lenguaje de los decorados (tabla 0x1582)
+0x1689  # orden 0xF9 del lenguaje de los decorados (tabla 0x1582)
+0x1697  # orden 0xF8 del lenguaje de los decorados (tabla 0x1582)
+0x16E3  # orden 0xF7 del lenguaje de los decorados (tabla 0x1582)
+0x15F1  # orden 0xF6 del lenguaje de los decorados (tabla 0x1582)
+0x15F4  # orden 0xF5 del lenguaje de los decorados (tabla 0x1582)
+0x15F7  # orden 0xF4 del lenguaje de los decorados (tabla 0x1582)
+0x15FA  # orden 0xF3 del lenguaje de los decorados (tabla 0x1582)
+0x15FD  # orden 0xF2 del lenguaje de los decorados (tabla 0x1582)
+0x1608  # orden 0xF1 del lenguaje de los decorados (tabla 0x1582)
+0x1619  # orden 0xF0 del lenguaje de los decorados (tabla 0x1582)
+0x1613  # orden 0xEF del lenguaje de los decorados (tabla 0x1582)
+0x1625  # orden 0xEE del lenguaje de los decorados (tabla 0x1582)
+0x161F  # orden 0xED del lenguaje de los decorados (tabla 0x1582)
+0x1756  # orden 0xEC del lenguaje de los decorados (tabla 0x1582)
+0x1690  # orden 0xEB del lenguaje de los decorados (tabla 0x1582)
+0x1743  # orden 0xEA del lenguaje de los decorados (tabla 0x1582)
+0x172F  # orden 0xE9 del lenguaje de los decorados (tabla 0x1582)
+0x172F  # orden 0xE8 del lenguaje de los decorados (tabla 0x1582)
+0x172F  # orden 0xE7 del lenguaje de los decorados (tabla 0x1582)
+0x172F  # orden 0xE6 del lenguaje de los decorados (tabla 0x1582)
+0x172F  # orden 0xE5 del lenguaje de los decorados (tabla 0x1582)
+0x174C  # orden 0xE4 del lenguaje de los decorados (tabla 0x1582)
+0x1DEA  # 0x1EAD: jp (hl) de 0x1EB0, lo que hace el jugador en cada vuelta
+0x15C0  # vuelta del lenguaje de los decorados
+0x526A  # 0x518A lo pone en 0xFD9F: la musica, en cada interrupcion
+0x2769  # 0x2B7D lo pone en 0x2831: graba lo que se pulsa
+0x27E3  # 0x2BDA lo pone en 0x2831: reproduce lo grabado
+0x5591  # orden 0xFE de la musica (tabla 0x557C)
+0x55A0  # orden 0xFD de la musica (tabla 0x557C)
+0x55AF  # orden 0xFB de la musica (tabla 0x557C)
+0x55BD  # orden 0xFC de la musica (tabla 0x557C)
+0x55B6  # orden 0xFA de la musica (tabla 0x557C)
+0x558E  # orden 0xF9 de la musica (tabla 0x557C)
+0x53D1  # vuelta de las ordenes de la musica
+0x080A  # tabla 0x07FA: marca el borde de abajo de la rejilla
+0x081C  # tabla 0x07FA: marca el borde de la derecha
+0x0824  # tabla 0x07FA: marca el borde de la izquierda
+0x0829  # tabla 0x07FA: marca el borde de arriba
+0x092B  # 0x0885 lo pone en 0x08BA: como se coloca un objeto
+0x3D99  # 0x3D89 lo pone en 0x3F4B: un solo paso
+0x0BFC  # 0x0F96 lo pone en 0x0BFA: una loseta sin mirar capas
+0x4524  # 0x4523 pasa de ret a nop: quita la marca
+0x1A0B  # tabla 0x17E2: giro 1 de la pantalla
+0x1A11  # tabla 0x17E2: giro 2
+0x1A1A  # tabla 0x17E2: giro 3
+0x2194  # tabla 0x2108: lo que hace un monje en cada vuelta
+0x4F3C  # 0x4EE9 lo pone en 0x1FB6: el dibujo del reflejo, siempre volteado
+0x4897  # resto: nadie lo llama
+0x1792  # 0x177D lo deja en la pila: lo que se hace al volver de otro material

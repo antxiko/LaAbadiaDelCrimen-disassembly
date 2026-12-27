@@ -1,0 +1,313 @@
+# Generado por tools/anota.py a partir de src/interprete.mano. No se edita.
+B 0xF180 =====  El interprete de la carga. Los nombres screen, subrut, ldiram, ldivr, cicatr, nobr, ayde, tabsal, keix y nobrit son los del fuente original  =====
+L 0xF180 orden Lee la orden que toca de la lista y salta a su rutina
+L 0xF1E5 screen Orden 7: cambia de pantalla
+L 0xF1ED subrut Orden 6: salta a lo que se ha cargado
+L 0xF1F6 ldiram Orden 4: copia un trozo de memoria
+L 0xF21A ldivr Orden 5: pinta la pantalla de carga
+L 0xF231 cicatr El color de una letra
+L 0xF23D nobr Pasa los colores del Spectrum a los del MSX
+L 0xF258 ocho_lineas El mismo color en las ocho lineas
+L 0xF26E un_tercio Un tercio de la pantalla
+L 0xF271 una_fila Una fila de letras
+L 0xF274 una_letra Una letra: ocho lineas, de 256 en 256 bytes
+L 0xF277 una_linea Una linea de la letra
+L 0xF28E ayde DE + A
+L 0xF294 cargar Orden 3: lee de la cinta un bloque: direccion, largo y numero
+L 0xF2B1 lee_bloque Busca el bloque con ese numero y lo lee
+L 0xF2B3 borde_del_numero El borde, del color del numero que se busca
+L 0xF2BC busca_cabecera Espera a la cabecera y mira el numero
+L 0xF2D7 lee_bytes Lee los bytes del bloque
+L 0xF2EA color_borde El color del borde
+L 0xF2F0 ponram Orden 1: la RAM en la pagina 0
+L 0xF2FA ponrom Orden 2: la BIOS en la pagina 0
+L 0xF301 pon_ranura Pone la ranura A en la pagina de H
+L 0xF30E con_subranura La ranura es ampliada
+L 0xF321 mascaras_de_ranura Prepara las mascaras de la ranura
+L 0xF346 pon_subranura Pone la subranura
+D 0xF1A3 0xF1D1 lista_de_la_carga La lista de ordenes de la carga
+D 0xF1D1 0xF1E1 tabsal Las ocho rutinas
+D 0xF1E1 0xF1E5 keix Por donde va la lista, y dos bytes
+D 0xF20A 0xF21A nobrit Los ocho colores del Spectrum en el MSX, normales y brillantes
+D 0xF37A 0xF37E relleno Restos
+C 0xf180 sin interrupciones
+C 0xf181 un ret
+C 0xf183 el gancho de la interrupcion, apagado
+C 0xf186 por donde va la lista, y dos bytes
+C 0xf18a lo lee de DE
+C 0xf18b avanza el destino
+C 0xf18c por donde va la lista, y dos bytes
+C 0xf190 la rutina: lee la orden que toca de la lista y salta a su rutina
+C 0xf193 lo aparta
+C 0xf194 las ocho rutinas
+C 0xf197 x 2
+C 0xf198 HL + A
+C 0xf199 HL + A
+C 0xf19a HL + A
+C 0xf19b HL + A
+C 0xf19c HL + A
+C 0xf19d de la tabla, byte bajo
+C 0xf19e avanza en la tabla
+C 0xf19f de la tabla, byte alto
+C 0xf1a0 cambia DE por HL
+C 0xf1a1 lo aparta
+C 0xf1a2 vuelve
+C 0xf1e5 lo lee de HL
+C 0xf1e6 avanza en la tabla
+C 0xf1e7 por donde va la lista, y dos bytes
+C 0xf1ea cambia de pantalla
+C 0xf1ed de la tabla, byte bajo
+C 0xf1ee avanza en la tabla
+C 0xf1ef de la tabla, byte alto
+C 0xf1f0 avanza en la tabla
+C 0xf1f1 por donde va la lista, y dos bytes
+C 0xf1f4 cambia DE por HL
+C 0xf1f5 salta a lo cargado
+C 0xf1f6 de la tabla, byte bajo
+C 0xf1f7 avanza en la tabla
+C 0xf1f8 de la tabla, byte alto
+C 0xf1f9 avanza en la tabla
+C 0xf1fa lo aparta
+C 0xf1fb de la tabla, byte bajo
+C 0xf1fc avanza en la tabla
+C 0xf1fd de la tabla, byte alto
+C 0xf1fe avanza en la tabla
+C 0xf1ff de la tabla, byte bajo
+C 0xf200 avanza en la tabla
+C 0xf201 de la tabla, byte alto
+C 0xf202 avanza en la tabla
+C 0xf203 por donde va la lista, y dos bytes
+C 0xf206 lo recupera
+C 0xf207 lo copia
+C 0xf209 vuelve
+C 0xf21a de la tabla, byte bajo
+C 0xf21b avanza en la tabla
+C 0xf21c de la tabla, byte alto
+C 0xf21d avanza en la tabla
+C 0xf21e por donde va la lista, y dos bytes
+C 0xf221 cambia DE por HL
+C 0xf222 lo aparta
+C 0xf223 6144 bytes: detras van los colores
+C 0xf226 estan ahi
+C 0xf227 cero
+C 0xf228 al VDP
+C 0xf22a 0x2000, para escribir
+C 0xf22c al VDP
+C 0xf22e 768 letras
+C 0xf231 lo lee de HL
+C 0xf232 lo aparta
+C 0xf233 los ocho colores del Spectrum en el MSX, normales y brillantes
+C 0xf236 el bit 7: brillante?
+C 0xf238 si: pasa los colores del Spectrum a los del MSX
+C 0xf23a los brillantes
+C 0xf23d en C
+C 0xf23e la tinta
+C 0xf240 lo aparta
+C 0xf241 DE + A
+C 0xf244 lo lee de DE
+C 0xf245 x 16
+C 0xf246 x 16
+C 0xf247 x 16
+C 0xf248 x 16
+C 0xf249 en B
+C 0xf24a lo recupera
+C 0xf24b otra vez
+C 0xf24c entre 8
+C 0xf24d entre 8
+C 0xf24e entre 8
+C 0xf24f el papel
+C 0xf251 DE + A
+C 0xf254 lo lee de DE
+C 0xf255 los dos juntos
+C 0xf256 8 vueltas
+C 0xf258 a la VRAM
+C 0xf25a y asi hasta acabar
+C 0xf25c avanza en la tabla
+C 0xf25d lo recupera
+C 0xf25e uno menos
+C 0xf25f a cero?
+C 0xf260 a cero?
+C 0xf261 no: el color de una letra
+C 0xf263 lo recupera
+C 0xf264 0x0000, para escribir
+C 0xf266 al VDP
+C 0xf268 la parte alta
+C 0xf26a al VDP
+C 0xf26c tres tercios
+C 0xf26e 8 vueltas
+C 0xf270 lo aparta
+C 0xf271 lo aparta
+C 0xf272 32 letras
+C 0xf274 8 vueltas
+C 0xf276 lo aparta
+C 0xf277 lo lee de HL
+C 0xf278 a la VRAM
+C 0xf27a la linea siguiente, como en el Spectrum
+C 0xf27b y asi hasta acabar
+C 0xf27d lo recupera
+C 0xf27e avanza en la tabla
+C 0xf27f una letra menos
+C 0xf280 no: una letra
+C 0xf282 lo recupera
+C 0xf283 y asi hasta acabar
+C 0xf285 lo recupera
+C 0xf286 2048 bytes mas
+C 0xf289 el tercio siguiente
+C 0xf28a uno menos
+C 0xf28b no: un tercio de la pantalla
+C 0xf28d vuelve
+C 0xf28e DE + A
+C 0xf28f DE + A
+C 0xf290 DE + A
+C 0xf291 DE + A
+C 0xf292 DE + A
+C 0xf293 vuelve
+C 0xf294 motor en marcha
+C 0xf296 enciende o apaga el motor de la cinta
+C 0xf299 por donde va la lista, y dos bytes
+C 0xf29c de la tabla, byte bajo
+C 0xf29d avanza en la tabla
+C 0xf29e de la tabla, byte alto
+C 0xf29f avanza en la tabla
+C 0xf2a0 de la tabla, byte bajo
+C 0xf2a1 avanza en la tabla
+C 0xf2a2 de la tabla, byte alto
+C 0xf2a3 avanza en la tabla
+C 0xf2a4 lo lee de HL
+C 0xf2a5 avanza en la tabla
+C 0xf2a6 por donde va la lista, y dos bytes
+C 0xf2a9 cambia DE por HL
+C 0xf2aa busca el bloque con ese numero y lo lee
+C 0xf2ad cero
+C 0xf2ae enciende o apaga el motor de la cinta
+C 0xf2b1 lo aparta
+C 0xf2b2 lo aparta
+C 0xf2b3 lo aparta
+C 0xf2b4 siete colores
+C 0xf2b6 el color del borde
+C 0xf2b9 orden 2
+C 0xf2bc arranca la cinta y busca la cabecera
+C 0xf2bf si: espera a la cabecera y mira el numero
+C 0xf2c1 lee un byte de la cinta
+C 0xf2c4 lo recupera
+C 0xf2c5 es el que se busca?
+C 0xf2c6 el que se busca
+C 0xf2c7 no: el borde, del color del numero que se busca
+C 0xf2c9 borde blanco
+C 0xf2cb el color del borde
+C 0xf2ce orden 2
+C 0xf2d1 arranca la cinta y busca la cabecera
+C 0xf2d4 lo recupera
+C 0xf2d5 lo recupera
+C 0xf2d6 si no llega, vuelve
+C 0xf2d7 lo aparta
+C 0xf2d8 lo aparta
+C 0xf2d9 lee un byte de la cinta
+C 0xf2dc lo recupera
+C 0xf2dd lo escribe en HL
+C 0xf2de avanza en la tabla
+C 0xf2df lo recupera
+C 0xf2e0 uno menos
+C 0xf2e1 a cero?
+C 0xf2e2 a cero?
+C 0xf2e3 no: lee los bytes del bloque
+C 0xf2e5 para la cinta
+C 0xf2e8 borde negro
+C 0xf2ea BIOS: el color del borde
+C 0xf2ed cambia los colores
+C 0xf2f0 sin interrupciones
+C 0xf2f1 la pagina 0
+C 0xf2f4 la ranura de la RAM
+C 0xf2f7 pone la ranura A en la pagina de H
+C 0xf2fa sin interrupciones
+C 0xf2fb la pagina 0
+C 0xf2fe BIOS: la ranura de la ROM
+C 0xf301 prepara las mascaras de la ranura
+C 0xf304 salta: la ranura es ampliada
+C 0xf307 las ranuras de las cuatro paginas
+C 0xf309 quita la que habia
+C 0xf30a y pone esta
+C 0xf30b las ranuras de las cuatro paginas
+C 0xf30d vuelve
+C 0xf30e lo aparta
+C 0xf30f pone la subranura
+C 0xf312 la ranura
+C 0xf313 0 vueltas
+C 0xf315 lo que habia
+C 0xf316 sin esta pagina
+C 0xf317 con la nueva
+C 0xf318 BIOS: lo que hay en cada subranura
+C 0xf31b la de esta
+C 0xf31c lo escribe en HL
+C 0xf31d lo recupera
+C 0xf31e la ranura
+C 0xf31f pone la ranura A en la pagina de H
+C 0xf321 sin interrupciones
+C 0xf322 lo aparta
+C 0xf323 la direccion
+C 0xf324 los bits altos, abajo
+C 0xf325 los bits altos, abajo
+C 0xf326 la pagina
+C 0xf328 en E
+C 0xf329 la mascara de la pagina
+C 0xf32b los bits altos, abajo
+C 0xf32c los bits altos, abajo
+C 0xf32d una pagina menos
+C 0xf32e salta: sigue en mascaras_de_ranura
+C 0xf331 la mascara
+C 0xf332 lo contrario
+C 0xf333 en C
+C 0xf334 lo recupera
+C 0xf335 lo aparta
+C 0xf336 la ranura
+C 0xf338 una mas
+C 0xf339 en B
+C 0xf33a para sumar de 0x55 en 0x55
+C 0xf33c la ranura, repetida en las cuatro paginas
+C 0xf33e y asi hasta acabar
+C 0xf340 se guarda
+C 0xf341 solo en la suya
+C 0xf342 en B
+C 0xf343 lo recupera
+C 0xf344 es cero?
+C 0xf345 vuelve
+C 0xf346 lo aparta
+C 0xf347 la ranura
+C 0xf348 solo la de la pagina 3
+C 0xf34a en C
+C 0xf34b lo recupera
+C 0xf34c lo aparta
+C 0xf34d la ranura entera
+C 0xf34e las ranuras de las cuatro paginas
+C 0xf350 en B
+C 0xf351 sin la pagina 3
+C 0xf353 con esta
+C 0xf354 las ranuras de las cuatro paginas
+C 0xf356 la ranura entera
+C 0xf357 los bits bajos, arriba
+C 0xf358 los bits bajos, arriba
+C 0xf359 la subranura
+C 0xf35b en D
+C 0xf35c para sumar de 0x55 en 0x55
+C 0xf35e repetida en las cuatro paginas
+C 0xf360 una menos
+C 0xf361 salta: sigue en pon_subranura
+C 0xf364 solo en la suya
+C 0xf365 en D
+C 0xf366 la mascara
+C 0xf367 al reves
+C 0xf368 en H
+C 0xf369 las subranuras que hay
+C 0xf36c se leen del reves
+C 0xf36d en L
+C 0xf36e sin esta pagina
+C 0xf36f con la nueva
+C 0xf370 puesta
+C 0xf373 las ranuras de antes
+C 0xf374 las ranuras de las cuatro paginas
+C 0xf376 lo recupera
+C 0xf377 la ranura
+C 0xf379 vuelve
+L 0xf32b mascaras_de_ranura_1
+L 0xf33c mascaras_de_ranura_2
+L 0xf35e pon_subranura_1

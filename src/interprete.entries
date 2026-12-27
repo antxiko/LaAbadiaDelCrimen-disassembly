@@ -1,0 +1,10 @@
+0xF180  # 0xA02B (cargador) salta aqui
+0xF2F0  # orden 1 del interprete
+0xF2FA  # orden 2 del interprete
+0xF294  # orden 3 del interprete
+0xF1F6  # orden 4 del interprete
+0xF21A  # orden 5 del interprete
+0xF1ED  # orden 6 del interprete
+0xF1E5  # orden 7 del interprete
+0xF301  # 0xA038 (cargador): pone una ranura
+0xF2F0  # 0xA046 (cargador)

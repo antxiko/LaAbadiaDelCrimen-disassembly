@@ -1,0 +1,388 @@
+L 0xA200 entrada Entrada: escribe el pergamino
+L 0xA206 con_su_texto El texto y la musica que tocan
+L 0xA256 musica_a_medias La interrupcion: toca la musica una vez si y otra no
+L 0xA265 pon_interrupcion Engancha la musica y la interrupcion
+L 0xA27B escribe_pergamino Dibuja el pergamino en blanco y lo escribe
+L 0xA29B dibuja_pergamino Dibuja la hoja y sus cuatro bordes
+L 0xA2A0 fila_de_hoja Una fila de la hoja
+L 0xA306 a_la_vram Copia a la VRAM
+L 0xA312 vram_byte Escribe A en la VRAM, en DE
+L 0xA325 borde_horizontal El borde de arriba o el de abajo: 48 letras
+L 0xA33A borde_vertical Un borde de los lados: 192 lineas
+L 0xA34E repone_esquina Repone el borde por donde ya ha pasado la hoja
+L 0xA3AF pasa_pagina La hoja se da la vuelta, de una esquina a la otra
+L 0xA3B6 pasa_primera Mientras crece el doblez
+L 0xA3D8 pasa_segunda Mientras se acaba
+L 0xA421 repone_abajo Repone el borde de abajo
+L 0xA443 escribe_texto Escribe el texto de IX
+L 0xA44A letra_siguiente Lee una letra; el espacio lo corta
+L 0xA46D espacio El espacio: avanza sin escribir
+L 0xA478 cambio_de_hoja El 0x0A pasa la hoja
+L 0xA481 dibuja_letra Una letra: rojo si es mayuscula
+L 0xA49B trazo Un punto de la letra, como lo haria la pluma
+L 0xA4B5 pon_punto Pone el punto en su sitio
+L 0xA4D2 mascara_punto El punto dentro del byte
+L 0xA4D5 pinta_punto Pinta el punto
+L 0xA4E2 espera Cuenta BC hasta cero
+L 0xA4EB color_en_blanco Todo del color que tapa
+L 0xA4F0 color_de_hoja Todo del color de la hoja
+L 0xA4F3 llena_colores Llena los 6144 bytes de colores
+L 0xA507 un_byte_de_color Uno a uno
+L 0xA511 avanza Avanza A puntos, con su espera
+L 0xA522 linea_nueva Baja una linea, y pasa la hoja si no caben mas
+L 0xA534 hoja_nueva Espera, pasa la hoja y vuelve arriba
+L 0xA54E medio_byte Pinta medio byte: de una direccion de la pantalla del Amstrad CPC a la del MSX
+L 0xA5AC linea_de_abajo Una linea mas abajo en la VRAM
+L 0xA5B8 a_direccion De columna y linea a direccion
+L 0xA625 lee_teclado Lee el teclado
+L 0xA689 tecla Z si la tecla A no esta pulsada
+L 0xA694 mira_en_matriz La fila y el bit de la tecla
+L 0xA77A direccion_cpc De columna y linea a direccion de la pantalla del Amstrad CPC
+L 0xA7A5 baja_cpc Una linea mas abajo en la pantalla del Amstrad CPC
+L 0xA7B9 doblez Dibuja la hoja doblandose: un triangulo de lado B
+L 0xA7C8 linea_del_doblez Una linea del triangulo
+L 0xA884 empieza_musica Empieza la partitura de 0x8000
+L 0xA89C toca_musica Los tres canales
+L 0xA8FF al_psg Lleva al PSG lo que haya cambiado del canal
+L 0xA97B canal Un paso del canal: nota nueva o envolventes
+L 0xA996 orden_de_musica Mira si lo que viene es una orden
+L 0xA9BE nota Una nota: tono, octava y lo que dura
+L 0xA9EC pon_tono El periodo de la nota
+L 0xAA1F envolventes Las dos envolventes
+L 0xAA3F envolvente_tono Un paso de la envolvente de tono
+L 0xAA6C tramo_de_tono El tramo siguiente de la de tono
+L 0xAAB0 envolvente_volumen Un paso de la envolvente de volumen
+L 0xAAD6 tramo_de_volumen El tramo siguiente de la de volumen
+L 0xAB53 m_salta Orden 0xF9: la partitura sigue en otro sitio
+L 0xAB56 m_canal_b Orden 0xFE: empieza otra partitura en el canal B
+L 0xAB65 m_canal_c Orden 0xFD: empieza otra partitura en el canal C
+L 0xAB74 m_env_tono Orden 0xFB: cambia la envolvente de tono
+L 0xAB7B m_env_volumen Orden 0xFA: cambia la envolvente de volumen
+L 0xAB82 m_nada Orden 0xFC: nada
+L 0xAB83 hl_mas_a HL + A
+L 0xAB89 psg Escribe C en el registro A del PSG
+L 0xAB91 baja_octavas Divide el periodo entre dos por cada octava
+L 0xAB9D calla Los tres canales, callados
+L 0xABAF interrupcion La interrupcion: llama a la de la BIOS
+L 0xABD8 llama_a_ranura Llama a una rutina de otra ranura
+L 0xABEF mascaras_de_ranura Prepara las mascaras de la ranura
+L 0xAC14 ranura_ampliada La ranura es ampliada
+L 0xAC58 pon_subranura Pone la subranura
+L 0xAC8C a_la_pagina_0 Llamada a la pagina 0 de una ranura ampliada
+C 0xa206 el texto
+C 0xa20a el momento
+C 0xa266 la instruccion jp
+C 0xa26b el gancho de la BIOS
+C 0xa26e su direccion
+C 0xa271 y la interrupcion
+C 0xa277 con la suya
+C 0xa29b la copia de la pantalla, en 0x4000
+C 0xa2a2 el principio de la fila
+C 0xa2a3 byte bajo
+C 0xa2a5 blanco a un lado
+C 0xa2a7 32 bytes: cuatro letras
+C 0xa2ac en negro lo de en medio
+C 0xa2ae 192 bytes
+C 0xa2b3 y blanco al otro
+C 0xa2b5 31 bytes
+C 0xa2bb 256 bytes mas: la fila siguiente
+C 0xa2bf columna 32, linea 0
+C 0xa2c5 el dibujo del borde de arriba
+C 0xa2cb columna 218, linea 0
+C 0xa2d1 el del borde derecho
+C 0xa2d7 columna 32
+C 0xa2dd el del borde izquierdo
+C 0xa2e3 linea 184
+C 0xa2e9 el del borde de abajo
+C 0xa2ef la copia
+C 0xa2f2 a la VRAM
+C 0xa2f5 6144 bytes
+C 0xa325 48 letras
+C 0xa336 la letra siguiente
+C 0xa346 a la izquierda otra vez
+C 0xa350 16 bits
+C 0xa352 la columna
+C 0xa353 cuatro mas
+C 0xa355 la nueva
+C 0xa356 48
+C 0xa358 menos lo que lleva
+C 0xa35b cuatro bytes por letra
+C 0xa35e el borde de arriba
+C 0xa361 mas lo suyo
+C 0xa383 lo que lleva
+C 0xa384 tres menos
+C 0xa385 cada vez
+C 0xa386 cada vez
+C 0xa389 la linea
+C 0xa38a la columna del borde derecho
+C 0xa38c donde va
+C 0xa38d 16 bits
+C 0xa391 el dibujo del borde derecho
+C 0xa394 mas lo suyo
+C 0xa3a5 a la izquierda otra vez
+C 0xa3b1 el lado, al principio
+C 0xa3b3 donde empieza
+C 0xa3b8 el lado
+C 0xa3bc la pausa
+C 0xa3c7 cuatro puntos
+C 0xa3c8 a la izquierda
+C 0xa3c9 cada vez
+C 0xa3ca cada vez
+C 0xa3cb uno mas
+C 0xa3d3 47: el lado mas largo
+C 0xa3d5 donde empieza la otra mitad
+C 0xa3d9 el lado
+C 0xa3de la pausa
+C 0xa3e6 la linea
+C 0xa3e7 cuatro menos
+C 0xa3e9 la nueva
+C 0xa3ef lo que lleva
+C 0xa3f0 16 bits
+C 0xa3f4 el dibujo del borde izquierdo
+C 0xa3f7 mas lo suyo
+C 0xa406 a la izquierda otra vez
+C 0xa414 la linea
+C 0xa415 cuatro mas
+C 0xa417 la nueva
+C 0xa419 uno menos
+C 0xa41f cero: el final
+C 0xa421 lo que lleva
+C 0xa424 cuatro por letra
+C 0xa425 16 bits
+C 0xa427 desde la columna 32
+C 0xa429 en L
+C 0xa42a linea 184
+C 0xa431 el dibujo del borde de abajo
+C 0xa434 mas lo suyo
+C 0xa443 el margen de la izquierda
+C 0xa445 la primera linea
+C 0xa447 donde se escribe
+C 0xa450 el espacio
+C 0xa458 lee la letra
+C 0xa45b 0x1A: fin del texto
+C 0xa461 0x0D: linea nueva
+C 0xa465 donde se escribe
+C 0xa46d el espacio
+C 0xa471 diez puntos
+C 0xa478 0x0A: pasa la hoja
+C 0xa481 en C
+C 0xa482 minuscula o mayuscula
+C 0xa484 0x40: mayuscula
+C 0xa486 la instruccion rrca
+C 0xa48b la letra
+C 0xa48c la tabla de letras
+C 0xa48f desde el espacio
+C 0xa49b la velocidad de la pluma
+C 0xa4a1 lee el punto
+C 0xa4a6 en C
+C 0xa4a7 la parte alta
+C 0xa4a9 0xF0: se acabo la letra
+C 0xa4ad el ancho
+C 0xa4ae lo que avanza
+C 0xa4b5 lo que va a la derecha
+C 0xa4b6 solo eso
+C 0xa4b8 donde se escribe
+C 0xa4bb mas la columna
+C 0xa4bc la columna del punto
+C 0xa4be lo que va hacia abajo
+C 0xa4c3 solo eso
+C 0xa4c5 mas la linea
+C 0xa4c6 la linea del punto
+C 0xa4cb la columna dentro del byte
+C 0xa4cd en B
+C 0xa4ce el primer punto
+C 0xa4d5 el punto
+C 0xa4d7 con lo que habia
+C 0xa4e2 hueco
+C 0xa4eb un color para todo
+C 0xa4f0 el color de la hoja
+L 0xA203 entrada_final Entrada del final: otra musica y otro texto
+L 0xA20E texto_final La musica del final y su texto
+C 0xa512 una pausa
+C 0xa519 donde se escribe
+C 0xa51c mas lo que avanza
+C 0xa51d la columna nueva
+C 0xa51e lo apunta
+C 0xa522 una pausa larga
+C 0xa528 16 lineas
+C 0xa52a el margen de la izquierda
+C 0xa52c mas la linea
+C 0xa52d la nueva
+C 0xa52e lo apunta
+C 0xa531 164: ya no caben mas
+C 0xa534 linea 16, columna 44
+C 0xa537 lo apunta
+C 0xa53d 65536 vueltas
+C 0xa552 el byte del dibujo
+C 0xa557 una mitad o la otra
+C 0xa558 en C
+C 0xa559 la direccion, byte alto
+C 0xa55d la linea dentro de la letra
+C 0xa55f en D
+C 0xa560 la letra, de momento
+C 0xa562 la mitad par o impar
+C 0xa565 la direccion, byte alto
+C 0xa566 sin la linea
+C 0xa56c divide entre 80, lo que ocupa una fila en el Amstrad
+C 0xa56d cabe?
+C 0xa572 menos 80
+C 0xa575 un bit mas de la fila
+C 0xa579 la columna, ocho menos de margen
+C 0xa57d son 32
+C 0xa582 con la linea
+C 0xa583 byte bajo
+C 0xa584 la fila
+C 0xa585 24 filas
+C 0xa587 en la copia de 0x4000
+C 0xa589 byte alto
+C 0xa58b el byte bajo
+C 0xa58e el alto
+C 0xa58f 14 bits
+C 0xa591 para escribir
+C 0xa596 la mitad de la izquierda
+C 0xa59a la de la derecha
+C 0xa59c que mitad
+C 0xa59d solo esa
+C 0xa59e en C
+C 0xa59f la otra
+C 0xa5a0 lo contrario
+C 0xa5a1 lo que habia
+C 0xa5a2 juntas
+C 0xa5ca la linea
+C 0xa5ce la fila
+C 0xa5d0 en la copia de 0x4000
+C 0xa5d2 byte alto
+C 0xa62d la matriz de teclas
+C 0xa630 las recien pulsadas
+C 0xa633 diez filas
+C 0xa637 todas las filas
+C 0xa639 la fila
+C 0xa63d BIOS: lee una fila
+C 0xa641 BIOS: la ranura de la ROM
+C 0xa77f la columna
+C 0xa782 la linea
+C 0xa783 la fila de letras
+C 0xa785 en L
+C 0xa786 la linea
+C 0xa787 16 bits
+C 0xa78a fila x 8 y x 2
+C 0xa78b en DE
+C 0xa78e fila x 80
+C 0xa78f la linea dentro de la letra
+C 0xa794 con la fila
+C 0xa795 la pantalla del Amstrad: 0xC000
+C 0xa797 byte alto
+C 0xa79f ocho mas: el margen
+C 0xa7a2 la columna buena
+C 0xa7a5 la linea siguiente
+C 0xa7a6 2048 bytes mas
+C 0xa7aa es la nueva
+C 0xa7ac ya eran ocho: la fila siguiente
+C 0xa7ad desde la primera linea
+C 0xa7af la nueva
+C 0xa7b0 80 bytes por fila
+C 0xa7b2 mas lo que habia
+C 0xa7b3 byte bajo
+C 0xa7b5 con el acarreo
+C 0xa7b6 menos lo sumado
+C 0xa7b7 byte alto
+C 0xa7b9 cuatro lineas
+C 0xa7bb por paso
+C 0xa7c0 byte bajo
+C 0xa7c1 byte alto
+C 0xa7c2 un punto
+C 0xa7c6 o cinco, si cae a la derecha
+C 0xa7c8 blanco
+C 0xa7ce lo que queda
+C 0xa7cf las ultimas no llevan sombra
+C 0xa7d4 blanco
+C 0xa7dc ha llegado al borde?
+C 0xa7df la letra de al lado
+C 0xa7e1 en E
+C 0xa7e2 en E
+C 0xa7e8 el borde del doblez
+C 0xa7ea el mismo
+C 0xa7ef cinco puntos o mas?
+C 0xa7f3 la letra de al lado
+C 0xa7f4 ocho mas
+C 0xa7f6 en L
+C 0xa7f7 lo que se sale
+C 0xa7f9 solo lo que habia
+C 0xa800 de vuelta
+C 0xa801 ocho menos
+C 0xa803 en L
+C 0xa804 el borde se mete un punto
+C 0xa808 0x80: empieza letra
+C 0xa80a la de al lado
+C 0xa80b ocho mas
+C 0xa80d en L
+C 0xa20e la musica del final
+C 0xa211 donde se toca
+C 0xa214 1024 bytes
+C 0xa219 el texto del final
+C 0xa21d el momento
+C 0xa884 la partitura
+C 0xa887 el canal A
+C 0xa88c suena, y empieza ahora
+C 0xa890 donde empieza
+C 0xa893 byte alto
+C 0xa896 una vuelta: a leer
+C 0xa89c el estado del canal A
+C 0xa8a0 en C
+C 0xa8a1 el del B
+C 0xa8a4 juntos
+C 0xa8a5 en C
+C 0xa8a6 el del C
+C 0xa8a9 juntos
+C 0xa8aa suena alguno?
+C 0xa8b4 la velocidad
+C 0xa8b6 el volumen general y el ritmo
+C 0xa8b9 los tres canales, cerrados
+C 0xa8bb el mezclador
+C 0xa8be el canal A
+C 0xa8c5 el B
+C 0xa8cc el C
+C 0xab56 donde empieza la del canal B
+C 0xab5a suena, y empieza ahora
+C 0xab5c su estado
+C 0xab5f una vuelta: a leer
+C 0xab61 lo que queda de nota
+C 0xab65 donde empieza la del canal C
+C 0xab9d 0x84: callado
+C 0xab9f el canal A
+C 0xaba2 el B
+C 0xaba5 el C
+C 0xaba8 los tres canales, cerrados
+C 0xabaa el mezclador
+C 0xabc2 BIOS: la ranura de la ROM
+C 0xa25a una mas
+C 0xa8d3 el canal A
+C 0xa8da el canal B
+C 0xa8e1 el canal C
+D 0x8000 0x8320 musica_1 La musica: es la que suena; en el final se le pone encima la otra
+D 0x8320 0x8400 resto_partitura_1 Resto: el final de una partitura escrita en texto: tono puro, octava 4, la^ 48, fin
+D 0x8400 0x8720 musica_2 La musica del final
+D 0x8720 0x8800 resto_partitura_2 Resto: lo mismo otra vez
+D 0x8800 0x9000 texto_1 El texto: 0x0D, linea; 0x1A, fin. La W es la enie
+D 0x9000 0x9C00 texto_2 El texto del final; en el fichero del principio es una copia del primero
+D 0x9C00 0x9D80 borde_arriba El dibujo del borde de arriba: 48 letras
+D 0x9D80 0x9F00 borde_derecho El dibujo del borde derecho: 192 lineas de dos bytes
+D 0x9F00 0xA080 borde_izquierdo El dibujo del borde izquierdo
+D 0xA080 0xA200 borde_abajo El dibujo del borde de abajo
+D 0xA221 0xA256 huecos_1 Ceros
+D 0xA4E9 0xA4EB colores El color que tapa y el de la hoja
+D 0xA5D5 0xA625 teclas Cada tecla: fila y bit
+D 0xA665 0xA66F teclado El teclado, fila por fila
+D 0xA66F 0xA689 teclas_nuevas Las teclas recien pulsadas
+D 0xA6B4 0xA6BD bits Los ocho bits
+D 0xA6BD 0xA6BF cursor Donde se escribe: columna y linea
+D 0xA6BF 0xA77A tabla_de_letras Donde empieza cada letra: cada una es una lista de puntos, en el orden en que los hace la pluma
+D 0xA819 0xA81D huecos_2 Restos
+D 0xA81D 0xA824 psg_comun Lo comun de los tres canales
+D 0xA824 0xA86C canales Los tres canales
+D 0xA86C 0xA884 notas El periodo de las doce notas
+D 0xAB41 0xAB53 ordenes_de_musica Las seis ordenes de las partituras
+D 0xACCB 0xB66B trazos Los trazos de las letras: cada byte, un punto; 0xF0 a 0xFF, fin de la letra y lo que avanza
+D 0xB66B 0xB7EB resto_msdos Resto: los mensajes del COMMAND.COM del MS-DOS, el del PC de los programadores
+D 0xB7EB 0xB9F8 huecos_3 Restos y ceros
+D 0xB9F8 0xC000 resto_fuente Resto: un trozo del codigo fuente del cargador, con sus comentarios

@@ -1,0 +1,37 @@
+L 0xA000 arranca Lo que ejecuta BLOAD: pone el interprete en su sitio y salta
+L 0xA02E prepara_ranuras Busca RAM para las paginas 1 y 0
+L 0xA055 busca_ram Busca una ranura con RAM en la pagina de H; acarreo si no hay
+L 0xA057 prueba_ranura Prueba una ranura, de la ultima a la primera
+L 0xA060 escribe_y_lee Escribe 0xAA y mira si se queda
+D 0xA079 0xA07A ranura_probada La ranura que se prueba
+D 0xA07A 0xA088 salto_a_ranura Resto: el salto que se deja en 0x001C
+D 0xA088 0xA286 interprete_guardado El interprete, que se copia a 0xF180
+C 0xa01e la pila debajo del interprete
+C 0xa021 si algo vuelve, reinicia el ordenador
+C 0xa025 la lista de la carga
+C 0xa028 por donde empieza
+C 0xa02b y al interprete
+C 0xa04e en 0x001C
+C 0xa051 con su direccion
+C 0xa000 SCREEN 2
+C 0xa005 la ranura 3-2, por si no se busca
+C 0xa007 el interprete, dentro de este mismo BIN
+C 0xa00e a la zona alta
+C 0xa011 510 bytes
+C 0xa016 un ret
+C 0xa018 el gancho de la interrupcion, apagado
+C 0xa02e la pagina 1
+C 0xa033 no hay: reinicia el ordenador
+C 0xa036 la pagina 1
+C 0xa038 la pone, con la rutina del interprete
+C 0xa03b la pagina 0
+C 0xa040 no hay: reinicia el ordenador
+C 0xa043 lo apunta
+C 0xa046 la pone
+C 0xa049 la instruccion jp
+C 0xa058 la ranura
+C 0xa059 desde cero
+C 0xa05a las cuatro primeras son sin ampliar
+C 0xa05e el bit 7: ampliada
+C 0xa063 lo que escribe
+C 0xa06e se ha quedado?

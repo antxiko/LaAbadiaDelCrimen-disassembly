@@ -1,0 +1,210 @@
+# las variables del juego: direccion y que guarda
+0500 a donde miraba Guillermo la vuelta anterior
+0103 los sitios a los que podria ir, en fichas de tres bytes
+0113 por que sitio de la lista va
+0b06 por donde va el programa de la pantalla
+0b08 no 0: a oscuras en la biblioteca
+1570 1 mientras una orden llama a otra
+157d por donde van las variables del decorado
+157f el cuarto byte de la pieza
+1580 la profundidad de lo que se pinta
+1fb6 de que tabla salen los dibujos del personaje
+1fe1 dibujos de los monjes o de Guillermo
+22b3 vueltas que quedan con las mismas teclas al reproducir
+22b4 la ficha de la camara
+22b6 X de la pantalla que se ve
+22b7 Y de la pantalla que se ve
+22b8 planta que se ve
+22b9 si los dibujos de las puertas estan del reves
+22c0 el obsequium
+22c1 el dia
+22c2 la hora del dia
+22c3 las letras de la hora
+22c5 desplazamientos del dibujo segun el giro de la pantalla
+22c7 tiempo que queda de la hora
+22c8 tiempo que queda de la hora, byte alto
+22c9 la ficha del personaje al que sigue la camara
+22cb la rejilla de alturas en uso, de 24 x 24
+22cd no 0: el espejo esta cerrado
+22ce lo que refleja el espejo de Guillermo
+22d0 lo que refleja el espejo de Guillermo, el dibujo
+22d3 lo que refleja el espejo de Adso
+22d8 donde se escribe la letra siguiente
+22da lo que llevaba Guillermo antes
+22db ritmo de la frase
+22dc blancos que quedan para acabar la frase
+22dd la letra que toca de la palabra
+22df la palabra que toca de la frase
+22e1 1: toca palabra nueva
+22e2 hay alguien hablando
+22e3 hay una frase saliendo
+22e6 letras que quedan de la hora nueva
+22ea ya se ha buscado un camino en esta vuelta
+22f0 si hay que voltear los dibujos de las puertas
+22f1 la pila de verdad, mientras se usa como lista
+22f3 la casilla de destino
+22f4 la casilla de destino, Y
+22f5 la casilla de salida
+22f7 como ha acabado la busqueda del camino
+22f9 no 0: hay pantalla nueva
+22fb la altura de la planta que se ve
+22fd que numero romano abre el espejo
+22fe la pantalla que se ve
+22ff los logros de la partida
+2300 los logros de la partida, segundo byte
+2302 0xFF: alguien se ha movido
+2303 la pila al empezar la partida
+2306 las 4 x 4 alturas que tiene delante
+2307 la altura de la casilla de delante
+2308 la altura de la otra casilla de delante
+230b la altura de dos casillas mas alla
+2316 columna del rectangulo que se repinta
+2317 linea del rectangulo que se repinta
+2318 ancho del rectangulo que se repinta
+2319 alto del rectangulo que se repinta
+231a las puertas que puede abrir Guillermo
+231d las puertas que puede abrir Adso
+232d lo que lleva cada personaje
+2330 los objetos de Guillermo
+2334 los objetos de Adso
+2337 las llaves de Adso
+233b los objetos que puede coger Adso
+233e los objetos de Malaquias
+2345 los objetos del abad
+2347 lo que puede coger el abad
+234c los objetos de Berengario
+2350 lo que lleva Jorge
+2353 los objetos de Jorge
+2358 el dibujo de Guillermo
+235a la linea del dibujo de Guillermo
+236c el dibujo de Adso
+236d columna del dibujo de Adso
+236e linea del dibujo de Adso
+2510 el dibujo de la luz de la lampara
+2525 las puertas
+253e la sexta puerta
+2543 la septima puerta
+2549 los objetos
+2558 el pergamino
+255c altura del pergamino
+2571 la lampara
+2573 quien lleva la lampara
+2577 la ficha de Guillermo
+2578 hacia donde mira Guillermo
+2579 X de Guillermo
+257a Y de Guillermo
+257b altura de Guillermo
+257d si los dibujos de Guillermo estan del reves
+2586 la ficha de Adso
+2588 X de Adso
+2589 Y de Adso
+258a altura de Adso
+258c si los dibujos de Adso estan del reves
+2595 la ficha de Malaquias
+2597 X de Malaquias
+2599 altura de Malaquias
+25a4 la ficha del abad
+25b3 la ficha de Berengario
+25bd por que orden va Berengario
+25be por que byte de ordenes va Berengario
+25bf las ordenes de Berengario
+25c2 la ficha de Severino
+25d1 la pila de la lista de dibujos
+25d3 por donde va la lista de dibujos
+25d6 la loseta de arriba del rectangulo
+25d8 la cara de cada monje
+25dc la cara de Berengario
+25de la cara de Severino
+2828 0xFF: las teclas las pone la grabacion
+2831 quien lee las teclas: el teclado, el grabador o el reproductor
+28e1 por donde va la partida grabada
+2a33 la altura del suelo donde esta el espejo
+2a3a el byte del decorado que pinta el espejo
+2e37 las alturas de la planta
+3126 lo que se ve de la frase
+3127 lo que se ve de la frase, desde la segunda letra
+3135 la ultima letra de la frase
+3336 la musica de los pasos
+3337 las puertas que abre cada bit
+3355 lo que lleva el libro envenenando a Guillermo
+3357 lo que lleva encendida la lampara
+335b la lampara esta encendida
+335c 1: esta a punto de amanecer
+335d aviso de la lampara: 1, se agota; 2, agotada
+335e lo que se aguanta a oscuras
+335f a quien sigue la camara
+3360 el pergamino esta en la celda del abad
+3361 la lampara ya ha vuelto a la cocina
+3362 a quien pide seguir la logica de la camara
+3363 vueltas sin que Guillermo se mueva
+3364 1: Berengario ha avisado al abad
+3367 no 0: la partida se ha acabado
+3369 lo que espera Adso la respuesta
+336a 1: que pase la hora
+336b Guillermo en su sitio: 0, no esta; 1, bien; 2, mal colocado
+336c 1: este personaje no se mueve
+336d un numero al azar
+3372 1: Malaquias se esta muriendo; 2, muerto
+3376 las puertas que se pueden abrir
+3377 0: la partida acaba bien
+3378 a donde ha llegado Malaquias
+337a a donde va Malaquias
+337b los sitios de Malaquias
+3397 el estado del abad
+3399 los sitios del abad
+33ba los sitios de Berengario
+33d0 el estado de Severino
+33d2 los sitios de Severino
+33e3 a donde va Adso
+33e4 los sitios de Adso
+3881 1: alguien viene
+3ace 1: Malaquias tiene que subir
+3acf cuenta de la muerte de Malaquias
+3b54 las conexiones entre pantallas de la planta
+3b62 de que lado ha llegado la busqueda
+3b63 pasos del camino
+3db5 donde acaba el camino
+4052 el primer hueco libre de la zona de montaje
+4054 la pila mientras se dibujan las figuras
+4056 por donde va la lista de figuras
+457e profundidad de la figura que se pinta
+4581 profundidad de la figura de antes
+5252 el teclado, fila por fila
+525e las teclas recien pulsadas
+526a la entrada de la interrupcion: un ret la apaga
+526d interrupciones que lleva esta vuelta
+527c el mezclador que toca
+527d el mezclador que hay puesto
+527e el volumen general y el ritmo
+527f envolvente, byte bajo
+5280 envolvente, byte alto
+5281 forma de la envolvente
+5282 el ruido
+5286 el canal A
+5294 estado del canal A
+529e el canal B
+52a0 lo que queda de nota en el canal B
+52ac estado del canal B
+52b6 el canal C
+52b8 lo que queda de nota en el canal C
+52c4 estado del canal C
+52f6 la velocidad de la musica
+5624 volumen del murmullo
+5719 el tono de la voz que habla
+6cff la suma de comprobacion de la partida
+ce00 un numero al azar
+cf00 los programas de las pantallas
+f37f que ranura lleva la RAM
+f3eb BIOS: el color del borde
+fcc0 BIOS: la ranura de la ROM
+fcc1 BIOS: la ranura de la ROM
+fd9f BIOS: el gancho de la interrupcion
+fda0 BIOS: el gancho de la interrupcion, la direccion
+001c el salto a otra ranura
+001d el salto a otra ranura, la direccion
+0038 la interrupcion
+0039 la interrupcion, la direccion
+0008 rst 8
+0009 rst 8, la direccion
+0010 rst 0x10
+0011 rst 0x10, la direccion
