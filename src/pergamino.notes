@@ -1042,7 +1042,7 @@ C 0xaa4c espera de la de tono
 C 0xaa4f cuanto cambia el periodo
 C 0xaa52 con signo
 C 0xaa54 negativo?
-C 0xaa56 si: adelante, a 0xAA59: periodo
+C 0xaa56 no: adelante, a 0xAA59: periodo
 C 0xaa58 negativo
 C 0xaa59 periodo
 C 0xaa5c periodo, byte alto

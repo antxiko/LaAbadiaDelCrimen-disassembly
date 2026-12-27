@@ -953,7 +953,7 @@ abre_puertas_1:
 	cp 0feh		;0907   ; 0xFE: no se ve
 	jr z,abre_puertas_2		;0909   ; si: adelante, a 0x091F: cinco bytes por puerta
 	bit 7,a		;090b   ; hay que repintarla?
-	jr z,abre_puertas_2		;090d   ; si: adelante, a 0x091F: cinco bytes por puerta
+	jr z,abre_puertas_2		;090d   ; no: adelante, a 0x091F: cinco bytes por puerta
 	push ix		;090f   ; guarda IX mientras llama a s_puerta_cierra y s_puerta_abre
 	bit 6,(iy+001h)		;0911   ; mira el bit 6: giro del dibujo y permisos
 	push af			;0915   ; guarda A y banderas mientras llama a s_puerta_cierra
@@ -2571,7 +2571,7 @@ pon_la_luz_3:
 	ld hl,0258ch		;1c51   ; si los dibujos de Adso estan del reves
 	xor a			;1c54   ; cero, que es un nop: la luz sin desplazar
 	bit 0,(hl)		;1c55   ; mira hacia el otro lado?
-	jr z,pon_la_luz_4		;1c57   ; si: adelante, a 0x1C5B
+	jr z,pon_la_luz_4		;1c57   ; no: adelante, a 0x1C5B
 	ld a,029h		;1c59   ; la instruccion add hl,hl: corre la luz
 pon_la_luz_4:
 	ld (04303h),a		;1c5b   ; lo escribe dentro de la instruccion de 0x4303
@@ -3209,7 +3209,7 @@ donde_se_dibuja_1:
 	ld b,000h		;208b   ; que ajuste toca
 	ld a,(iy+005h)		;208d   ; si va por una escalera, y como
 	bit 7,a		;2090   ; va por una escalera?
-	jr nz,donde_se_dibuja_4		;2092   ; no: adelante, a 0x20D2: en la escalera hay otros
+	jr nz,donde_se_dibuja_4		;2092   ; si: adelante, a 0x20D2: en la escalera hay otros
 donde_se_dibuja_2:
 	bit 0,(iy+000h)		;2094   ; mira el bit 0: paso
 	jr z,donde_se_dibuja_3		;2098   ; si: adelante, a 0x209B: desplazamientos del dibujo segun el giro
@@ -4933,7 +4933,7 @@ fin_de_alturas:		; Busca el final de los bloques de alturas
 	cp 0ffh		;2fd6   ; es 0xFF? (la altura y la forma del bloque)
 	ret z			;2fd8   ; sale de fin_de_alturas si es igual (la altura y la forma del bloque)
 	bit 3,a		;2fd9   ; lleva el tamanio en dos bytes?
-	jr z,fin_de_alturas_1		;2fdb   ; si: adelante, a 0x2FDE
+	jr z,fin_de_alturas_1		;2fdb   ; no: adelante, a 0x2FDE
 	inc hl			;2fdd   ; HL al byte siguiente, para la proxima
 fin_de_alturas_1:
 	inc hl			;2fde   ; HL al byte siguiente, para la proxima
@@ -7335,7 +7335,7 @@ dibuja_figuras_1:
 	jr z,dibuja_figuras_2		;407a   ; si: adelante, a 0x4082: la siguiente
 	push hl			;407c   ; guarda HL: se saca mas adelante, en otra parte
 	bit 7,a		;407d   ; 0x80: hay que repintarla?
-	jr z,dibuja_figuras_2		;407f   ; si: adelante, a 0x4082: la siguiente
+	jr z,dibuja_figuras_2		;407f   ; no: adelante, a 0x4082: la siguiente
 	inc c			;4081   ; una mas
 dibuja_figuras_2:
 	add hl,de			;4082   ; la siguiente
@@ -7640,7 +7640,7 @@ pinta_figura_5:
 	jr nz,pinta_figura_6		;42a2   ; no: adelante, a 0x42BD
 	ld a,(iy+00bh)		;42a4   ; si es un monje, y su cara
 	bit 7,a		;42a7   ; es un monje?
-	jr nz,pinta_figura_6		;42a9   ; no: adelante, a 0x42BD
+	jr nz,pinta_figura_6		;42a9   ; si: adelante, a 0x42BD
 	ld hl,04012h		;42ab   ; las tablas de los habitos
 	add a,a			;42ae   ; x 2: si es un monje, y su cara
 	add a,l			;42af   ; HL + A, sin tocar otros registros: las tablas de los habitos de los monjes
@@ -8127,7 +8127,7 @@ fondo_hasta_3:
 	ld hl,00000h		;4580   ; la profundidad de la anterior, que se escribe aqui
 	ld a,(ix+000h)		;4583   ; profundidad en X
 	bit 7,a		;4586   ; ya pintada, el bit 7?
-	jp nz,fondo_hasta_4		;4588   ; no: adelante, a 0x458B: va por detras de la figura de antes en X
+	jp nz,fondo_hasta_4		;4588   ; si: adelante, a 0x458B: va por detras de la figura de antes en X
 fondo_hasta_4:
 	cp l			;458b   ; va por detras de la figura de antes en X?
 	ld a,(ix+001h)		;458c   ; profundidad en Y
@@ -9585,7 +9585,7 @@ calcula_reflejo:		; Lo pone al otro lado del espejo, mirando al reves
 	ld (iy+002h),a		;4ed3   ; X
 	ld a,c			;4ed6   ; hacia donde mira
 	bit 0,a		;4ed7   ; mira a lo largo del espejo?
-	jr nz,calcula_reflejo_1		;4ed9   ; no: adelante, a 0x4EDD: hacia donde mira
+	jr nz,calcula_reflejo_1		;4ed9   ; si: adelante, a 0x4EDD: hacia donde mira
 	xor 002h		;4edb   ; no: del reves
 calcula_reflejo_1:
 	ld (iy+001h),a		;4edd   ; hacia donde mira
@@ -10399,7 +10399,7 @@ envolvente_tono:		; Un paso de la envolvente de tono
 	ld a,(ix+013h)		;548a   ; cuanto cambia el periodo
 	ld d,000h		;548d   ; con signo
 	bit 7,a		;548f   ; negativo?
-	jr z,envolvente_tono_1		;5491   ; si: adelante, a 0x5494: periodo
+	jr z,envolvente_tono_1		;5491   ; no: adelante, a 0x5494: periodo
 	dec d			;5493   ; negativo
 envolvente_tono_1:
 	ld l,(ix+003h)		;5494   ; periodo

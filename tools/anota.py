@@ -320,6 +320,23 @@ def hereda(mod, otro, todo):
     return out
 
 
+def endereza(mod, todo, com):
+    """Tras un bit que se pregunta, el salto con Z es el "no" y el salto con NZ es el "si"."""
+    for i, a in enumerate(mod.ins[:-1]):
+        op, op2 = mod.b(a), mod.b(a, 1)
+        x = op2 if op == 0xCB else mod.b(a, 3) if op in (0xDD, 0xFD) and op2 == 0xCB else 0
+        if x >> 6 != 1 or not todo.get(a, "").endswith("?"):
+            continue
+        for b in mod.ins[i + 1:i + 3]:
+            o = mod.b(b)
+            if o not in (0x20, 0x28, 0xC2, 0xCA, 0xC0, 0xC8, 0xC4, 0xCC):
+                break
+            bien = "no" if o in (0x28, 0xCA, 0xC8, 0xCC) else "si"
+            t = todo.get(b, "")
+            if b not in com and re.match(r"(si|no): ", t):
+                todo[b] = bien + t[2:]
+
+
 def procesa():
     va, hecho = {int(x[:4], 16): x[5:] for x in lee("variables.txt")}, {}
     for m in ORG:
@@ -349,6 +366,8 @@ def procesa():
         for _ in range(2):                                    # la segunda vuelta aprovecha lo que ha dicho la primera
             todo.update(Contexto(mod, {a: n for a, (n, _d) in r.items()}, {a: d for a, (_n, d) in r.items()}, todo, com, fijos).pasa())
     hecho["final"][3].update({a: c for a, c in hecho["pergamino"][3].items() if a in hecho["final"][0].k})   # es el mismo codigo
+    for mod, _L, com, todo in hecho.values():
+        endereza(mod, todo, com)
     return hecho
 
 

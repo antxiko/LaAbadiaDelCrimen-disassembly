@@ -98,7 +98,7 @@ C 0xf231 el color de una letra, como lo guarda el Spectrum
 C 0xf232 guarda DE mientras llama a ayde
 C 0xf233 los ocho colores del Spectrum en el MSX, normales y brillantes
 C 0xf236 el bit 7: brillante?
-C 0xf238 si: pasa los colores del Spectrum a los del MSX
+C 0xf238 no: pasa los colores del Spectrum a los del MSX
 C 0xf23a los brillantes
 C 0xf23d en C
 C 0xf23e la tinta

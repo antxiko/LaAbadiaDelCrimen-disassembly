@@ -1770,7 +1770,7 @@ envolvente_tono:		; Un paso de la envolvente de tono
 	ld a,(ix+013h)		;aa4f   ; cuanto cambia el periodo
 	ld d,000h		;aa52   ; con signo
 	bit 7,a		;aa54   ; negativo?
-	jr z,envolvente_tono_1		;aa56   ; si: adelante, a 0xAA59: periodo
+	jr z,envolvente_tono_1		;aa56   ; no: adelante, a 0xAA59: periodo
 	dec d			;aa58   ; negativo
 envolvente_tono_1:
 	ld l,(ix+003h)		;aa59   ; periodo

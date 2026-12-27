@@ -130,7 +130,7 @@ cicatr:		; El color de una letra
 	push de			;f232   ; guarda DE mientras llama a ayde
 	ld de,0f20ah		;f233   ; los ocho colores del Spectrum en el MSX, normales y brillantes
 	bit 7,a		;f236   ; el bit 7: brillante?
-	jr z,nobr		;f238   ; si: pasa los colores del Spectrum a los del MSX
+	jr z,nobr		;f238   ; no: pasa los colores del Spectrum a los del MSX
 	ld de,0f212h		;f23a   ; los brillantes
 nobr:		; Pasa los colores del Spectrum a los del MSX
 	ld c,a			;f23d   ; en C

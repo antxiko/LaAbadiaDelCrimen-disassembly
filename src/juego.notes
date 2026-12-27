@@ -2114,7 +2114,7 @@ C 0x0904 estado del dibujo
 C 0x0907 0xFE: no se ve
 C 0x0909 si: adelante, a 0x091F: cinco bytes por puerta
 C 0x090b hay que repintarla?
-C 0x090d si: adelante, a 0x091F: cinco bytes por puerta
+C 0x090d no: adelante, a 0x091F: cinco bytes por puerta
 C 0x090f guarda IX mientras llama a s_puerta_cierra y s_puerta_abre
 C 0x0911 mira el bit 6: giro del dibujo y permisos
 C 0x0915 guarda A y banderas mientras llama a s_puerta_cierra
@@ -3263,7 +3263,7 @@ C 0x1c4e linea de antes
 C 0x1c51 si los dibujos de Adso estan del reves
 C 0x1c54 cero, que es un nop: la luz sin desplazar
 C 0x1c55 mira hacia el otro lado?
-C 0x1c57 si: adelante, a 0x1C5B
+C 0x1c57 no: adelante, a 0x1C5B
 C 0x1c59 la instruccion add hl,hl: corre la luz
 C 0x1c5b lo escribe dentro de la instruccion de 0x4303
 C 0x1c5e fin de pon_la_luz
@@ -3805,7 +3805,7 @@ C 0x208a la profundidad
 C 0x208b que ajuste toca
 C 0x208d si va por una escalera, y como
 C 0x2090 va por una escalera?
-C 0x2092 no: adelante, a 0x20D2: en la escalera hay otros
+C 0x2092 si: adelante, a 0x20D2: en la escalera hay otros
 C 0x2094 mira el bit 0: paso
 C 0x2098 si: adelante, a 0x209B: desplazamientos del dibujo segun el giro
 C 0x209a el ajuste del medio paso
@@ -5016,7 +5016,7 @@ C 0x2fd5 la altura y la forma del bloque
 C 0x2fd6 es 0xFF? (la altura y la forma del bloque)
 C 0x2fd8 sale de fin_de_alturas si es igual (la altura y la forma del bloque)
 C 0x2fd9 lleva el tamanio en dos bytes?
-C 0x2fdb si: adelante, a 0x2FDE
+C 0x2fdb no: adelante, a 0x2FDE
 C 0x2fdd HL al byte siguiente, para la proxima
 C 0x2fde HL al byte siguiente, para la proxima
 C 0x2fdf HL al byte siguiente, para la proxima
@@ -6618,7 +6618,7 @@ C 0x4078 0xFE: no se ve
 C 0x407a si: adelante, a 0x4082: la siguiente
 C 0x407c guarda HL: se saca mas adelante, en otra parte
 C 0x407d 0x80: hay que repintarla?
-C 0x407f si: adelante, a 0x4082: la siguiente
+C 0x407f no: adelante, a 0x4082: la siguiente
 C 0x4081 una mas
 C 0x4082 la siguiente
 C 0x4083 atras, a 0x4073: 0xFF: se acabaron las figuras
@@ -6906,7 +6906,7 @@ C 0x42a0 diez: se acabo la cara
 C 0x42a2 no: adelante, a 0x42BD
 C 0x42a4 si es un monje, y su cara
 C 0x42a7 es un monje?
-C 0x42a9 no: adelante, a 0x42BD
+C 0x42a9 si: adelante, a 0x42BD
 C 0x42ab las tablas de los habitos
 C 0x42ae x 2: si es un monje, y su cara
 C 0x42af HL + A, sin tocar otros registros: las tablas de los habitos de los monjes
@@ -7335,7 +7335,7 @@ C 0x457d la profundidad de esta figura, que se escribe aqui
 C 0x4580 la profundidad de la anterior, que se escribe aqui
 C 0x4583 profundidad en X
 C 0x4586 ya pintada, el bit 7?
-C 0x4588 no: adelante, a 0x458B: va por detras de la figura de antes en X
+C 0x4588 si: adelante, a 0x458B: va por detras de la figura de antes en X
 C 0x458b va por detras de la figura de antes en X?
 C 0x458c profundidad en Y
 C 0x458f no: adelante, a 0x4596: y por delante de esta
@@ -8582,7 +8582,7 @@ C 0x4ed1 a la misma distancia
 C 0x4ed3 X
 C 0x4ed6 hacia donde mira
 C 0x4ed7 mira a lo largo del espejo?
-C 0x4ed9 no: adelante, a 0x4EDD: hacia donde mira
+C 0x4ed9 si: adelante, a 0x4EDD: hacia donde mira
 C 0x4edb no: del reves
 C 0x4edd hacia donde mira
 C 0x4ee0 mira el bit 7: si va por una escalera, y como
@@ -9171,7 +9171,7 @@ C 0x5487 espera de la de tono
 C 0x548a cuanto cambia el periodo
 C 0x548d con signo
 C 0x548f negativo?
-C 0x5491 si: adelante, a 0x5494: periodo
+C 0x5491 no: adelante, a 0x5494: periodo
 C 0x5493 negativo
 C 0x5494 periodo
 C 0x5497 periodo, byte alto
